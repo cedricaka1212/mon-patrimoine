@@ -1,0 +1,25 @@
+# Mon patrimoine
+
+Application personnelle de suivi de portefeuille BRVM, crypto et patrimoine global, avec alertes de prix par Telegram.
+
+- `docs/` : l'application web (servie par GitHub Pages)
+- `supabase/schema.sql` : la base de données (Supabase)
+- `scripts/update.mjs` : le robot qui récupère les cours sur brvm.org et CoinGecko, enregistre l'historique et envoie les alertes
+- `.github/workflows/update.yml` : lance le robot après chaque séance BRVM (15h45 GMT, du lundi au vendredi) et toutes les 3 heures pour la crypto
+
+## Mise en route
+
+1. **Supabase** : créer un projet, ouvrir SQL Editor, coller `supabase/schema.sql`, puis Run.
+2. **Supabase > Authentication > URL Configuration** : mettre l'adresse GitHub Pages de l'app dans Site URL.
+3. **`docs/config.js`** : renseigner `SUPABASE_URL` et la clé `anon`, depuis Project Settings > API.
+4. **GitHub > Settings > Secrets and variables > Actions**, ajouter :
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_KEY` : la clé service_role. Elle est secrète et ne doit jamais aller dans `docs/`.
+   - `TELEGRAM_TOKEN` : le token donné par @BotFather
+   - `TELEGRAM_CHAT_ID` est facultatif. Il est détecté automatiquement après un `/start` envoyé au bot.
+5. **GitHub > Settings > Pages** : choisir Source « Deploy from a branch », branche `main`, dossier `/docs`.
+6. **GitHub > Actions** : lancer « Mise à jour des cours et alertes » à la main une première fois.
+
+## Codes
+
+Les positions qui ont un code BRVM (SNTS, SGBC, ORAC…) ou crypto (BTC, ETH, SOL…) sont valorisées automatiquement. Les autres, comme l'immobilier ou l'épargne, gardent le cours saisi à la main.
