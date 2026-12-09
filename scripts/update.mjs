@@ -154,7 +154,13 @@ async function publications(brvmQuotes, positions = []) {
   // Nouvelles publications : alerte Telegram pour mes titres et ma liste de surveillance
   try {
     const known = new Set((await rest('publications?select=url&limit=20000')).map(x => x.url));
-    const fresh = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc') : [];
+    // Seules les publications vraiment récentes sont signalées : une ancienne qui réapparaît dans une liste du site
+    // (ex. rapport du 1er trimestre 2023) est enregistrée sans alerte.
+    const lim = new Date(now.getTime() - 10 * 864e5).toISOString().slice(0, 10), yNow = now.getUTCFullYear();
+    const recent = r => r.d ? r.d >= lim && r.d <= today : !((r.title.match(/\b(?:19|20)\d{2}\b/g) || []).some(y => +y < yNow - 1) && !(r.title.match(/\b(?:19|20)\d{2}\b/g) || []).some(y => +y >= yNow - 1));
+    const fresh = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc' && recent(r)) : [];
+    const stale = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc' && !recent(r)).length : 0;
+    if (stale) console.log(`Publications anciennes ajoutées sans alerte : ${stale}`);
     if (fresh.length) {
       const mine = new Set([...(positions || []).map(p => (p.symbol || '').toUpperCase()), ...(await rest('alerts?select=symbol&kind=eq.watch').catch(() => [])).map(a => a.symbol)].filter(Boolean));
       const hit = fresh.filter(r => r.symbol && mine.has(r.symbol)), other = fresh.filter(r => !hit.includes(r));
