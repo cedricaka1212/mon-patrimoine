@@ -267,7 +267,7 @@ input,select,textarea,button{background:var(--card)}
   <div class="hm-kpis" id="hmKpis"></div>
   <div class="hcard" id="perfCard"><div class="top"><h2>Performance réelle</h2><div class="seg" id="pfSeg"><button data-pf="1m" aria-pressed="false">1M</button><button data-pf="ytd" aria-pressed="true">YTD</button><button data-pf="1a" aria-pressed="false">1A</button><button data-pf="all" aria-pressed="false">Origine</button></div></div>
     <div id="perfBody" style="margin-top:12px"></div>
-    <div class="acts" style="margin-top:12px"><button id="flowAdd">+ Versement ou retrait</button><button id="snapAdd">+ Photo à une date passée</button><button class="ghost" id="flowList">Mes versements</button><button class="ghost" id="histCsv">Exporter l'historique (CSV)</button></div>
+    <div class="acts" style="margin-top:12px"><button id="flowAdd">+ Versement ou retrait</button><button id="relImp" title="Lit les versements, retraits et dividendes de ton relevé FGI (PDF). Le fichier reste sur ton téléphone.">Importer un relevé FGI</button><input type="file" id="relFile" accept="application/pdf" hidden><button id="snapAdd">+ Photo à une date passée</button><button class="ghost" id="flowList">Mes versements</button><button class="ghost" id="histCsv">Exporter l'historique (CSV)</button></div>
     <div id="flowBox" hidden style="margin-top:10px"></div>
   </div>
   <div class="hm-two">
@@ -496,6 +496,11 @@ input,select,textarea,button{background:var(--card)}
   <label class="full"><span><input type="checkbox" name="cash" style="width:auto;min-height:0" checked> Mettre aussi à jour le solde espèces du compte</span></label>
   <p class="full st">Un versement est de l'argent que tu ajoutes à ton patrimoine (salaire placé, virement vers FGI, Djamo…). Un retrait en sort. Les dividendes et coupons ne sont pas des versements : c'est de la performance.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelFlow">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
+<dialog id="dlgRel"><form class="f" id="fRel"><h2 class="full" id="relT">Relevé FGI</h2>
+  <p class="full st" id="relMsg"></p><div class="full scroll" id="relRows" style="max-height:55vh;overflow:auto"></div>
+  <label class="full"><span><input type="checkbox" id="relDiv" style="width:auto;min-height:0" checked> Enregistrer aussi les dividendes encaissés (revenus passifs)</span></label>
+  <p class="full st">Les soldes espèces ne sont pas modifiés : ton solde actuel est déjà juste, on ajoute seulement l'historique des versements pour calculer ta vraie performance.</p>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelRel">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
 <div class="story" id="story" hidden></div>
 <div class="toast" id="toast"></div>
 
@@ -1264,6 +1269,36 @@ async function syncPlanAl(p){if(!p.symbol)return;const old=S.al.filter(a=>a.symb
 // ---------- Flux, historique et performance réelle (TRI / TWR) ----------
 async function addFlow(kind,amount,d,acc){const r=await sb.from('flows').insert({kind,amount:Math.abs(amount),d,account:acc||null}).select().single();
   if(r.error){toast(/flows/.test(r.error.message)?'Versement non enregistré pour la performance : exécute le fichier SQL v9':'Erreur : '+r.error.message);return}S.flows.push(r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1)}
+// ---------- Import du relevé de portefeuille FGI (versements, retraits, dividendes) ----------
+function parseReleve(text){const out=[];
+  for(const l0 of text.split('\n')){const l=l0.replace(/\s+/g,' ').trim();const m=l.match(/^(\d{2})\/(\d{2})\/(\d{4}) (.+?) ((?:\d{1,3})(?: \d{3})*)$/);if(!m)continue;
+    const lib=m[4],amount=+m[5].replace(/ /g,''),d=`${m[3]}-${m[2]}-${m[1]}`;if(!amount)continue;
+    if(/^(Versement|D[ée]p[ôo]t|Virement re[çc]u|Approvisionnement)/i.test(lib))out.push({t:'dep',d,amount,lib});
+    else if(/^Retrait|^Virement [ée]mis/i.test(lib))out.push({t:'wd',d,amount,lib});
+    else if(/^DIVIDENDES?|^COUPON|^INT[ÉE]R[ÊE]TS/i.test(lib)){const nm=lib.replace(/^DIVIDENDES?\s+|^COUPONS?\s+/i,'').replace(/\s+EXO\s+\d{4}$|\s+\d{4}$/i,'').trim();out.push({t:'div',d,amount,lib,name:nm})}}
+  return out}
+let relDraft=[];
+$('relImp').onclick=()=>$('relFile').click();
+$('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let text='';
+  try{text=await pdfText(f)}catch(err){toast('Impossible de lire ce PDF');return}
+  let rows=parseReleve(text);if(!rows.length){toast(/RELEVE DE PORTEFEUILLE/i.test(text)?'Aucun versement trouvé dans ce relevé':'Ce PDF ne ressemble pas à un relevé FGI. Envoie-le moi pour que j\'ajoute ce format.');return}
+  const acc=matchAcc('FGI');const fk=new Set(S.flows.map(x=>x.kind+'|'+x.d+'|'+Math.round(+x.amount)));
+  let dv=[];{const r=await sb.from('transactions').select('d,amount').eq('kind','div');dv=r.error?[]:r.data}const dk=new Set(dv.map(x=>x.d+'|'+Math.round(+x.amount)));
+  rows=rows.map(r=>({...r,acc,dup:r.t==='div'?dk.has(r.d+'|'+r.amount):fk.has(r.t+'|'+r.d+'|'+r.amount)}));relDraft=rows;
+  const n=k=>rows.filter(r=>r.t===k),sum=k=>n(k).reduce((a,r)=>a+r.amount,0),nd=rows.filter(r=>r.dup).length;
+  $('relT').textContent='Relevé FGI : '+rows.length+' mouvement(s)';
+  $('relMsg').innerHTML=`${n('dep').length} versements (${F(sum('dep'))}), ${n('wd').length} retraits (${F(sum('wd'))}), ${n('div').length} dividendes (${F(sum('div'))}). Les achats et ventes ne sont pas repris ici.`+(nd?` <b>${nd}</b> ligne(s) déjà enregistrée(s) sont décochées.`:'');
+  const KR={dep:'Versement',wd:'Retrait',div:'Dividende'};
+  $('relRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Date</th><th>Type</th><th>Libellé</th><th class="num">Montant</th></tr></thead><tbody>`+rows.map((r,i)=>`<tr><td><input type="checkbox" data-rel="${i}" style="width:auto;min-height:0"${r.dup?'':' checked'}></td><td>${esc(new Date(r.d+'T12:00').toLocaleDateString('fr-FR'))}</td><td class="${r.t==='wd'?'dn':'up'}">${KR[r.t]}</td><td><small>${esc(r.t==='div'?r.name:r.lib.replace(/\s*:\s*\S+$/,''))}</small></td><td class="num">${F(r.amount)}</td></tr>`).join('')+'</tbody></table>';
+  $('dlgRel').showModal()});
+$('cancelRel').onclick=()=>$('dlgRel').close();
+$('fRel').addEventListener('submit',async e=>{e.preventDefault();const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
+  const fl=pick.filter(r=>r.t!=='div'),dv=$('relDiv').checked?pick.filter(r=>r.t==='div'):[];let nf_=0,nd_=0;
+  if(fl.length){const r=await sb.from('flows').insert(fl.map(x=>({kind:x.t,amount:x.amount,d:x.d,account:x.acc,note:'Relevé FGI'}))).select();
+    if(r.error){toast(/flows/.test(r.error.message)?'Exécute d\'abord le fichier SQL v9':'Erreur : '+r.error.message);return}S.flows.push(...r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1);nf_=r.data.length}
+  if(dv.length){const r=await sb.from('transactions').insert(dv.map(x=>({kind:'div',d:x.d,symbol:matchSym(x.name)||null,name:x.name,qty:0,price:0,fees:0,amount:x.amount,note:'Relevé FGI'}))).select();
+    if(r.error)toast('Dividendes non enregistrés : '+r.error.message);else{TX.push(...r.data);TX.sort((a,b)=>a.d<b.d?1:-1);nd_=r.data.length}}
+  toast(`${nf_} versement(s)/retrait(s) et ${nd_} dividende(s) enregistrés`);renderPerf();renderFlows();renderTx();try{renderIncome()}catch(err){}renderHome()});
 const flowSigned=f=>f.kind==='dep'?+f.amount:-(+f.amount);
 const netFlows=(a,b)=>S.flows.filter(f=>f.d>a&&f.d<=b).reduce((x,f)=>x+flowSigned(f),0);
 function contribSeries(sn){if(!S.flows.length||sn.length<2)return null;const base=sn[0].v;return sn.map(p=>({d:p.d,v:base+netFlows(sn[0].d,p.d)}))}
