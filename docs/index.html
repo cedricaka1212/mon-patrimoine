@@ -627,7 +627,7 @@ const fd2=d=>d?esc(new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric
 function divStatus(x){const t=today();return x.pay_date&&x.pay_date<t?['Payé','st']:x.ex_date&&x.ex_date<=t?['Détaché, paiement à venir','up']:['À venir','up']}
 function nextDiv(mineOnly){const t=today();return DIVS.filter(x=>x.ex_date>=t&&(!mineOnly||heldQty(x.symbol)>0)).sort((a,b)=>a.ex_date<b.ex_date?-1:1)[0]}
 function renderDivs(){if(!DIVS.length){$('divList').innerHTML='<p class="st">Aucun dividende enregistré pour l\'instant : le robot lit le calendrier après chaque séance.</p>';return}
-  const ex=DIVS.find(x=>x.exercice)?.exercice;$('divTitle').textContent='Calendrier des dividendes'+(ex?' · exercice '+ex:'');
+  const ex=DIVS.find(x=>x.exercice)?.exercice;$('divTitle').textContent='Calendrier des dividendes et coupons'+(ex?' · exercice '+ex:'');
   const n=nextDiv(false),nm=nextDiv(true);
   const card=(x,lab)=>x?`<h2>${lab}</h2><div class="big">${esc(x.name)}</div><p>${nf2.format(x.amount)} F CFA par action${x.gross?' (brut)':''}</p><p class="st">Détachement le <b>${fd2(x.ex_date)}</b> · paiement le <b>${fd2(x.pay_date)}</b></p>${heldQty(x.symbol)?`<p class="up"><b>${F(heldQty(x.symbol)*x.amount)}</b> pour tes ${nf2.format(heldQty(x.symbol))} actions</p>`:''}`:`<h2>${lab}</h2><p class="st">Aucun dividende à venir dans le calendrier actuel.</p>`;
   $('divNext').innerHTML=card(n,'Prochain dividende BRVM');
@@ -635,8 +635,8 @@ function renderDivs(){if(!DIVS.length){$('divList').innerHTML='<p class="st">Auc
   $('divMine').innerHTML=card(nm,'Mon prochain dividende')+(mine.length?`<p class="st" style="margin-top:12px">Total ${y} sur mes titres (quantités actuelles) : <b>${F(tot)}</b></p>`:'');
   $('divChips').innerHTML=[['all','Tous'],['mine','Mes titres'],['next','À venir']].map(([k,l])=>`<button data-df="${k}" aria-pressed="${divF===k}">${l}</button>`).join('');
   const list=DIVS.filter(x=>divF==='all'||(divF==='mine'?heldQty(x.symbol)>0:x.pay_date>=t)).sort((a,b)=>(a.ex_date||'')<(b.ex_date||'')?1:-1);
-  $('divList').innerHTML=`<table class="stack"><thead><tr><th>Société</th><th class="num">Dividende / action</th><th>Détachement</th><th>Paiement</th><th>Statut</th><th class="num">Pour moi</th></tr></thead><tbody>`+list.map(x=>{const q=heldQty(x.symbol),st=divStatus(x);return `<tr${x.symbol?` class="click" data-sym="${esc(x.symbol)}"`:''}><td><b>${esc(x.name)}</b><small>${esc(x.symbol||'')}${x.notice?' · avis '+esc(x.notice):''}</small></td><td class="num">${nf2.format(x.amount)} F${x.gross?' *':''}</td><td>${fd2(x.ex_date)}</td><td>${fd2(x.pay_date)}</td><td class="${st[1]}">${st[0]}</td><td class="num">${q?F(q*x.amount):''}</td></tr>`}).join('')+'</tbody></table>';
-  const u=DIVS.find(x=>x.url)?.url;$('divSrc').innerHTML=u&&/^https:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">Calendrier officiel (PDF)</a>`:''}
+  $('divList').innerHTML=`<table class="stack"><thead><tr><th>Société</th><th class="num">Dividende / action</th><th>Détachement</th><th>Paiement</th><th>Statut</th><th class="num">Pour moi</th></tr></thead><tbody>`+list.map(x=>{const q=heldQty(x.symbol),st=divStatus(x);return `<tr${x.symbol?` class="click" data-sym="${esc(x.symbol)}"`:''}><td><b>${esc(x.name)}</b><small>${esc(x.symbol||'')}${x.notice?(/^échéance/.test(x.notice)?' · ':' · avis ')+esc(x.notice):''}</small></td><td class="num">${nf2.format(x.amount)} F${x.gross?' *':''}</td><td>${fd2(x.ex_date)}</td><td>${fd2(x.pay_date)}</td><td class="${st[1]}">${st[0]}</td><td class="num">${q?F(q*x.amount):''}</td></tr>`}).join('')+'</tbody></table>';
+  const u=DIVS.find(x=>x.url&&!/^échéance/.test(x.notice||''))?.url;$('divSrc').innerHTML=u&&/^https:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">Calendrier officiel (PDF)</a>`:''}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-df]');if(b){divF=b.dataset.df;renderDivs()}});
 
 
