@@ -3,6 +3,8 @@ on:
   push:
     branches: [signaux-boc]
     paths: ['.github/workflows/probe-boc.yml']
+permissions:
+  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -12,10 +14,8 @@ jobs:
           mkdir -p out && cd out
           curl -sSL -A 'Mozilla/5.0 (patrimoine-perso)' https://www.brvm.org/fr/bulletins-officiels-de-la-cote -o list.html
           grep -oE 'href="[^"]+\.pdf"' list.html | sed 's/href="//;s/"$//' | sort -u > links.txt
-          cat links.txt
-          n=0; for u in $(grep -i boc links.txt | head -14); do case $u in http*) ;; *) u="https://www.brvm.org$u";; esac
-            f=$(basename "$u"); curl -sSL -A 'Mozilla/5.0 (patrimoine-perso)' "$u" -o "$f" && pdftotext -layout "$f" "${f%.pdf}.txt"; done
-          ls -la
-          for t in *.txt; do echo "=== $t"; head -c 400 "$t"; done
-      - uses: actions/upload-artifact@v4
-        with: { name: boc, path: out }
+          for u in $(grep -i boc links.txt | head -14); do case $u in http*) ;; *) u="https://www.brvm.org$u";; esac
+            f=$(basename "$u"); curl -sSL -A 'Mozilla/5.0 (patrimoine-perso)' "$u" -o "$f" && pdftotext -layout "$f" "${f%.pdf}.txt"; rm -f "$f"; done
+          cd .. && git init -q d && mv out/* d/ && cd d && git checkout -q -b sonde-boc-data && git add -A
+          git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "Textes BOC (sonde)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sonde-boc-data
