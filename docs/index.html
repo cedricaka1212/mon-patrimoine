@@ -585,7 +585,7 @@ $('fTx').addEventListener('submit',async e=>{e.preventDefault();const trs=[...$(
   $('dlgTx').close();rows.sort((a,b)=>a.d<b.d?-1:1);
   try{for(const r of rows)await applyTx(r);toast(rows.length+' opération(s) enregistrée(s)')}catch(err){}
   await snapshot();render();renderTx()});
-async function applyTx(r){const q=Q[r.symbol]||{};let p=S.pos.find(x=>(x.symbol||'').toUpperCase()===r.symbol);
+async function applyTx(r){const q=Q[r.symbol]||{};const same=S.pos.filter(x=>(x.symbol||'').toUpperCase()===r.symbol);let p=same.find(x=>accOf(x)===(r.account||'FGI'))||same[0];
   if(!p){if(r.kind==='sell'){toast('Vente de '+r.symbol+' sans position : crée d\'abord la position');throw new Error('no pos')}
     p=chk(await sb.from('positions').insert({name:q.name||r.name||r.symbol,symbol:r.symbol,cls:'act',qty:0,pru:0,cur:'XOF',div:0}).select().single());S.pos.push(p)}
   const upd={},qty=+p.qty,pru=+p.pru;let amount;
@@ -835,7 +835,7 @@ $('fCash').addEventListener('submit',async e=>{e.preventDefault();const f=e.targ
 
 
 // ---------- Comptes et épargne de sécurité ----------
-const ACC_PRESET=['FGI','Daba Finance','Djamo','Wave','Orange Money','MTN MoMo'];
+const ACC_PRESET=['FGI','BOA Capital Securities','Daba Finance','Djamo','Wave','Orange Money','MTN MoMo'];
 const accOf=p=>p.account||(isCash(p)||['act','obl'].includes(p.cls)?'FGI':'Autres');
 function accounts(){const m={};for(const p of S.pos){const a=accOf(p);(m[a]||={name:a,v:0,cash:0,n:0});m[a].v+=val(p);if(isCash(p))m[a].cash+=val(p);else m[a].n++}return Object.values(m).sort((a,b)=>b.v-a.v)}
 function renderAcc(){const A=accounts(),t=totals().v||1;
