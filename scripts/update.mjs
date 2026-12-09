@@ -414,6 +414,21 @@ async function allocAlert(settings, det, tot) {
     if (ok) await upsert('meta', [{ k, v: today }], 'k');
   }
 }
+// Plan d'investissement mensuel : rappel Telegram le jour choisi, avec la répartition vers les cibles
+async function planReminder(settings, det, tot) {
+  for (const [uid, st] of Object.entries(settings)) {
+    const T = st.targets, P = T?.plan; if (!P?.amount || !tot[uid] || !det[uid]) continue;
+    const ym = today.slice(0, 7), k = 'plan_m_' + uid.slice(0, 8);
+    if (now.getUTCDate() < (+P.day || 5) || (await getMeta(k)) === ym) continue;
+    const dim = P.dim === 'cls' ? 'cls' : 'poc', tg = T[dim] || {}, act = det[uid][dim] || {}, C = +P.amount, N = tot[uid] + C;
+    const keys = Object.keys(tg).filter(x => tg[x] !== '' && tg[x] != null); if (!keys.length) continue;
+    const need = Object.fromEntries(keys.map(x => [x, Math.max(0, tg[x] / 100 * N - (act[x] || 0))])), sN = Object.values(need).reduce((a, x) => a + x, 0), sT = keys.reduce((a, x) => a + (+tg[x] || 0), 0) || 1;
+    const put = Object.fromEntries(keys.map(x => [x, sN > C ? (sN ? C * need[x] / sN : 0) : need[x] + (C - sN) * (tg[x] / sT)]));
+    const lines = keys.filter(x => put[x] >= 500).sort((a, b) => put[b] - put[a]).map(x => `• <b>${esc(dim === 'cls' ? (CLS_NM[x] || x) : x)}</b> : ${fmt(Math.round(put[x] / 1000) * 1000)} F`);
+    const ok = await telegram(`🗓️ <b>Ton apport du mois : ${fmt(C)} F</b>\nPour te rapprocher de tes cibles sans rien vendre :\n${lines.join('\n') || 'Place-le selon tes pourcentages cibles.'}\n\nEnregistre le versement dans l'app une fois fait : https://cedricaka1212.github.io/mon-patrimoine/#accueil`);
+    if (ok) await upsert('meta', [{ k, v: ym }], 'k');
+  }
+}
 async function monthlyReport(tot, settings = {}, det = {}) {
   const force = process.env.TEST_REPORT === 'true';
   if (!force && now.getUTCDate() > 5) return;
@@ -543,6 +558,7 @@ async function main() {
   try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message + ' ' + (e.cause?.code || e.cause?.message || '')); }
 
   try { await allocAlert(settings, det, tot); } catch (e) { console.warn('Allocation : ' + e.message); }
+  try { await planReminder(settings, det, tot); } catch (e) { console.warn('Plan mensuel : ' + e.message); }
   try { await monthlyReport(tot, settings, det); } catch (e) { console.warn('Rapport mensuel : ' + e.message); }
 
   if (errors.length) { await telegram('⚠️ Mise à jour des cours incomplète : ' + esc(errors.join(' | '))); process.exitCode = 1; }
