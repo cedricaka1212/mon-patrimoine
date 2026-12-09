@@ -510,9 +510,9 @@ async function signupCheck() {
 
 // ---------- Droits de garde (copie du calcul de l'app, docs/index.html custAccrued) ----------
 function custAccrued(pos, T, valOf) {
-  const preset = a => /^FGI/i.test(a || '') ? { pct: .25, fixed: 1000, per: 'q' } : /^BOA/i.test(a || '') ? { pct: .27, pct2: .22, cap: 1e7, per: 'm' } : null;
+  const preset = a => /^FGI/i.test(a || '') ? { pct: .25, fixed: 1000, per: 'q', tax: 17 } : /^BOA/i.test(a || '') ? { pct: .27, pct2: .22, cap: 1e7, per: 'm', tax: 10 } : null;
   const accOf = p => p.account || (['act', 'obl'].includes(p.cls) ? 'FGI' : 'Sans compte');
-  const vat = T.cust_vat == null || T.cust_vat === '' ? .17 : T.cust_vat / 100; const base = {};
+  const base = {};
   for (const p of pos) if (p.symbol !== 'CASH' && ['act', 'obl'].includes(p.cls)) base[accOf(p)] = (base[accOf(p)] || 0) + valOf(p);
   let s = 0; const d = today, y = +d.slice(0, 4), m = +d.slice(5, 7), day = +d.slice(8, 10);
   for (const [a, V] of Object.entries(base)) {
@@ -521,7 +521,7 @@ function custAccrued(pos, T, valOf) {
     const r1 = (+c.pct || 0) / 100, r2 = (c.pct2 != null && c.pct2 !== '' ? +c.pct2 : +c.pct || 0) / 100, cap = +c.cap || 0, yr = cap && V > cap ? V * r2 : V * r1;
     const st = c.per === 'm' ? Date.UTC(y, m - 1, 1) : Date.UTC(y, Math.floor((m - 1) / 3) * 3, 1), en = c.per === 'm' ? Date.UTC(y, m, 1) : Date.UTC(y, Math.floor((m - 1) / 3) * 3 + 3, 1);
     const days = (Date.UTC(y, m - 1, day + 1) - st) / 864e5, pd = (en - st) / 864e5, fixed = (+c.fixed || 0) * (c.per === 'm' ? 1 / 3 : 1);
-    s += (yr * days / 365 + fixed * days / pd) * (1 + vat);
+    s += (yr * days / 365 + fixed * days / pd) * (1 + (c.tax != null && c.tax !== '' ? +c.tax / 100 : 0));
   }
   return s;
 }

@@ -62,6 +62,7 @@ try {
   ok(g.d1 === g.est && Math.abs(g.est - g.exp) <= Math.max(2, g.exp * .02) && g.last, `fin de trimestre : ${g.est} F prélevés une fois sur le cash FGI`);
   ok(g.d2 === 100 && g.d3 === 0, 'relevé importé : estimation remplacée par le réel, sans double comptage au 2e import');
   ok(g.st, 'droits de garde visibles (année et cumul)');
+  ok(await E(() => Math.abs(custVat('FGI') - .17) < 1e-9 && Math.abs(custVat('BOA Capital Securities') - .10) < 1e-9 && custVat('Daba Finance') === 0), 'taxe par SGI : FGI 17 % (TAF), BOA 10 % (TOB), Daba à saisir');
   ok(await E(() => { const c = { pct: .27, pct2: .22, cap: 1e7 }; return Math.abs(custYear(c, 2e7) - 44000) < 1e-6 && Math.abs(custYear(c, 5e6) - 13500) < 1e-6; }), 'BOA : 0,22 % sur tout l\'encours au-delà de 10 M');
   // Relevé FGI : droits de garde, bourse en ligne et TAF repérés (format réel du relevé, montants fictifs)
   const rc = await E(() => { setRelCust([]); const flows = parseReleve('31/03/2026 Droits de garde 1er Trimestre 2026 3 000\n31/03/2026 TAF sur Droits de garde 1er Trimestre 2026 510\n31/03/2026 FACTURATION BOURSE EN LIGNE 1ER TRIMESTRE 2026 1 000\n31/03/2026 TAF sur FACTURATION BOURSE EN LIGNE 1ER TRIMESTRE 2026 170'); return { n: flows.length, sum: getRelCust().reduce((a, x) => a + x.amount, 0) }; });
