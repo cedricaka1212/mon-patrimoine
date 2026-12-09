@@ -202,6 +202,29 @@ async function fundamentals(bq) {
   mkdirSync('docs/data', { recursive: true });
   const file = 'docs/data/fundamentals.json';
   const prev = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  // Derniers résultats publiés (rapports trimestriels / semestriels / annuels) : variation du résultat net
+  const old = prev ? (JSON.parse(prev).stocks || {}) : {};
+  const reps = await rest("publications?select=symbol,title,url,d&kind=eq.rapport&symbol=not.is.null&order=d.desc&limit=2000");
+  const latest = {}; for (const r of reps) if (!latest[r.symbol] && /trimestre|semestre|exercice|annuel|activit/i.test(r.title)) latest[r.symbol] = r;
+  for (const [sym, r] of Object.entries(latest)) {
+    if (!out[sym]) continue;
+    const o = old[sym]?.results;
+    if (o && o.url === r.url) { out[sym].results = o; continue; }
+    const res = { title: r.title, url: r.url, d: r.d, period: (r.title.match(/(\d(?:er|e|ème)?\s*(?:trimestre|semestre)\s*\d{4}|exercice\s*\d{4})/i) || [])[1] || null, growth: null, line: null };
+    try {
+      const b = Buffer.from(await (await fetch(r.url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
+      writeFileSync('/tmp/rep.pdf', b);
+      const t = execFileSync('pdftotext', ['-layout', '/tmp/rep.pdf', '-']).toString();
+      for (const raw of t.split('\n')) {
+        const l = raw.replace(/\s+/g, ' ').trim();
+        if (!/r[ée]sultat net/i.test(l) || /par action|minoritaire|part des/i.test(l)) continue;
+        const pc = [...l.matchAll(/([+-]?\s?\d+(?:[.,]\d+)?)\s?%/g)].map(m => num(m[1]));
+        if (pc.length && Math.abs(pc[pc.length - 1]) < 500) { res.growth = pc[pc.length - 1]; res.line = l.slice(0, 160); break; }
+      }
+    } catch (e) { console.warn('Rapport illisible ' + sym + ' : ' + e.message); }
+    out[sym].results = res;
+  }
+  console.log(`Résultats récents : ${Object.values(out).filter(x => x.results?.growth != null).length} sociétés avec variation du résultat net`);
   const json = JSON.stringify({ boc: { title: boc.title, url: boc.url, d: boc.d }, stocks: out }, null, 1);
   if (prev !== json) writeFileSync(file, json);
 }
