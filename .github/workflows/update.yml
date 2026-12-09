@@ -13,6 +13,10 @@ on:
         description: 'Envoyer le résumé de séance même s il a déjà été envoyé'
         type: boolean
         default: false
+      test_report:
+        description: 'Envoyer le bilan mensuel maintenant (test)'
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -32,6 +36,7 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TEST_TELEGRAM: ${{ inputs.test_telegram }}
           TEST_RECAP: ${{ inputs.test_recap }}
+          TEST_REPORT: ${{ inputs.test_report }}
       - name: Publier les ratios du BOC
         if: always()
         run: |

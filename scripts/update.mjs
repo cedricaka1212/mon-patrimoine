@@ -353,6 +353,59 @@ async function sessionRecap(rows, positions, tot) {
   if (ok && !force) await upsert('meta', [{ k: 'recap_d', v: d }], 'k');
 }
 
+// ---------- Pilotage : alerte d'allocation (hebdo max) et rapport mensuel ----------
+const CLS_NM = { act: 'Actions', obl: 'Obligations', fcp: 'FCP', cry: 'Crypto', liq: 'Liquidités', eng: 'Cash bloqué', imm: 'Immobilier', aut: 'Autres' };
+async function getMeta(k) { return (await rest(`meta?k=eq.${encodeURIComponent(k)}&select=v`))[0]?.v; }
+async function allocAlert(settings, det, tot) {
+  for (const [uid, d] of Object.entries(det)) {
+    const T = settings[uid]?.targets; if (!T || !tot[uid]) continue;
+    const band = +T.band || 5, out = [];
+    for (const [dim, lab] of [['poc', 'Poche'], ['cls', 'Classe']]) {
+      for (const [n, tg] of Object.entries(T[dim] || {})) {
+        if (tg == null || tg === '') continue;
+        const act = (d[dim]?.[n] || 0) / tot[uid] * 100, gap = act - tg;
+        if (Math.abs(gap) > band) out.push(`• ${lab} <b>${esc(dim === 'cls' ? (CLS_NM[n] || n) : n)}</b> : ${fmt(Math.round(act * 10) / 10)} % pour ${fmt(tg)} % visé (${gap > 0 ? '+' : ''}${fmt(Math.round(gap * 10) / 10)} pts) → ${gap > 0 ? 'alléger' : 'renforcer'} d'environ ${fmt(Math.round(Math.abs(gap) / 100 * tot[uid] / 1000) * 1000)} F`);
+      }
+    }
+    const k = 'alloc_w_' + uid.slice(0, 8), last = await getMeta(k);
+    if (!out.length || (last && (now - new Date(last)) / 864e5 < 7)) continue;
+    const ok = await telegram(`⚖️ <b>Allocation hors bande (± ${fmt(band)} pts)</b>\n${out.join('\n')}\n\nAjuste tes cibles ou rééquilibre : https://cedricaka1212.github.io/mon-patrimoine/#accueil`);
+    if (ok) await upsert('meta', [{ k, v: today }], 'k');
+  }
+}
+async function monthlyReport(tot) {
+  const force = process.env.TEST_REPORT === 'true';
+  if (!force && now.getUTCDate() > 5) return;
+  const pm = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), ym = pm.toISOString().slice(0, 7);
+  const start = ym + '-01', end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
+  if (!force && (await getMeta('report_m')) === ym) return;
+  const mois = pm.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const pc = v => (v >= 0 ? '+' : '') + fmt(Math.round(v * 100) / 100) + ' %', sg = v => (v >= 0 ? '+' : '') + fmt(Math.round(v)) + ' F';
+  let sent = false;
+  for (const uid of Object.keys(tot)) {
+    const sn = await rest(`snapshots?select=d,v&user_id=eq.${uid}&d=lt.${end}&order=d.desc&limit=400`);
+    const e = sn.find(x => x.d >= start), b = sn.find(x => x.d < start);
+    if (!e) continue;
+    const fl = await rest(`flows?select=d,kind,amount&user_id=eq.${uid}&d=gte.${start}&d=lt.${end}`).catch(() => []);
+    const net = fl.reduce((a, f) => a + (f.kind === 'dep' ? 1 : -1) * f.amount, 0);
+    const inc = (await rest(`transactions?select=amount,price,qty&user_id=eq.${uid}&kind=eq.div&d=gte.${start}&d=lt.${end}`).catch(() => [])).reduce((a, t) => a + (+t.amount || (+t.qty) * (+t.price) || 0), 0);
+    // TWR du mois : chaînage des sous-périodes entre deux flux
+    const ser = sn.filter(x => x.d >= (b ? b.d : start)).reverse();
+    let twr = 1; for (let i = 1; i < ser.length; i++) { const f = fl.filter(x => x.d > ser[i - 1].d && x.d <= ser[i].d).reduce((a, x) => a + (x.kind === 'dep' ? 1 : -1) * x.amount, 0); if (+ser[i - 1].v > 0) twr *= (+ser[i].v - f) / +ser[i - 1].v; }
+    const ix = await rest(`quotes?select=d,close&symbol=eq.BRVMC&d=lt.${end}&order=d.desc&limit=40`);
+    const ie = ix.find(x => x.d >= start), ib = ix.find(x => x.d < start);
+    let m = `🗓️ <b>Bilan de ${esc(mois)}</b>\n\n🏦 Patrimoine fin de mois : <b>${fmt(Math.round(e.v))} F</b>\n`;
+    if (b) { const ch = e.v - b.v; m += `Variation : <b>${sg(ch)}</b> (${pc((e.v / b.v - 1) * 100)})\n• dont versements nets : ${sg(net)}\n• dont effet marché : ${sg(ch - net)}\n`; }
+    else if (net) m += `Versements nets du mois : ${sg(net)}\n`;
+    if (b && ser.length > 1) m += `\n📐 Performance (TWR) : <b>${pc((twr - 1) * 100)}</b>`;
+    if (ie && ib) m += `\nBRVM Composite : ${pc((ie.close / ib.close - 1) * 100)}`;
+    m += `\n\n💰 Revenus encaissés (dividendes, coupons) : <b>${fmt(Math.round(inc))} F</b>`;
+    m += `\n\nDétail : https://cedricaka1212.github.io/mon-patrimoine/#accueil`;
+    sent = (await telegram(m)) || sent;
+  }
+  if (sent && !force) await upsert('meta', [{ k: 'report_m', v: ym }], 'k');
+}
+
 async function main() {
   if (process.env.TEST_TELEGRAM === 'true') {
     if (!TELEGRAM_TOKEN) { console.log('TEST : TELEGRAM_TOKEN absent'); return; }
@@ -433,6 +486,9 @@ async function main() {
 
   // Résumé de la séance envoyé sur Telegram, une fois par séance
   try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message + ' ' + (e.cause?.code || e.cause?.message || '')); }
+
+  try { await allocAlert(settings, det, tot); } catch (e) { console.warn('Allocation : ' + e.message); }
+  try { await monthlyReport(tot); } catch (e) { console.warn('Rapport mensuel : ' + e.message); }
 
   if (errors.length) { await telegram('⚠️ Mise à jour des cours incomplète : ' + esc(errors.join(' | '))); process.exitCode = 1; }
 }

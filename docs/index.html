@@ -276,6 +276,8 @@ input,select,textarea,button{background:var(--card)}
     <div class="hcard"><div class="top"><h2>Prochains événements</h2><a class="st" href="#dividendes">Calendrier</a></div><div id="hmEv"></div></div>
   </div>
   <div class="hcard"><div class="top"><h2>Exposition</h2><div class="seg" id="hmExSeg"><button data-hx="sec" aria-pressed="true">Secteur</button><button data-hx="cty" aria-pressed="false">Pays</button><button data-hx="poc" aria-pressed="false">Poche</button></div></div><div id="hmEx" style="margin-top:12px"></div></div>
+  <div class="hcard"><div class="top"><h2>Allocation cible</h2><div class="seg"><button data-al2="poc" aria-pressed="true">Poche</button><button data-al2="cls" aria-pressed="false">Classe</button><button data-al2="sec" aria-pressed="false">Secteur</button></div></div><div id="alBody" style="margin-top:12px"></div></div>
+  <div class="hcard"><div class="top"><h2>Mes objectifs</h2><button id="goalAdd">+ Objectif</button></div><div id="goalList" style="margin-top:12px"></div></div>
   <div class="hcard"><div class="top"><h2>Mes comptes</h2><a class="st" href="#portefeuille">Détail des positions</a></div><div class="hm-accs" id="hmAccs"></div></div>
 </div></section>
 </div>
@@ -381,6 +383,7 @@ input,select,textarea,button{background:var(--card)}
 </div></section></div>
 <div class="view" id="v-dividendes"><section class="band"><div class="in">
   <div class="top"><h2 id="divTitle">Calendrier des dividendes</h2><span class="st" id="divSrc"></span></div>
+  <div class="box" style="margin-bottom:20px"><div class="top"><h2>Mes revenus passifs</h2><span class="st" id="incTot"></span></div><div class="fig" style="min-height:210px"><svg id="incSvg" role="img" aria-label="Revenus passifs par mois"></svg></div><p class="st" id="incLeg"></p></div>
   <div class="grid" style="margin-bottom:24px"><div class="box" id="divNext"></div><div class="box" id="divMine"></div></div>
   <div class="chips" id="divChips"></div>
   <div class="box scroll" id="divList"></div>
@@ -475,6 +478,13 @@ input,select,textarea,button{background:var(--card)}
   <div id="hVal"></div>
   <h2 style="margin-top:20px;font-size:18px">Publications de la société</h2><div id="hPubs"><p class="st">…</p></div>
 </div></dialog>
+<dialog id="dlgGoal"><form class="f" id="fGoal2"><h2 class="full" id="goalT">Objectif</h2>
+  <label class="full">Nom<input name="name" required placeholder="Fonds école des enfants"></label>
+  <label>Montant visé (F CFA)<input name="target" type="number" step="any" required></label><label>Échéance<input name="due" type="date" required></label>
+  <label class="full">Suivi de<select name="source"></select></label>
+  <label>Montant actuel (si saisie manuelle)<input name="current" type="number" step="any"></label><label>Versement mensuel prévu<input name="monthly" type="number" step="any" value="0"></label>
+  <label>Rendement annuel espéré (%)<input name="rate" type="number" step="0.5" value="6"></label>
+  <div class="full acts" style="justify-content:space-between"><button type="button" class="ghost" id="delGoal" style="color:var(--car)">Supprimer</button><span class="acts"><button type="button" id="cancelGoal">Annuler</button><button class="pri">Enregistrer</button></span></div></form></dialog>
 <dialog id="dlgSnap"><form class="f" id="fSnap"><h2 class="full">Photo du patrimoine à une date passée</h2>
   <label>Date<input name="d" type="date" required></label><label>Valeur totale (F CFA)<input name="v" type="number" step="any" required></label>
   <label>Dont liquidités libres<input name="libre" type="number" step="any"></label><label>Dont cash bloqué<input name="bloque" type="number" step="any"></label>
@@ -804,7 +814,7 @@ const heldQty=sym=>S.pos.filter(p=>(p.symbol||'').toUpperCase()===sym).reduce((a
 const fd2=d=>d?esc(new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})):'—';
 function divStatus(x){const t=today();return x.pay_date&&x.pay_date<t?['Payé','st']:x.ex_date&&x.ex_date<=t?['Détaché, paiement à venir','up']:['À venir','up']}
 function nextDiv(mineOnly){const t=today();return DIVS.filter(x=>x.ex_date>=t&&(!mineOnly||heldQty(x.symbol)>0)).sort((a,b)=>a.ex_date<b.ex_date?-1:1)[0]}
-function renderDivs(){if(!DIVS.length){$('divList').innerHTML='<p class="st">Aucun dividende enregistré pour l\'instant : le robot lit le calendrier après chaque séance.</p>';return}
+function renderDivs(){try{renderIncome()}catch(e){}if(!DIVS.length){$('divList').innerHTML='<p class="st">Aucun dividende enregistré pour l\'instant : le robot lit le calendrier après chaque séance.</p>';return}
   const ex=DIVS.find(x=>x.exercice)?.exercice;$('divTitle').textContent='Calendrier des dividendes et coupons'+(ex?' · exercice '+ex:'');
   const n=nextDiv(false),nm=nextDiv(true);
   const card=(x,lab)=>x?`<h2>${lab}</h2><div class="big">${esc(x.name)}</div><p>${nf2.format(x.amount)} F CFA par action${x.gross?' (brut)':''}</p><p class="st">Détachement le <b>${fd2(x.ex_date)}</b> · paiement le <b>${fd2(x.pay_date)}</b></p>${heldQty(x.symbol)?`<p class="up"><b>${F(heldQty(x.symbol)*divNet(x))}</b> pour tes ${nf2.format(heldQty(x.symbol))} actions</p>`:''}`:`<h2>${lab}</h2><p class="st">Aucun dividende à venir dans le calendrier actuel.</p>`;
@@ -1130,7 +1140,7 @@ function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
     kp('Liquidités libres',F(cash).replace(' F CFA',' F'),'bloquées : '+short(S.pos.filter(p=>p.cls==='eng').reduce((a,p)=>a+val(p),0))+' F (souscriptions, ordres)',cash<0?'dn':'')+
     kp('Exposition banques',nf.format(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0)/(v||1)*100)+' %',short(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0))+' F en direct, hors FCP','','#accueil')+
     (bp?kp('Face au BRVM Composite',(bp.p-bp.i>=0?'+':'')+nf2.format(bp.p-bp.i)+' pts',`moi ${pct(bp.p)} · indice ${pct(bp.i)}`,bp.p-bp.i>=0?'up':'dn'):kp('Positions suivies',String(S.pos.filter(p=>!isCash(p)).length),'hors liquidités'));
-  renderEx();renderPerf();renderLines();
+  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();
   const neg=S.pos.filter(p=>isCash(p)&&+p.qty<0);$('hmWarn').innerHTML=neg.map(p=>`<p class="hit" style="margin:0 0 10px">⚠️ Solde espèces négatif sur <b>${esc(accOf(p))}</b> (${F(+p.qty)}) : un achat a sans doute été enregistré sans le versement correspondant. Corrige le solde avec le bouton « Solde » dans Mes comptes.</p>`).join('');
   // répartition
   const ent=hmSeg==='acc'?accounts().map((a,i)=>[a.name,a.v,PAL[i%PAL.length]]):Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,x])=>[(CLS[k]||CLS.aut).l,x,(CLS[k]||CLS.aut).c]);
@@ -1303,6 +1313,52 @@ function renderLines(){if(!$('lineList'))return;const tx=typeof TX!=='undefined'
     if(cf.length&&cf[0].v<0){cf.push({d:t,v});irr=xirr(cf)}return{p,c,v,g,pc,fees,irr,div:(+p.div||0)}}).sort((a,b)=>(b.pc??-9)-(a.pc??-9));
   $('lineList').innerHTML=rows.length?`<div class="scroll"><table class="stack"><thead><tr><th>Ligne</th><th class="num">Investi</th><th class="num">Valeur</th><th class="num">Dividendes / coupons</th><th class="num">Frais payés</th><th class="num">Performance totale</th><th class="num">TRI annualisé</th></tr></thead><tbody>`+rows.map(r=>`<tr><td><b>${esc(r.p.symbol||r.p.name)}</b><small>${esc(r.p.name)}${r.p.pocket?' · '+esc(r.p.pocket):''}</small></td><td class="num">${F(r.c)}</td><td class="num">${F(r.v)}</td><td class="num">${r.div?F(r.div):'—'}</td><td class="num">${r.fees?F(r.fees):'—'}</td><td class="num ${r.g>=0?'up':'dn'}"><b>${r.pc!=null?pct(r.pc*100):'—'}</b><small>${sgn(r.g)}</small></td><td class="num ${r.irr!=null?(r.irr>=0?'up':'dn'):''}">${r.irr!=null?pct(r.irr*100):'<small class="st">avec les opérations datées</small>'}</td></tr>`).join('')+'</tbody></table></div><p class="st">Performance totale = plus-value + dividendes et coupons reçus + plus-values réalisées, frais compris (dans le PRU). Le TRI utilise les dates de tes achats, ventes et dividendes enregistrés.</p>':'<p class="st">Aucune ligne.</p>'}
 
+// ---------- Allocation cible ----------
+let alDim='poc';const POCKETS=['École','Swing','Croissance','Rente','Réserve'];
+function alActual(dim){const m={};const f=dim==='poc'?(p=>p.pocket||'Sans poche'):dim==='cls'?(p=>(CLS[isCash(p)?'liq':p.cls]||CLS.aut).l):sectorOf;for(const p of S.pos){const k=f(p);m[k]=(m[k]||0)+val(p)}return m}
+function renderAlloc(){if(!$('alBody'))return;for(const b of document.querySelectorAll('[data-al2]'))b.setAttribute('aria-pressed',b.dataset.al2===alDim);
+  const T=S.cfg.targets||{},tg=T[alDim]||{},band=+T.band||5,v=totals().v||1,act=alActual(alDim);
+  const keys=[...new Set([...(alDim==='poc'?POCKETS:[]),...Object.keys(act),...Object.keys(tg)])].filter(k=>k!=='Sans poche'||act[k]);const sumT=Object.values(tg).reduce((a,x)=>a+(+x||0),0);
+  $('alBody').innerHTML=`<div class="scroll"><table><thead><tr><th>${alDim==='poc'?'Poche':alDim==='cls'?'Classe':'Secteur'}</th><th class="num">Actuel</th><th class="num">Cible %</th><th class="num">Écart</th><th></th></tr></thead><tbody>`+keys.map(k=>{const a=(act[k]||0)/v*100,t=tg[k];const d=t!=null&&t!==''?a-t:null;const out=d!=null&&Math.abs(d)>band;
+    return `<tr><td>${esc(k)}</td><td class="num">${nf.format(a)} %<small>${short(act[k]||0)} F</small></td><td class="num"><input data-tg="${esc(k)}" type="number" step="1" min="0" max="100" value="${t??''}" style="width:72px;min-height:36px;text-align:right"></td><td class="num ${out?(d>0?'dn':'up'):''}">${d==null?'—':(d>=0?'+':'')+nf.format(d)+' pts'}</td><td>${d==null?'':out?(d>0?'<b class="dn">Trop lourd</b><small>alléger ~'+short(d/100*v)+' F</small>':'<b class="up">Trop léger</b><small>renforcer ~'+short(-d/100*v)+' F</small>'):'<small class="st">dans la bande</small>'}</td></tr>`}).join('')+
+    `</tbody></table></div><div class="acts" style="margin-top:10px"><label class="acts st">Bande de tolérance ± <input id="alBand" type="number" step="1" value="${band}" style="width:64px;min-height:36px"> pts</label><button class="pri" id="alSave">Enregistrer les cibles</button><span class="st">Total des cibles : <b class="${Math.abs(sumT-100)<0.5||!sumT?'':'dn'}">${nf.format(sumT)} %</b></span></div><p class="st">Telegram te prévient (au plus une fois par semaine) quand une poche ou une classe sort de sa bande.</p>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-al2]');if(b){alDim=b.dataset.al2;renderAlloc();return}
+  if(e.target.id==='alSave'){const T={...(S.cfg.targets||{})};const m={};for(const i of document.querySelectorAll('[data-tg]'))if(i.value!=='')m[i.dataset.tg]=+i.value;T[alDim]=m;T.band=+$('alBand').value||5;
+    const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast(/targets/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return}S.cfg=r.data;renderAlloc();toast('Cibles enregistrées')}});
+
+// ---------- Objectifs avec projection ----------
+let GOALS=[],goalId=null;
+async function loadGoals(){const r=await sb.from('goals').select('*').order('due');GOALS=r.error?[]:r.data;GOALS.err=!!r.error;renderGoals()}
+function goalCur(g){if(!g.source)return +g.current||0;const[t,n]=g.source.split(':');if(t==='poc')return S.pos.filter(p=>(p.pocket||'')===n).reduce((a,p)=>a+val(p),0);if(t==='acc')return S.pos.filter(p=>accOf(p)===n).reduce((a,p)=>a+val(p),0);if(t==='all')return totals().v;return +g.current||0}
+function goalProj(g){const C=goalCur(g),n=Math.max(0,Math.round((new Date(g.due)-new Date())/864e5/30.44)),rm=Math.pow(1+(+g.rate||0)/100,1/12)-1,m=+g.monthly||0,gr=Math.pow(1+rm,n);
+  const fv=C*gr+(rm?m*(gr-1)/rm:m*n);const need=n?Math.max(0,(+g.target-C*gr)*(rm?rm/(gr-1):1/n)):Math.max(0,+g.target-C);return{C,n,fv,need,pc:Math.min(100,C/g.target*100)}}
+function renderGoals(){if(!$('goalList'))return;$('goalList').innerHTML=GOALS.length?GOALS.map(g=>{const p=goalProj(g),ok=p.fv>=g.target;return `<div class="row click" data-goal="${esc(g.id)}" style="cursor:pointer"><span><b>${esc(g.name)}</b><small class="st" style="display:block">${short(p.C)} F sur ${short(+g.target)} F · échéance ${esc(new Date(g.due+'T12:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'}))} (${p.n} mois)</small></span><span class="num"><b>${nf.format(p.pc)} %</b></span><div class="bar"><i style="width:${p.pc}%;background:${ok?'var(--pru)':'var(--acc)'}"></i></div>
+    <small class="${ok?'up':'dn'}" style="grid-column:1/-1">${ok?'✓ En bonne voie':'⚠️ En retard'} : projection ${short(p.fv)} F à l'échéance avec ${short(+g.monthly||0)} F/mois à ${nf2.format(+g.rate||0)} %/an${ok?'':` · il faudrait <b>${short(p.need)} F/mois</b>`}</small></div>`}).join(''):`<p class="st">${GOALS.err?'Exécute d\'abord le fichier SQL v10. ':''}Crée un objectif (fonds école, achat, épargne de sécurité…) relié à une poche ou à un compte : l'app projette sa valeur à l'échéance et calcule l'effort mensuel nécessaire.</p>`}
+function openGoal(id){goalId=id;const g=GOALS.find(x=>x.id===id)||{name:'',target:'',due:'',source:'poc:École',current:'',monthly:0,rate:6};const f=$('fGoal2');
+  const accs=[...new Set(S.pos.map(accOf))];f.source.innerHTML=`<option value="all">Tout mon patrimoine</option>`+POCKETS.map(p=>`<option value="poc:${esc(p)}">Poche ${esc(p)}</option>`).join('')+accs.map(a=>`<option value="acc:${esc(a)}">Compte ${esc(a)}</option>`).join('')+'<option value="">Saisie manuelle</option>';
+  for(const k of['name','target','due','current','monthly','rate'])f[k].value=g[k]??'';f.source.value=g.source??'';$('goalT').textContent=id?'Modifier l\'objectif':'Nouvel objectif';$('delGoal').hidden=!id;$('dlgGoal').showModal()}
+$('goalAdd').onclick=()=>openGoal(null);$('cancelGoal').onclick=()=>$('dlgGoal').close();
+document.addEventListener('click',e=>{const g=e.target.closest('[data-goal]');if(g)openGoal(g.dataset.goal)});
+$('fGoal2').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const o={name:f.name.value.trim(),target:+f.target.value,due:f.due.value,source:f.source.value||null,current:f.current.value===''?null:+f.current.value,monthly:+f.monthly.value||0,rate:+f.rate.value||0};$('dlgGoal').close();
+  const r=goalId?await sb.from('goals').update(o).eq('id',goalId).select().single():await sb.from('goals').insert(o).select().single();if(r.error){toast(/goals/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return}
+  GOALS=GOALS.filter(x=>x.id!==r.data.id);GOALS.push(r.data);GOALS.sort((a,b)=>a.due<b.due?-1:1);renderGoals();toast('Objectif enregistré')});
+$('delGoal').onclick=async()=>{const id=goalId;$('dlgGoal').close();await sb.from('goals').delete().eq('id',id);GOALS=GOALS.filter(x=>x.id!==id);renderGoals()};
+
+// ---------- Revenus passifs : 12 mois passés et 12 mois à venir, nets d'IRVM ----------
+function renderIncome(){const s=$('incSvg');if(!s)return;const W=s.clientWidth,H=s.clientHeight;if(!W)return;const now=new Date(),mk=d=>d.slice(0,7);const months=[];for(let k=-11;k<=12;k++){const d=new Date(now.getFullYear(),now.getMonth()+k,1);months.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))}
+  const cm=mk(today()),past={},fut={},cap={};for(const t of (typeof TX!=='undefined'?TX:[]))if(t.kind==='div'&&t.d)past[mk(t.d)]=(past[mk(t.d)]||0)+(+t.amount||0);
+  for(const x of DIVS){const q=heldQty(x.symbol);if(!q||!x.pay_date||x.pay_date<today())continue;const k=mk(x.pay_date);if(/^échéance/.test(x.notice||'')){const ci=(x.notice.match(/capital ([\d\s  ,]+)/)||[])[1];const c=ci?+ci.replace(/[\s  ]/g,''):0;fut[k]=(fut[k]||0)+q*(x.amount-c);cap[k]=(cap[k]||0)+q*c}else fut[k]=(fut[k]||0)+q*divNet(x)}
+  const vals=months.map(m=>({m,p:m<=cm?past[m]||0:0,f:m>=cm?fut[m]||0:0,c:m>=cm?cap[m]||0:0}));const mx=Math.max(1,...vals.map(v=>v.p+v.f+v.c));const L=6,B=22,T=8,bw=(W-L*2)/vals.length;
+  s.innerHTML=vals.map((v,i)=>{const x=L+i*bw+bw*.15,w=bw*.7,h1=v.p/mx*(H-B-T),h2=v.f/mx*(H-B-T),h3=v.c/mx*(H-B-T);let y=H-B;let g='';
+    if(h1){y-=h1;g+=`<rect x="${x}" y="${y}" width="${w}" height="${h1}" rx="2" fill="var(--olive)"><title>${esc(v.m)} : reçu ${F(v.p)}</title></rect>`}
+    if(h2){y-=h2;g+=`<rect x="${x}" y="${y}" width="${w}" height="${h2}" rx="2" fill="var(--acc)"><title>${esc(v.m)} : à venir ${F(v.f)}</title></rect>`}
+    if(h3){y-=h3;g+=`<rect x="${x}" y="${y}" width="${w}" height="${h3}" rx="2" fill="#D4A017" opacity=".7"><title>${esc(v.m)} : remboursement ${F(v.c)}</title></rect>`}
+    if(i%3===0||v.m===cm)g+=`<text x="${x+w/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="currentColor" opacity="${v.m===cm?1:.55}" font-weight="${v.m===cm?700:400}">${esc(new Date(v.m+'-15').toLocaleDateString('fr-FR',{month:'short'}))}</text>`;return g}).join('');
+  const sp=vals.filter(v=>v.m<=cm).reduce((a,v)=>a+v.p,0),sf=vals.filter(v=>v.m>=cm).reduce((a,v)=>a+v.f,0);
+  $('incTot').innerHTML=`12 derniers mois <b>${F(sp)}</b> · 12 prochains mois <b>${F(sf)}</b> (≈ ${F(sf/12)}/mois)`;
+  $('incLeg').innerHTML='<span class="sw" style="background:var(--olive)"></span>Reçus (journal) <span class="sw" style="background:var(--acc);margin-left:10px"></span>Dividendes et coupons à venir, nets d\'IRVM <span class="sw" style="background:#D4A017;margin-left:10px"></span>Remboursements de capital'}
+new ResizeObserver(()=>renderIncome()).observe($('incSvg').parentElement);
+
 // ---------- Journal des ventes ----------
 function renderSells(){if(!$('sellList'))return;const sells=TX.filter(t=>t.kind==='sell'),fees=TX.reduce((a,t)=>a+(+t.fees||0),0);
   const withP=sells.filter(t=>t.pnl!=null),real=withP.reduce((a,t)=>a+(+t.pnl),0),wins=withP.filter(t=>+t.pnl>0).length;
@@ -1327,7 +1383,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm()])).then(()=>{renderHome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 }
 </script>
 </body>
