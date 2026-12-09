@@ -330,6 +330,9 @@ input,select,textarea,button{background:var(--card)}
     <div class="acts" style="margin:6px 0 12px"><input id="usd" type="number" step="0.01" style="max-width:160px"><button id="saveUsd">Enregistrer</button></div>
     <label class="st" for="pinSet">Code de verrouillage de l'app (4 à 8 chiffres, demandé à l'ouverture et après 5 min d'absence)</label>
     <div class="acts" style="margin:6px 0 12px"><input id="pinSet" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" style="max-width:160px"><button id="savePin">Activer</button><button class="ghost" id="delPin">Retirer le code</button></div>
+    <label class="st">Widget iPhone (app gratuite Scriptable) : affiche ton patrimoine, la variation du jour et ton cash libre sur l'écran d'accueil</label>
+    <div class="acts" style="margin:6px 0 6px"><button id="wgScript">1. Copier le script</button><button id="wgNew">2. Créer mon code</button><button class="ghost" id="wgOff">Désactiver le widget</button></div>
+    <div id="wgBox" class="st" style="margin-bottom:12px"></div>
     <p class="st">Les titres avec un code BRVM (ex. SNTS) ou crypto (ex. BTC) sont mis à jour automatiquement après chaque séance. Les autres actifs (immobilier, épargne…) gardent le cours que vous saisissez.</p>
   </div>
 </div></section>
@@ -1479,6 +1482,17 @@ async function buildReport(){const N=v=>nf.format(Math.round(v||0))+' F',P=v=>v=
   <footer>Document personnel généré par Mon patrimoine le ${esc(new Date().toLocaleString('fr-FR'))}. Cours BRVM de la dernière séance ; valeurs indicatives, hors frais de cession.</footer>`}
 $('pdfRep').onclick=async()=>{toast('Préparation du bilan…');try{await buildReport()}catch(e){toast('Erreur : '+e.message);return}document.body.classList.add('printing');setTimeout(()=>{window.print()},300)};
 window.addEventListener('afterprint',()=>document.body.classList.remove('printing'));
+// ---------- Widget iPhone (Scriptable) : code secret, seule son empreinte est enregistrée ----------
+const copyTxt=async t=>{try{await navigator.clipboard.writeText(t);return true}catch(e){return false}};
+$('wgScript').onclick=async()=>{try{const t=await (await fetch('widget/patrimoine-widget.js',{cache:'no-store'})).text();
+  if(await copyTxt(t))toast('Script copié : colle-le dans un nouveau script Scriptable');else{$('wgBox').innerHTML='<textarea readonly rows="6" style="width:100%;font:12px monospace"></textarea>';$('wgBox').querySelector('textarea').value=t;toast('Sélectionne tout le texte puis copie-le')}}catch(e){toast('Impossible de charger le script')}};
+$('wgNew').onclick=async()=>{const b=new Uint8Array(32);crypto.getRandomValues(b);const code=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const r=await sb.from('widget_tokens').upsert({user_id:uid,token_hash:h},{onConflict:'user_id'});
+  if(r.error){toast(/widget_tokens/.test(r.error.message)?'Exécute d\'abord le fichier SQL v12':'Erreur : '+r.error.message);return}
+  $('wgBox').innerHTML=`<p>Ton code (il ne sera plus affiché, l'ancien ne marche plus) :</p><p><code style="word-break:break-all;user-select:all">${code}</code></p><button class="pri" id="wgCopy">Copier le code</button>`;
+  $('wgCopy').onclick=async()=>{toast(await copyTxt(code)?'Code copié : colle-le dans Scriptable':'Sélectionne le code puis copie-le')}};
+$('wgOff').onclick=async()=>{const r=await sb.from('widget_tokens').delete().eq('user_id',uid);toast(r.error?'Erreur : '+r.error.message:'Widget désactivé : son code ne marche plus');$('wgBox').innerHTML=''};
 const flowSigned=f=>f.kind==='dep'?+f.amount:-(+f.amount);
 const netFlows=(a,b)=>S.flows.filter(f=>f.d>a&&f.d<=b).reduce((x,f)=>x+flowSigned(f),0);
 function contribSeries(sn){if(!S.flows.length||sn.length<2)return null;const base=sn[0].v;return sn.map(p=>({d:p.d,v:base+netFlows(sn[0].d,p.d)}))}
