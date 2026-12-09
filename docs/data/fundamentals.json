@@ -307,14 +307,14 @@
     "n": 283,
     "close": 3995,
     "ma20": 3949.75,
-    "ma50": 17661.8,
-    "ma200": 27812.95,
-    "ma50p": 25200.7,
-    "rsi": 16.483695551520626,
-    "macd": 1088.052264097666,
-    "macdPrev": 1138.7080912486454,
+    "ma50": 4176.47,
+    "ma200": 3383.8675,
+    "ma50p": 4234.39,
+    "rsi": 49.9313707651313,
+    "macd": 31.93135097126867,
+    "macdPrev": 31.51914086172698,
     "perf1m": -0.12499999999999734,
-    "perf1y": -84.08683529177455
+    "perf1y": 59.13164708225453
    }
   },
   "SCRC": {
@@ -436,10 +436,10 @@
    "yield": 8.21,
    "per": 10.24,
    "results": {
-    "title": "SITAB CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sitab_ci.pdf",
+    "title": "SITAB CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_sitab_ci.pdf",
     "d": "2026-10-30",
-    "period": "1er semestre 2026",
+    "period": "3e trimestre 2026",
     "growth": null,
     "line": null
    },
@@ -1028,13 +1028,13 @@
     "close": 3200,
     "ma20": 3316.5,
     "ma50": 3691.8,
-    "ma200": 4670.725,
+    "ma200": 4238.760217391305,
     "ma50p": 3931.4,
-    "rsi": 40.519922229167946,
-    "macd": 38.70919505887221,
-    "macdPrev": 53.58609376513468,
+    "rsi": 40.52049858637875,
+    "macd": 38.70291944787323,
+    "macdPrev": 53.5793161083908,
     "perf1m": -12.568306010928964,
-    "perf1y": -4.477611940298509
+    "perf1y": 41.196331964854394
    }
   },
   "CABC": {
@@ -1044,10 +1044,10 @@
    "yield": 6.08,
    "per": 10.28,
    "results": {
-    "title": "SICABLE CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sicable_ci.pdf",
+    "title": "SICABLE CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_sicable_ci.pdf",
     "d": "2026-10-30",
-    "period": "1er semestre 2026",
+    "period": "3e trimestre 2026",
     "growth": null,
     "line": null
    },
