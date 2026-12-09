@@ -39,7 +39,7 @@ async function brvm() {
   if (i >= 0) {
     const txt = strip(html.slice(i, i + 800)).replace(/\s+/g, ' ');
     const ns = [...txt.matchAll(/-?\d[\d\s\u00a0\u202f]*,\d+/g)].map(m => num(m[0]));
-    if (ns[0] > 50) { rows.push({ symbol: 'BRVMC', d: today, name: 'BRVM Composite', volume: null, prev: null, open: null, close: ns[0], var: ns[1] ?? null, cur: 'PTS', market: 'INDEX' }); console.log(`BRVM Composite : ${ns[0]} (${ns[1]} %)`); }
+    if (ns[0] > 50) { rows.push({ symbol: 'BRVMC', d: today, name: 'BRVM Composite', volume: null, prev: null, open: null, close: ns[0], var: ns[1] ?? null, cur: 'PTS', market: 'INDEX' }); console.log(`BRVM Composite : ${ns[0]} (${ns[1]} %) | ${txt.slice(0, 300)}`); }
     else console.warn('Indice BRVM Composite non lu : ' + txt.slice(0, 160));
   } else console.warn('Indice BRVM Composite introuvable dans la page');
   await upsert('quotes', rows, 'symbol,d');
@@ -85,7 +85,7 @@ function pdfRows(html) {
     const href = (tr.match(/href="([^"]+\.pdf)"/i) || [])[1]; if (!href) continue;
     const td = (tr.match(/<td[\s\S]*?<\/td>/gi) || []).map(strip).filter(Boolean);
     const url = abs(href); const title = td[0] || decodeURIComponent(url.split('/').pop());
-    const m = url.match(/(\d{8})/); const d = m ? `${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6, 8)}` : null;
+    const m = url.match(/(?:^|[^\d])((?:19|20)\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)/); const d = m ? `${m[1]}-${m[2]}-${m[3]}` : null;
     const dm = td.join(' ').match(/(\d{2})\/(\d{2})\/(\d{4})/);
     out.push({ url, title, d: dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : d });
   }
@@ -149,7 +149,7 @@ async function dividends(brvmQuotes, positions) {
     let a = m[2].replace(/\s/g, ''); a = a.includes(',') ? a.replace(/\./g, '').replace(',', '.') : a;
     rows.push({ name, notice: m[3], symbol: matchSymbol(name, brvmQuotes), amount: parseFloat(a), gross, boc_date: dmy(m[4]), ex_date: dmy(m[5]), pay_date: dmy(m[6]), exercice: ex, url });
   }
-  if (!rows.length) { console.warn('Calendrier des dividendes illisible :\n' + text.slice(0, 600)); return; }
+  if (!rows.length) { console.warn('Calendrier des dividendes illisible :\n' + text.slice(0, 3000)); return; }
   console.log(`Dividendes : ${rows.length} lignes (${url.split('/').pop()})`, rows.slice(0, 2));
   const known = new Set((await rest('dividends?select=name,notice')).map(r => r.name + '|' + r.notice));
   await upsert('dividends', Object.values(Object.fromEntries(rows.map(r => [r.name + '|' + r.notice, r]))), 'name,notice');
