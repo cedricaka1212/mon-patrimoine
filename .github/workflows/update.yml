@@ -24,7 +24,7 @@ jobs:
       - name: Publier les ratios du BOC
         if: always()
         run: |
-          if [ -n "$(git status --porcelain docs/data)" ]; then
+          if [ -n "$(git status --porcelain --untracked-files=all docs/data)" ]; then
             git config user.name "robot-patrimoine"; git config user.email "robot@users.noreply.github.com"
             git add docs/data && git commit -m "Ratios BOC du jour" && git push
           fi

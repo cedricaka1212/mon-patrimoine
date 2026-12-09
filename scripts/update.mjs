@@ -241,6 +241,39 @@ async function fundamentals(bq) {
   if (prev !== json) writeFileSync(file, json);
 }
 
+// ---------- Émissions de titres publics UEMOA (avis d'appel d'offres de la BCEAO) ----------
+const MOIS = { janvier: 1, fevrier: 2, février: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, aout: 8, août: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, décembre: 12 };
+const PAYS = ['Bénin', 'Burkina Faso', "Côte d'Ivoire", 'Guinée-Bissau', 'Mali', 'Niger', 'Sénégal', 'Togo'];
+const frDate = t => { const m = t.match(/(\d{1,2})(?:er)?\s+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)\s+(\d{4})/i); if (!m) return null; const mo = MOIS[m[2].toLowerCase()] || MOIS[m[2].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')]; return `${m[3]}-${String(mo).padStart(2, '0')}-${m[1].padStart(2, '0')}`; };
+async function umoa() {
+  const file = 'docs/data/umoa.json';
+  const db = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { auctions: [] };
+  const html = await get('https://www.bceao.int/fr/appels-offres/appels-offres-regionaux');
+  const links = [...new Set([...html.matchAll(/href="(\/fr\/appels-offres\/avis-dappel-doffres-relatif[^"]*(?:tresor|trésor)[^"]*)"/gi)].map(m => 'https://www.bceao.int' + m[1]))];
+  const known = new Set(db.auctions.map(a => a.url)); let added = 0;
+  for (const url of links) {
+    if (known.has(url)) continue;
+    const t = strip(await get(url)).replace(/\s+/g, ' ');
+    const country = PAYS.find(p => t.toLowerCase().includes(p.toLowerCase())) || (/ivoire/i.test(t) ? "Côte d'Ivoire" : null);
+    const dm = t.match(/(?:émission|emission)[^.]{0,120}?du\s+(?:\w+\s+)?(\d{1,2}(?:er)?\s+\w+\s+\d{4})/i);
+    const d = frDate(dm ? dm[1] : t);
+    const amount = (t.match(/(\d[\d\s.,]*)\s*milliards?/i) || [])[1] || null;
+    const instr = [...new Set([...t.matchAll(/\b(\d{1,2})\s*ans?\b/gi)].map(m => +m[1]).filter(x => x >= 2 && x <= 20))].sort((a, b) => a - b);
+    const bat = /bons? (?:assimilables )?du tr[ée]sor|\bBAT\b/i.test(t), oat = /obligations? (?:assimilables )?du tr[ée]sor|\bOAT\b/i.test(t);
+    const a = { url, country, d, amount: amount ? amount.trim() + ' Mds FCFA' : null, oat, bat, maturities: instr, source: 'BCEAO', notified: false };
+    db.auctions.push(a); added++;
+    if (oat && d && d >= today) await telegram(`🏛️ Émission d'OAT annoncée : <b>${esc(country || 'UEMOA')}</b> le ${new Date(d).toLocaleDateString('fr-FR')}${a.amount ? ' · ' + esc(a.amount) : ''}${instr.length ? ' · maturités ' + instr.join(', ') + ' ans' : ''}\n${url}`);
+  }
+  // Rappel la veille / l'avant-veille (BCEAO et calendrier trimestriel saisi)
+  const soon = new Date(now.getTime() + 2 * 864e5).toISOString().slice(0, 10);
+  for (const a of db.auctions) if (a.oat && !a.notified && a.d && a.d >= today && a.d <= soon) {
+    await telegram(`⏰ Rappel : émission d'OAT ${esc(a.country || '')} le ${new Date(a.d).toLocaleDateString('fr-FR')}${a.amount ? ' (' + esc(a.amount) + ')' : ''}.`); a.notified = true; }
+  db.auctions.sort((x, y) => (y.d || '').localeCompare(x.d || ''));
+  db.updated = today;
+  writeFileSync(file, JSON.stringify(db, null, 1));
+  console.log(`UMOA : ${links.length} avis lus, ${added} nouveaux, ${db.auctions.length} émissions suivies`);
+}
+
 const fmt = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -255,6 +288,7 @@ async function main() {
     const bq = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
     try { await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
     try { await fundamentals(bq); } catch (e) { errors.push('ratios BOC : ' + e.message); console.error(e); }
+    try { await umoa(); } catch (e) { console.warn('UMOA : ' + e.message); }
     try { await dividends(bq, positions); await dividendReminders(positions); } catch (e) { errors.push('dividendes : ' + e.message); console.error(e); }
   }
   await crypto([...positions.filter(p => p.cls === 'cry').map(p => (p.symbol || '').toUpperCase()), ...alerts.map(a => a.symbol)]).catch(e => errors.push(e.message));

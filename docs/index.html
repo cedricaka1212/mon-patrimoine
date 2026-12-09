@@ -165,7 +165,7 @@ input,select,textarea,button{background:var(--card)}
 <div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#selection">Sélection</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
+  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-portefeuille">
@@ -206,6 +206,13 @@ input,select,textarea,button{background:var(--card)}
   <div class="scroll" id="mkt"></div><p class="st">Cliquez sur un titre pour voir son historique. Source : brvm.org.</p></div>
 </div></section></div>
 
+
+<div class="view" id="v-emissions"><section class="band"><div class="in">
+  <div class="top"><h2>Émissions de titres publics UEMOA</h2><span class="st" id="emUpd"></span></div>
+  <p class="st">Avis d'appel d'offres de la BCEAO (émissions simultanées de BAT et d'OAT) et calendrier trimestriel UMOA-Titres. Tu reçois un message Telegram dès qu'une émission d'OAT est annoncée, puis un rappel 2 jours avant.</p>
+  <div class="chips" id="emChips"></div>
+  <div class="box scroll" id="emList"></div>
+</div></section></div>
 <div class="view" id="v-alertes"><section class="band"><div class="in" style="max-width:820px">
   <div class="top"><h2>Alertes de prix</h2><button class="pri" id="addAl">Nouvelle alerte</button></div>
   <p class="st">Le robot vérifie vos alertes après chaque séance BRVM et toutes les 3 heures pour la crypto, puis vous écrit sur Telegram.</p>
@@ -788,7 +795,18 @@ function renderSel(){if(!FUND){$('selList').innerHTML='<p class="st">Les donnée
   $('selList').innerHTML=`<table class="stack"><thead><tr><th>Titre</th><th>Avis</th><th class="num">Score</th><th>Critères</th></tr></thead><tbody>`+all.map(x=>`<tr class="click" data-sym="${esc(x.sym)}"><td><b>${esc(x.sym)}</b><small>${esc(x.v.name||'')}${heldQty(x.sym)?' · en portefeuille':''}</small></td><td><span class="vd ${vc(x)}">${x.vd}</span></td><td class="num">${x.sc>0?'+':''}${x.sc}</td><td>${x.C.map(c=>`<span class="crit ${c.ok?'p':'m'}">${c.ok?'+':'−'} ${esc(c.txt)}</span>`).join('')}</td></tr>`).join('')+'</tbody></table>'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-so]');if(b){selObj=b.dataset.so;renderSel()}});
 
-function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
+
+// ---------- Émissions UEMOA ----------
+let EM=null,emC='all';
+async function loadEm(){try{const r=await fetch('data/umoa.json',{cache:'no-cache'});if(!r.ok)throw 0;EM=await r.json()}catch(e){EM={auctions:[]}}renderEm()}
+function renderEm(){const A=(EM&&EM.auctions)||[];$('emUpd').textContent=EM&&EM.updated?'Mis à jour le '+new Date(EM.updated+'T12:00').toLocaleDateString('fr-FR'):'';
+  const cs=[...new Set(A.map(a=>a.country).filter(Boolean))].sort();
+  $('emChips').innerHTML=[['all','Tous les pays'],['oat','OAT seulement'],...cs.map(c=>[c,c])].map(([k,l])=>`<button data-em="${esc(k)}" aria-pressed="${emC===k}">${esc(l)}</button>`).join('');
+  const t=today();const list=A.filter(a=>emC==='all'||(emC==='oat'?a.oat:a.country===emC));
+  $('emList').innerHTML=list.length?`<table class="stack"><thead><tr><th>Date</th><th>Pays</th><th>Titres</th><th>Montant</th><th>Statut</th><th></th></tr></thead><tbody>`+list.map(a=>`<tr><td><b>${a.d?esc(new Date(a.d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:'numeric'})):'—'}</b></td><td>${esc(a.country||'UEMOA')}</td><td>${[a.bat?'BAT':'',a.oat?'OAT'+(a.maturities&&a.maturities.length?' '+a.maturities.join(', ')+' ans':''):''].filter(Boolean).join(' + ')}</td><td>${esc(a.amount||'—')}</td><td class="${a.d>=t?'up':'st'}">${a.d>=t?'À venir':'Passée'}</td><td>${/^https:\/\//.test(a.url||'')?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Avis</a>`:''}</td></tr>`).join('')+'</tbody></table>':'<p class="st">Les émissions apparaîtront après le prochain passage du robot.</p>'}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(b){emC=b.dataset.em;renderEm()}});
+
+function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
   if(ok==='analyse')setTimeout(taEnter,50);
@@ -803,7 +821,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund()])).then(()=>{if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm()])).then(()=>{if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 }
 </script>
 </body>
