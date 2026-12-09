@@ -91,7 +91,8 @@ function pdfRows(html) {
   }
   return out;
 }
-const words = s => new Set(String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !['SA', 'DE', 'DU', 'LA', 'ET', 'COTE', 'IVOIRE', 'CI'].includes(w)));
+const ALIAS = { BOA: 'BANK OF AFRICA', BN: 'BENIN', BF: 'BURKINA FASO', TG: 'TOGO', SN: 'SENEGAL', ML: 'MALI', NG: 'NIGER' };
+const words = s => new Set(String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).map(w => ALIAS[w] || w).join(' ').split(' ').filter(w => w.length > 1 && !['SA', 'DE', 'DU', 'LA', 'ET', 'COTE', 'IVOIRE', 'CI'].includes(w)));
 function matchSymbol(issuer, quotes) {
   const a = words(issuer); let best = null, score = 0;
   for (const q of quotes) { const b = words(q.name); let n = 0; for (const w of a) if (b.has(w)) n++; const sc = n / Math.max(1, Math.min(a.size, b.size)); if (sc > score) { score = sc; best = q.symbol; } }
