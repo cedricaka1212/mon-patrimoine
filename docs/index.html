@@ -76,6 +76,16 @@ form.f label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.full{grid-col
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
 @media (display-mode:standalone){body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}
 .installTip{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;background:var(--card,#FBF3E6);border:1px solid var(--line,#e5d6bd);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.15);font-size:14px;display:flex;gap:10px;align-items:flex-start}
+#printRep{display:none}
+@media print{@page{size:A4;margin:14mm}body.printing>*:not(#printRep){display:none!important}body.printing{background:#fff!important;padding:0!important;color:#2a2418}
+body.printing #printRep{display:block;font:11pt/1.45 "Plus Jakarta Sans",system-ui,sans-serif;color:#2a2418}
+#printRep header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:4px solid #E07B2E;padding-bottom:10px;margin-bottom:14px}
+#printRep h1{margin:0;font-size:22pt;color:#6B6B2A}#printRep header p{margin:2px 0 0;color:#7a6650}
+#printRep .tot{text-align:right}#printRep .tot small{display:block;color:#7a6650}#printRep .tot b{font-size:20pt;color:#E07B2E}
+#printRep .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}#printRep .kp div{background:#FBF3E6;border-radius:8px;padding:8px 10px}#printRep .kp small{display:block;color:#7a6650;font-size:8.5pt}#printRep .kp b{font-size:12pt}
+#printRep h2{font-size:13pt;color:#6B6B2A;margin:16px 0 6px;break-after:avoid}#printRep .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#printRep table{width:100%;border-collapse:collapse;font-size:9.5pt;break-inside:auto}#printRep th{text-align:left;background:#F3E3C7;padding:4px 6px}#printRep td{padding:3px 6px;border-bottom:1px solid #eadbc0}#printRep tr{break-inside:avoid}#printRep .num{text-align:right;white-space:nowrap}#printRep small{color:#7a6650}
+#printRep svg text{fill:#2a2418}#printRep footer{margin-top:18px;font-size:8pt;color:#7a6650;border-top:1px solid #eadbc0;padding-top:6px}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script><style>
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-top:16px}
 nav.tabs a{padding:10px 14px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
@@ -280,6 +290,9 @@ input,select,textarea,button{background:var(--card)}
     <div class="acts" style="margin-top:12px"><button id="flowAdd">+ Versement ou retrait</button><button id="relImp" title="Lit les versements, retraits et dividendes de ton relevé FGI (PDF) ou BOA Capital (Excel). Le fichier reste sur ton téléphone.">Importer un relevé</button><button class="ghost" id="relPaste" title="Colle une liste de versements, retraits et dividendes (une ligne par opération)">Coller une liste</button><input type="file" id="relFile" accept="application/pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><button id="snapAdd">+ Photo à une date passée</button><button class="ghost" id="flowList">Mes versements</button><button class="ghost" id="histCsv">Exporter l'historique (CSV)</button></div>
     <div id="flowBox" hidden style="margin-top:10px"></div>
   </div>
+  <div class="hcard" id="moCard"><div class="top"><h2>Évolution mois par mois</h2><button class="pri" id="pdfRep" title="Bilan complet à enregistrer en PDF ou partager">Bilan PDF</button></div>
+    <div class="fig" style="min-height:200px;margin-top:8px"><svg id="moSvg" role="img" aria-label="Patrimoine en fin de mois" style="width:100%;height:200px"></svg></div>
+    <div id="moTab" style="margin-top:8px"></div></div>
   <div class="hm-two">
     <div class="hcard"><div class="top"><h2>Répartition</h2><div class="seg" id="hmSeg"><button data-hs="cls" aria-pressed="true">Par classe</button><button data-hs="acc" aria-pressed="false">Par compte</button></div></div>
       <div class="hm-alloc"><svg id="hmDonut" viewBox="0 0 200 200" role="img" aria-label="Répartition du patrimoine"></svg><div id="hmLeg"></div></div></div>
@@ -544,6 +557,7 @@ input,select,textarea,button{background:var(--card)}
   <label class="full"><span><input type="checkbox" id="relDiv" style="width:auto;min-height:0" checked> Enregistrer aussi les dividendes encaissés (revenus passifs)</span></label>
   <p class="full st">Les soldes espèces ne sont pas modifiés : ton solde actuel est déjà juste, on ajoute seulement l'historique des versements pour calculer ta vraie performance.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelRel">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
+<div id="printRep"></div>
 <div class="story" id="story" hidden></div>
 <div class="toast" id="toast"></div>
 
@@ -1188,7 +1202,7 @@ function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
     kp('Liquidités libres',F(cash).replace(' F CFA',' F'),'bloquées : '+short(S.pos.filter(p=>p.cls==='eng').reduce((a,p)=>a+val(p),0))+' F (souscriptions, ordres)',cash<0?'dn':'')+
     kp('Exposition banques',nf.format(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0)/(v||1)*100)+' %',short(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0))+' F en direct, hors FCP','','#accueil')+
     (bp?kp('Face au BRVM Composite',(bp.p-bp.i>=0?'+':'')+nf2.format(bp.p-bp.i)+' pts',`moi ${pct(bp.p)} · indice ${pct(bp.i)}`,bp.p-bp.i>=0?'up':'dn'):kp('Positions suivies',String(S.pos.filter(p=>!isCash(p)).length),'hors liquidités'));
-  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();
+  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}
   const neg=S.pos.filter(p=>isCash(p)&&+p.qty<0);$('hmWarn').innerHTML=neg.map(p=>`<p class="hit" style="margin:0 0 10px">⚠️ Solde espèces négatif sur <b>${esc(accOf(p))}</b> (${F(+p.qty)}) : un achat a sans doute été enregistré sans le versement correspondant. Corrige le solde avec le bouton « Solde » dans Mes comptes.</p>`).join('');
   // répartition
   const ent=hmSeg==='acc'?accounts().map((a,i)=>[a.name,a.v,PAL[i%PAL.length]]):Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,x])=>[(CLS[k]||CLS.aut).l,x,(CLS[k]||CLS.aut).c]);
@@ -1430,6 +1444,41 @@ $('fWatch').addEventListener('submit',async e=>{e.preventDefault();const f=e.tar
   const base={symbol:sym,dir:'below',target:px,kind:'watch'};let r=await sb.from('alerts').insert({...base,note}).select().single();
   if(r.error&&/note/.test(r.error.message))r=await sb.from('alerts').insert(base).select().single();
   if(r.error){toast(/kind/.test(r.error.message)?'Exécute d\'abord le fichier SQL v7':'Erreur : '+r.error.message);return}S.al.push(r.data);renderWatch();renderAlerts();toast(sym+' ajouté à ta liste')});
+// ---------- Évolution mois par mois ----------
+function monthRows(){const all=perfSeries();if(!all.length)return[];const by={};for(const x of all)by[x.d.slice(0,7)]=x;const ms=Object.keys(by).sort();
+  return ms.map((m,i)=>{const e=by[m],p=i?by[ms[i-1]]:null;const fl=p?netFlows(p.d,e.d):0;return{m,d:e.d,v:e.v,ch:p?e.v-p.v:null,fl,mk:p?e.v-p.v-fl:null}})}
+const MOIS_C=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const mLab=(m,y)=>MOIS_C[+m.slice(5)-1]+(y?' '+m.slice(2,4):'');
+function renderMonths(){const s=$('moSvg');if(!s)return;const R=monthRows().slice(-12);const W=s.clientWidth||340,H=s.clientHeight||200;
+  if(R.length<1){s.innerHTML='';$('moTab').innerHTML='<p class="st">Le graphique se remplit au fil des mois, à partir des photos quotidiennes du robot.</p>';return}
+  const mx=Math.max(...R.map(r=>r.v))*1.08||1,bw=Math.min(42,(W-20)/R.length*0.62),step=(W-20)/R.length,top=18,bot=22,hh=H-top-bot;
+  let g='';R.forEach((r,i)=>{const x=10+i*step+(step-bw)/2,h=Math.max(2,r.v/mx*hh),y=top+hh-h;const last=i===R.length-1;
+    g+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="${last?'var(--acc)':'var(--olive)'}" opacity="${last?1:.85}"><title>${mLab(r.m,1)} : ${F(r.v)}</title></rect>`;
+    if(r.ch!=null&&!PRIV)g+=`<text x="${x+bw/2}" y="${y-5}" text-anchor="middle" font-size="9.5" fill="${r.ch>=0?'var(--up,#2E7D6B)':'var(--dn,#B3261E)'}">${r.ch>=0?'+':'−'}${short(Math.abs(r.ch))}</text>`;
+    g+=`<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".7">${mLab(r.m,i===0||r.m.endsWith('-01'))}</text>`});
+  s.innerHTML=g;
+  $('moTab').innerHTML=`<div class="scroll"><table><thead><tr><th>Mois</th><th class="num">Fin de mois</th><th class="num">Variation</th><th class="num">dont versements</th><th class="num">dont marché</th></tr></thead><tbody>`+[...R].reverse().map(r=>`<tr><td style="white-space:nowrap">${mLab(r.m,1)}${r.m===today().slice(0,7)?' <small class="st">· en cours</small>':''}</td><td class="num">${F(r.v)}</td><td class="num ${r.ch==null?'':r.ch>=0?'up':'dn'}">${r.ch==null?'—':sgn(r.ch)}</td><td class="num">${r.ch==null?'—':sgn(r.fl)}</td><td class="num ${r.mk==null?'':r.mk>=0?'up':'dn'}">${r.mk==null?'—':sgn(r.mk)}</td></tr>`).join('')+'</tbody></table></div>'}
+new ResizeObserver(()=>renderMonths()).observe($('moSvg').parentElement);
+
+// ---------- Bilan patrimonial en PDF (impression du navigateur → « Enregistrer en PDF ») ----------
+async function buildReport(){const N=v=>nf.format(Math.round(v||0))+' F',P=v=>v==null?'—':(v>=0?'+':'')+nf2.format(v*100)+' %',Sg=v=>(v>=0?'+':'−')+nf.format(Math.round(Math.abs(v||0)))+' F';
+  const t=totals(),d=new Date().toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  const cls={},acc={};for(const p of S.pos){const v=val(p),k=isCash(p)?'liq':p.cls;cls[k]=(cls[k]||0)+v;acc[accOf(p)]=(acc[accOf(p)]||0)+v}
+  const tab=(o,lab)=>`<table><thead><tr><th>${lab}</th><th class="num">Montant</th><th class="num">Part</th></tr></thead><tbody>${Object.entries(o).filter(x=>Math.abs(x[1])>=1).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(lab==='Classe'?(CLS[k]?.l||k):k)}</td><td class="num">${N(v)}</td><td class="num">${nf.format(v/(t.v||1)*100)} %</td></tr>`).join('')}</tbody></table>`;
+  const pos=S.pos.filter(p=>!isCash(p)).map(p=>({p,v:val(p),g:gain(p),c:cost(p)})).sort((a,b)=>b.v-a.v);
+  const yt=perfFor('ytd'),or=perfFor('all');
+  let inc=null;{const y=new Date().getFullYear();const r=await sb.from('transactions').select('d,kind,amount').eq('kind','div').gte('d',y+'-01-01');if(!r.error)inc=r.data.filter(x=>x.kind==='div'&&x.d>=y+'-01-01').reduce((a,x)=>a+(+x.amount||0),0)}
+  const T=S.cfg.targets||{},al=[];for(const [dim,lab] of [['poc','Poche'],['cls','Classe']]){const act=alActual(dim);for(const [k,tg] of Object.entries(T[dim]||{})){if(tg===''||tg==null)continue;const a=(act[k]||0)/(t.v||1)*100;al.push(`<tr><td>${lab} ${esc(dim==='cls'?(CLS[k]?.l||k):k)}</td><td class="num">${nf.format(a)} %</td><td class="num">${nf.format(tg)} %</td><td class="num">${(a-tg>=0?'+':'')+nf.format(a-tg)} pts</td></tr>`)}}
+  const M=monthRows().slice(-12);const svg=$('moSvg')?$('moSvg').outerHTML.replace('id="moSvg"','viewBox="0 0 '+($('moSvg').clientWidth||340)+' '+($('moSvg').clientHeight||200)+'" style="width:100%;height:180px"'):'';
+  $('printRep').innerHTML=`<header><div><h1>Bilan patrimonial</h1><p>Situation au ${esc(d)}</p></div><div class="tot"><small>Patrimoine net</small><b>${N(t.v)}</b></div></header>
+  <section class="kp"><div><small>Montant investi</small><b>${N(t.c)}</b></div><div><small>Plus-values latentes et revenus</small><b>${Sg(t.g)}</b></div><div><small>Performance ${new Date().getFullYear()} (TWR)</small><b>${P(yt?.tw)}</b></div><div><small>Depuis l'origine (TWR)</small><b>${P(or?.tw)}</b></div><div><small>BRVM Composite ${new Date().getFullYear()}</small><b>${P(yt?.bc)}</b></div>${inc!=null?`<div><small>Dividendes et coupons reçus en ${new Date().getFullYear()}</small><b>${N(inc)}</b></div>`:''}</section>
+  <h2>Répartition</h2><div class="two">${tab(cls,'Classe')}${tab(acc,'Compte')}</div>
+  ${M.length>1?`<h2>Évolution mois par mois</h2>${svg}<table><thead><tr><th>Mois</th><th class="num">Fin de mois</th><th class="num">Variation</th><th class="num">dont versements</th><th class="num">dont marché</th></tr></thead><tbody>${M.map(r=>`<tr><td>${mLab(r.m,1)}</td><td class="num">${N(r.v)}</td><td class="num">${r.ch==null?'—':Sg(r.ch)}</td><td class="num">${r.ch==null?'—':Sg(r.fl)}</td><td class="num">${r.mk==null?'—':Sg(r.mk)}</td></tr>`).join('')}</tbody></table>`:''}
+  <h2>Positions</h2><table><thead><tr><th>Placement</th><th>Compte</th><th class="num">Quantité</th><th class="num">Valeur</th><th class="num">+/− value</th></tr></thead><tbody>${pos.map(x=>`<tr><td>${esc(x.p.name||x.p.symbol||'')}${x.p.symbol?' <small>'+esc(x.p.symbol)+'</small>':''}</td><td>${esc(accOf(x.p))}</td><td class="num">${nf2.format(+x.p.qty)}</td><td class="num">${N(x.v)}</td><td class="num">${Sg(x.g)}${x.c?' <small>('+P(x.g/x.c)+')</small>':''}</td></tr>`).join('')}</tbody></table>
+  ${al.length?`<h2>Allocations cibles</h2><table><thead><tr><th>Catégorie</th><th class="num">Actuel</th><th class="num">Cible</th><th class="num">Écart</th></tr></thead><tbody>${al.join('')}</tbody></table>`:''}
+  <footer>Document personnel généré par Mon patrimoine le ${esc(new Date().toLocaleString('fr-FR'))}. Cours BRVM de la dernière séance ; valeurs indicatives, hors frais de cession.</footer>`}
+$('pdfRep').onclick=async()=>{toast('Préparation du bilan…');try{await buildReport()}catch(e){toast('Erreur : '+e.message);return}document.body.classList.add('printing');setTimeout(()=>{window.print()},300)};
+window.addEventListener('afterprint',()=>document.body.classList.remove('printing'));
 const flowSigned=f=>f.kind==='dep'?+f.amount:-(+f.amount);
 const netFlows=(a,b)=>S.flows.filter(f=>f.d>a&&f.d<=b).reduce((x,f)=>x+flowSigned(f),0);
 function contribSeries(sn){if(!S.flows.length||sn.length<2)return null;const base=sn[0].v;return sn.map(p=>({d:p.d,v:base+netFlows(sn[0].d,p.d)}))}
