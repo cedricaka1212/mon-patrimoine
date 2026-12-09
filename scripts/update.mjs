@@ -476,6 +476,32 @@ async function monthlyReport(tot, settings = {}, det = {}) {
   if (sent && !force) await upsert('meta', [{ k: 'report_m', v: ym }], 'k');
 }
 
+// Ventes réglées en J+2 : la position « à recevoir » (symbole RECV:AAAA-MM-JJ) passe dans le compte espèces.
+// La suppression se fait d'abord : si l'app l'a déjà réglée, rien n'est crédité deux fois.
+async function settleRecv(positions) {
+  const accOf = p => p.account || (p.symbol === 'CASH' ? 'FGI' : 'Sans compte');
+  for (const p of positions.filter(p => /^RECV:/.test(p.symbol || '') && p.symbol.slice(5) <= today)) {
+    const cash = positions.find(c => c.symbol === 'CASH' && c.user_id === p.user_id && accOf(c) === p.account);
+    if (!cash) continue;
+    const del = await rest(`positions?id=eq.${p.id}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+    if (!del || !del.length) continue;
+    const fresh = (await rest(`positions?select=qty&id=eq.${cash.id}`))[0]; const q = (+fresh?.qty || 0) + (+p.qty);
+    await rest(`positions?id=eq.${cash.id}`, { method: 'PATCH', body: JSON.stringify({ qty: q }), headers: { Prefer: 'return=minimal' } });
+    cash.qty = q; positions.splice(positions.indexOf(p), 1);
+    console.log(`Vente réglée : ${fmt(+p.qty)} F sur ${p.account}`);
+  }
+}
+
+// Sécurité : une fois par jour, on vérifie que les inscriptions restent fermées sur Supabase.
+async function signupCheck() {
+  if ((await getMeta('signup_chk')) === today) return;
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_SERVICE_KEY } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json(); console.log('Inscriptions Supabase : ' + (j.disable_signup ? 'fermées ✓' : 'OUVERTES'));
+  if (j.disable_signup === false) await telegram('⚠️ <b>Sécurité</b> : les inscriptions sont ouvertes sur ta base Supabase. N\'importe qui pourrait créer un compte. Ferme-les : Authentication > Sign In / Providers > décoche « Allow new users to sign up ».');
+  await upsert('meta', [{ k: 'signup_chk', v: today }], 'k');
+}
+
 async function main() {
   if (process.env.TEST_TELEGRAM === 'true') {
     if (!TELEGRAM_TOKEN) { console.log('TEST : TELEGRAM_TOKEN absent'); return; }
@@ -485,6 +511,8 @@ async function main() {
     console.log('TEST : ' + (ok ? 'OK' : 'échec')); return;
   }
   const positions = await rest('positions?select=*');
+  try { await settleRecv(positions); } catch (e) { console.warn('Règlement J+2 : ' + e.message); }
+  try { await signupCheck(); } catch (e) { console.warn('Contrôle inscriptions : ' + e.message); }
   const alerts = await rest('alerts?select=*&triggered_at=is.null');
   let errors = [];
   let brvmRows = [];
@@ -537,8 +565,9 @@ async function main() {
   const ech = await rest('dividends?select=symbol,notice,pay_date&notice=like.' + encodeURIComponent('échéance*')).catch(() => []);
   const bondPx = p => { const ev = ech.filter(e => e.symbol === p.symbol && e.pay_date <= today); if (!ech.some(e => e.symbol === p.symbol)) return null;
     let cap = 0, last = null; for (const e of ev) { const m = (e.notice || '').match(/capital ([\d\s\u202f\u00a0,]+)/); if (m) cap += num(m[1]); if (!last || e.pay_date > last) last = e.pay_date; }
-    const rm = (p.name || '').match(/(\d+[,.]\d+)\s*%/); const r = rm ? num(rm[1]) / 100 : 0; const rest = Math.max(0, 10000 - cap);
-    const raw = +(p.px ?? p.pru); const pc = raw > 200 ? raw / 100 : raw; const days = last ? (now - new Date(last)) / 864e5 : 0; return rest * pc / 100 + rest * r * days / 365; };
+    // même calcul que l'app : nominal et taux de la fiche (SQL v13) sinon nom ; pas de coupon couru si le cours est saisi plein coupon
+    const nom0 = +p.nominal || 10000, rm = (p.name || '').match(/(\d+[,.]\d+)\s*%/); const r = p.coupon_rate != null ? +p.coupon_rate / 100 : rm ? num(rm[1]) / 100 : 0; const rest = Math.max(0, nom0 - cap);
+    const raw = +(p.px ?? p.pru); const pc = raw > 200 ? raw / nom0 * 100 : raw; const days = last ? (now - new Date(last)) / 864e5 : 0; return rest * pc / 100 + (p.dirty ? 0 : rest * r * days / 365); };
   const accOf = p => p.account || ((p.symbol === 'CASH' || ['act', 'obl'].includes(p.cls)) ? 'FGI' : p.cls === 'fcp' ? 'FCP (sans compte)' : 'Sans compte');
   for (const p of positions) {
     const x = p.symbol && q[p.symbol.toUpperCase()];

@@ -225,7 +225,7 @@ input,select,textarea,button{background:var(--card)}
 /* Story de la séance */
 .st-btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#fff;border:0;border-radius:999px;font-weight:800;padding:0 18px;min-height:44px}
 .story{position:fixed;inset:0;z-index:50;background:#120d08;display:flex;align-items:center;justify-content:center}
-.story[hidden]{display:none}
+.story[hidden]{display:none!important}
 .sto{position:relative;width:min(100vw,460px);height:min(100dvh,860px);overflow:hidden;color:#FFF7EA;border-radius:clamp(0px,(100vw - 460px)*99,22px)}
 .sto .sl{position:absolute;inset:0;padding:64px 24px 40px;display:flex;flex-direction:column;gap:14px;opacity:0;transition:opacity .35s;background-size:cover}
 .sto .sl.on{opacity:1}
@@ -334,6 +334,8 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
 .obj{display:flex;gap:14px;align-items:center}.obj-g{width:170px;flex:none}.obj-t{display:flex;flex-direction:column;gap:3px}.obj-t>b{font-size:20px;font-weight:800}
 .obj-k div:nth-child(3){grid-column:1/-1}.obj-k div:nth-child(3) input{flex:1;width:70%}.obj-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0 4px}.obj-k div{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:9px 12px}.obj-k small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.obj-k b{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}.obj-k input[type=range]{min-height:0;padding:0;accent-color:var(--acc);flex:1;background:transparent;border:0}
 @media(max-width:480px){.obj{flex-direction:column;align-items:stretch}.obj-g{width:200px;align-self:center}}
+[hidden]{display:none!important}
+.tfg{display:grid;gap:6px;margin-top:8px}.tfg>div{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.tfg small{display:block;color:var(--mut);font-size:12px}.tfg input{padding:6px 8px}
 </style>
 </head>
 <body>
@@ -418,6 +420,8 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
     <label class="st">Widget iPhone (app gratuite Scriptable) : affiche ton patrimoine, la variation du jour et ton cash libre sur l'écran d'accueil</label>
     <div class="acts" style="margin:6px 0 6px"><button id="wgScript">1. Copier le script</button><button id="wgNew">2. Créer mon code</button><button class="ghost" id="wgOff">Désactiver le widget</button></div>
     <div id="wgBox" class="st" style="margin-bottom:12px"></div>
+    <div id="feeBox" style="margin-bottom:12px"></div>
+    <div id="irvmBox" style="margin-bottom:12px"></div>
     <p class="st">Les titres avec un code BRVM (ex. SNTS) ou crypto (ex. BTC) sont mis à jour automatiquement après chaque séance. Les autres actifs (immobilier, épargne…) gardent le cours que vous saisissez.</p>
   </div>
 </div></section>
@@ -572,6 +576,9 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <label>Poche<select name="pocket"><option value="">—</option><option>École</option><option>Swing</option><option>Croissance</option><option>Rente</option><option>Réserve</option></select></label>
   <label>Secteur (si différent)<select name="sector"><option value="">Automatique</option><option value="FIN">Banques et finance</option><option value="TEL">Télécoms</option><option value="CB">Consommation de base</option><option value="CD">Consommation discrétionnaire</option><option value="IND">Industrie</option><option value="ENE">Énergie</option><option value="SPU">Services publics</option><option value="ETAT">États (obligations)</option></select></label>
   <label class="full">Pays (si différent)<input name="country" list="ctyList" placeholder="Automatique"></label>
+  <label class="bf">Nominal par titre (F CFA)<input name="nominal" type="number" step="any" placeholder="10000"></label>
+  <label class="bf">Taux du coupon (% par an)<input name="coupon_rate" type="number" step="any" placeholder="6,60"></label>
+  <label class="bf full">Le cours saisi est<select name="dirty"><option value="">pied de coupon (+ couru)</option><option value="1">plein coupon (couru inclus)</option></select></label>
   <p class="full st" style="margin:4px 0 0"><b>Plan de trade</b> (facultatif) : alerte Telegram quand le cours approche à 2 % de l'invalidation ou de l'objectif.</p>
   <label>Entrée<input name="plan_entry" type="number" step="any"></label>
   <label>Invalidation (stop)<input name="plan_stop" type="number" step="any"></label>
@@ -621,6 +628,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <label>Opération<select name="op"><option value="dep">Dépôt (versement)</option><option value="wd">Retrait</option><option value="set">Corriger le solde</option></select></label>
   <label>Montant (F CFA)<input name="amt" type="number" step="any" required></label>
   <label class="full">Date<input name="d" type="date"></label>
+  <label class="full st" id="blkRow" hidden style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="blkIn" checked style="width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--acc)"><span>Ce solde inclut <b id="blkAmt"></b> de cash bloqué (ordres en cours, souscriptions), comme sur l'écran de ta SGI. L'app le retire, pour ne pas le compter deux fois.</span></label>
   <p class="full st">Les dépôts et retraits sont enregistrés comme <b>versements</b> : ils servent à séparer tes apports de la performance des marchés (TRI, TWR). « Corriger le solde » n'est pas un versement. Le compte espèces est aussi mis à jour automatiquement quand tu enregistres une opération : achat, vente ou dividende.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelCash">Annuler</button><button class="pri">Valider</button></div>
 </form></dialog>
@@ -695,15 +703,19 @@ const fdate=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',mo
 const rate=c=>c==='EUR'?655.957:c==='USD'?(+S.cfg.usd||600):1;
 const quote=p=>p.symbol?Q[p.symbol.toUpperCase()]:null;
 // Obligations : cours en % du nominal restant + coupon couru, d'après l'échéancier (calendrier des coupons)
+// Obligation : nominal, taux et mode de cotation (pied ou plein coupon) viennent de la fiche (SQL v13), sinon du nom et de l'échéancier.
+const bnum=x=>+String(x).replace(/[\s\u202f\u00a0]/g,'').replace(',','.');
 function bondInfo(p){const ev=(typeof DIVS!=='undefined'?DIVS:[]).filter(x=>x.symbol===p.symbol&&/^échéance/.test(x.notice||'')).sort((a,b)=>a.pay_date<b.pay_date?-1:1);
-  const nom0=10000,t=today();let cap=0,last=null;for(const x of ev)if(x.pay_date<=t){const m=(x.notice||'').match(/capital ([\d\s\u202f\u00a0,]+)/);if(m)cap+=+m[1].replace(/[\s\u202f\u00a0]/g,'').replace(',','.');last=x.pay_date}
-  const rm=(p.name||'').match(/(\d+[,.]\d+)\s*%/);const rate=rm?+rm[1].replace(',','.')/100:null;const rest=Math.max(0,nom0-cap);
-  const days=last?(new Date(t)-new Date(last))/864e5:0;const acc=rate?rest*rate*days/365:0;const raw=+(p.px??p.pru);const pctv=raw>200?raw/nom0*100:raw;
-  return{nom0,cap,rest,rate,acc,pct:pctv,px:rest*pctv/100+acc,known:ev.length>0}}
+  const nom0=+p.nominal||10000,t=today();let cap=0,ints=0,last=null;for(const x of ev)if(x.pay_date<=t){const n=x.notice||'',m=n.match(/capital ([\d\s\u202f\u00a0,.]+)/),mi=n.match(/intérêts ([\d\s\u202f\u00a0,.]+)/);if(m)cap+=bnum(m[1]);if(mi)ints+=bnum(mi[1]);last=x.pay_date}
+  const rm=(p.name||'').match(/(\d+[,.]\d+)\s*%/);const rate=p.coupon_rate!=null&&p.coupon_rate!==''?+p.coupon_rate/100:rm?+rm[1].replace(',','.')/100:null;const rest=Math.max(0,nom0-cap);
+  const days=last?(new Date(t)-new Date(last))/864e5:0;const acc=rate&&!p.dirty?rest*rate*days/365:0;const raw=+(p.px??p.pru);const pctv=raw>200?raw/nom0*100:raw;
+  // capital remboursé déjà compté dans les coupons/dividendes saisis : on ne l'ajoute pas une deuxième fois
+  const q=+p.qty||0,recCap=q?Math.min(cap,Math.max(0,(+p.div||0)/q-ints)):0;
+  return{nom0,cap,ints,rest,rate,acc,dirty:!!p.dirty,pct:pctv,px:rest*pctv/100+acc,known:ev.length>0,capUnrec:Math.max(0,cap-recCap)}}
 const pxOf=p=>{const q=quote(p);if(q)return{px:+q.close,cur:q.cur,auto:true,var:q.var};if(p.cls==='obl'&&p.symbol){const b=bondInfo(p);if(b.known)return{px:b.px,cur:p.cur,auto:false,bond:b}}return{px:p.px??p.pru,cur:p.cur,auto:false}};
 const val=p=>{const x=pxOf(p);return (+p.qty)*(+x.px)*rate(x.cur)};
 const cost=p=>(+p.qty)*(+p.pru)*rate(pxOf(p).cur);
-const gain=p=>{const x=pxOf(p);return val(p)-cost(p)+((+p.div||0)+(+p.realized||0)+(x.bond?(+p.qty)*x.bond.cap:0))*rate(x.cur)};
+const gain=p=>{const x=pxOf(p);return val(p)-cost(p)+((+p.div||0)+(+p.realized||0)+(x.bond?(+p.qty)*x.bond.capUnrec:0))*rate(x.cur)};
 let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)};
 const chk=r=>{if(r.error){toast('Erreur : '+r.error.message);throw r.error}return r.data};
 
@@ -714,13 +726,13 @@ async function loadAll(){
   $('symList').innerHTML=Object.values(Q).map(x=>`<option value="${esc(x.symbol)}">${esc(x.name||'')}</option>`).join('');
   const last=Object.values(Q).filter(x=>x.market==='BRVM').map(x=>x.d).sort().pop();
   $('sync').textContent=last?'Cours BRVM du '+fdate(last):'Aucun cours encore : le robot tourne après chaque séance';
-  render()}
+  render();settleRecv().catch(e=>console.warn(e))}
 async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=today();chk(await sb.from('snapshots').upsert({user_id:uid,d,v},{onConflict:'user_id,d'}));const s=S.snap.find(x=>x.d===d);s?s.v=v:S.snap.push({d,v})}
 
 const isCash=p=>(p.symbol||'')==='CASH';
 function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;if(!isCash(p)){c+=cost(p);g+=gain(p)}by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
 
-function render(){if(typeof renderHome==='function')setTimeout(renderHome);renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead();renderAcc()}
+function render(){if(typeof renderHome==='function')setTimeout(renderHome);if(typeof renderTaxFee==='function')setTimeout(renderTaxFee);renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead();renderAcc()}
 function renderPf(){const t=totals(),pos=S.pos;
   $('total').textContent=F(t.v);
   const prev=[...S.snap].reverse().find(s=>s.d<today());const ch=prev?t.v-prev.v:null;const gp=t.c?t.g/t.c*100:0;
@@ -916,12 +928,16 @@ function renderAlerts(){renderWatch();const w=$('alerts');const AL=S.al.filter(a
 
 const fPos=$('fPos');fPos.cls.innerHTML=Object.entries(CLS).map(([k,c])=>`<option value="${k}">${c.l}</option>`).join('');
 function openPos(id){editId=id;const p=S.pos.find(x=>x.id===id)||{name:'',symbol:'',cls:'act',qty:'',pru:'',px:'',cur:'XOF',div:0};
-  for(const k of['name','symbol','cls','qty','pru','px','cur','div','account','pocket','sector','country','plan_entry','plan_stop','plan_target'])fPos[k].value=p[k]??'';planRR();$('dlgPosT').textContent=id?'Modifier la position':'Nouvelle position';$('delPos').hidden=!id;$('dlgPos').showModal()}
-fPos.symbol.addEventListener('change',()=>{const q=Q[fPos.symbol.value.trim().toUpperCase()];if(q){if(!fPos.name.value)fPos.name.value=q.name||q.symbol;fPos.cur.value=q.cur;fPos.cls.value=q.market==='CRYPTO'?'cry':'act'}});
+  for(const k of['name','symbol','cls','qty','pru','px','cur','div','account','pocket','sector','country','plan_entry','plan_stop','plan_target','nominal','coupon_rate'])fPos[k].value=p[k]??'';fPos.dirty.value=p.dirty?'1':'';bondUi();planRR();$('dlgPosT').textContent=id?'Modifier la position':'Nouvelle position';$('delPos').hidden=!id;$('dlgPos').showModal()}
+function bondUi(){const b=fPos.cls.value==='obl';fPos.querySelectorAll('.bf').forEach(x=>x.hidden=!b)}
+fPos.cls.addEventListener('change',bondUi);
+fPos.symbol.addEventListener('change',()=>{const sy=fPos.symbol.value.trim().toUpperCase(),q=Q[sy];if(q){if(!fPos.name.value)fPos.name.value=q.name||q.symbol;fPos.cur.value=q.cur;fPos.cls.value=q.market==='CRYPTO'?'cry':bondLike(sy,q.name)?'obl':'act'}else if(bondLike(sy,fPos.name.value))fPos.cls.value='obl';bondUi()});
 fPos.addEventListener('submit',async e=>{e.preventDefault();const o={name:fPos.name.value.trim(),symbol:fPos.symbol.value.trim().toUpperCase()||null,cls:fPos.cls.value,qty:+fPos.qty.value,pru:+fPos.pru.value,px:fPos.px.value===''?null:+fPos.px.value,cur:fPos.cur.value,div:+fPos.div.value||0,account:fPos.account.value.trim()||null};
   const nv=k=>fPos[k].value===''?null:+fPos[k].value;const ext={pocket:fPos.pocket.value||null,sector:fPos.sector.value||null,country:fPos.country.value.trim()||null,plan_entry:nv('plan_entry'),plan_stop:nv('plan_stop'),plan_target:nv('plan_target')};
   $('dlgPos').close();const save=x=>editId?sb.from('positions').update(x).eq('id',editId).select().single():sb.from('positions').insert(x).select().single();
-  let r=await save({...o,...ext});if(r.error&&/pocket|sector|country|plan_/.test(r.error.message)){r=await save(o);toast('Poche, secteur et plan non enregistrés : exécute le fichier SQL v8');}const row=chk(r);syncPlanAl(row).catch(()=>{});
+  const bx=o.cls==='obl'?{nominal:nv('nominal'),coupon_rate:nv('coupon_rate'),dirty:fPos.dirty.value==='1'}:{};
+  let r=await save({...o,...ext,...bx});if(r.error&&/nominal|coupon_rate|dirty/.test(r.error.message)){r=await save({...o,...ext});if(!r.error)toast('Nominal et taux non enregistrés : exécute le fichier SQL v13')}
+  if(r.error&&/pocket|sector|country|plan_/.test(r.error.message)){r=await save(o);toast('Poche, secteur et plan non enregistrés : exécute le fichier SQL v8');}const row=chk(r);syncPlanAl(row).catch(()=>{});
   const i=S.pos.findIndex(x=>x.id===row.id);i<0?S.pos.push(row):S.pos[i]=row;await snapshot();render();toast('Position enregistrée')});
 $('cancelPos').onclick=()=>$('dlgPos').close();
 $('delPos').onclick=async()=>{const id=editId;$('dlgPos').close();chk(await sb.from('positions').delete().eq('id',id));S.pos=S.pos.filter(x=>x.id!==id);await snapshot();render();toast('Position supprimée')};
@@ -1064,21 +1080,37 @@ $('fTx').addEventListener('submit',async e=>{e.preventDefault();const trs=[...$(
   const rows=trs.map(tr=>{const g=n=>tr.querySelector(`[name=${n}]`).value;const src=txDraft[+tr.dataset.i]||{};return{kind:g('kind'),d:g('d'),symbol:g('symbol'),qty:+g('qty')||0,price:+g('price')||0,fees:+g('fees')||0,amount:g('amount')===''?null:+g('amount'),name:src.name,order:src.order,account:src.account,reason:g('reason').trim()||null}});
   if(rows.some(r=>!r.symbol)){$('txMsg').textContent='Choisis le titre de chaque ligne.';return}
   if(rows.some(r=>r.kind!=='div'&&(!r.qty||!r.price))){$('txMsg').textContent='Indique la quantité et le cours de chaque achat ou vente.';return}
-  $('dlgTx').close();rows.sort((a,b)=>a.d<b.d?-1:1);
+  rows.sort((a,b)=>a.d<b.d?-1:1);{const bad=sellOverflow(rows);if(bad){$('txMsg').textContent=bad;return}}
+  $('dlgTx').close();
   try{for(const r of rows)await applyTx(r);toast(rows.length+' opération(s) enregistrée(s)')}catch(err){}
   await snapshot();render();renderTx()});
 // rattache le compte de l'avis à un compte existant au nom proche (ex. « BOA Capital » ≈ « BOA Capital Securities »)
 const accKey=a=>String(a||'').toUpperCase().normalize('NFD').replace(/[^A-Z0-9 ]/g,'').split(' ').filter(Boolean).slice(0,2).join(' ');
 function matchAcc(a){if(!a)return a;const ex=[...new Set(S.pos.map(accOf))];return ex.find(x=>x===a)||ex.find(x=>accKey(x)===accKey(a))||ex.find(x=>accKey(x).split(' ')[0]===accKey(a).split(' ')[0])||a}
+// Contrôle : on ne vend pas plus que ce qu'on détient (achats du même lot compris, dans l'ordre des dates)
+function sellOverflow(rows){const h={};const key=r=>{const a=matchAcc(r.account);const same=S.pos.filter(x=>(x.symbol||'').toUpperCase()===r.symbol);const p=same.find(x=>accOf(x)===(a||'FGI'))||same[0];return p?p.id:'new:'+r.symbol};
+  for(const r of rows){if(r.kind==='div')continue;const k=key(r);if(h[k]==null){const p=S.pos.find(x=>x.id===k);h[k]=p?+p.qty:0}
+    if(r.kind==='buy')h[k]+=r.qty;else{if(r.qty>h[k]+1e-9)return `Vente de ${r.qty} ${r.symbol} le ${fdate(r.d)} : tu n'en détiens que ${nf2.format(h[k])}. Corrige la quantité ou ajoute d'abord l'achat.`;h[k]-=r.qty}}
+  return null}
+// Obligation reconnue à son code (ex. EOS.O27, TPCI.O20, TPNS…) ou à son libellé
+const bondLike=(sym,name)=>/\.O\d|^TP[A-Z]{2}|^EO[A-Z]\b|SUKUK|^BOAD\./i.test(sym||'')||/oblig|emprunt|sukuk|\bOAT\b|\d+[,.]\d+\s*%/i.test(name||'');
+// Règlement-livraison BRVM en J+2 ouvrés : le produit d'une vente reste « à recevoir » jusque-là
+const addBiz=(d,n)=>{const x=new Date(d+'T12:00');while(n>0){x.setDate(x.getDate()+1);if(x.getDay()%6)n--}return x.toISOString().slice(0,10)};
+const isRecv=p=>/^RECV:/.test(p.symbol||'');
+async function addRecv(amount,acc,sym,d){const due=addBiz(d,2);if(due<=today()){await cashAdd(amount,null,acc);return}
+  const row=chk(await sb.from('positions').insert({name:`Vente ${sym} à recevoir le ${fdate(due)}`,symbol:'RECV:'+due,cls:'eng',qty:amount,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(row)}
+async function settleRecv(){let n=0;for(const p of S.pos.filter(isRecv)){if(p.symbol.slice(5)>today())continue;
+  const r=await sb.from('positions').delete().eq('id',p.id).select();if(r.error)continue;S.pos=S.pos.filter(x=>x.id!==p.id);if(r.data&&r.data.length){await cashAdd(+p.qty,null,accOf(p));n++}}
+  if(n){await snapshot();render();toast(n+' vente(s) réglée(s) : montant passé en liquidités')}}
 async function applyTx(r){r={...r,account:matchAcc(r.account)};const q=Q[r.symbol]||{};const same=S.pos.filter(x=>(x.symbol||'').toUpperCase()===r.symbol);let p=same.find(x=>accOf(x)===(r.account||'FGI'))||same[0];
   if(!p){if(r.kind==='sell'){toast('Vente de '+r.symbol+' sans position : crée d\'abord la position');throw new Error('no pos')}
-    p=chk(await sb.from('positions').insert({name:q.name||r.name||r.symbol,symbol:r.symbol,cls:'act',qty:0,pru:0,cur:'XOF',div:0}).select().single());S.pos.push(p)}
+    const bnd=bondLike(r.symbol,q.name||r.name);p=chk(await sb.from('positions').insert({name:q.name||r.name||r.symbol,symbol:r.symbol,cls:bnd?'obl':'act',qty:0,pru:0,cur:'XOF',div:0,...(r.account?{account:r.account}:{})}).select().single());S.pos.push(p);if(bnd)toast(r.symbol+' classé en obligation : vérifie le nominal et le taux dans sa fiche')}
   const upd={},qty=+p.qty,pru=+p.pru;let amount,pnl=null;
   if(r.kind==='buy'){const nq=qty+r.qty;upd.qty=nq;upd.pru=(qty*pru+r.qty*r.price+r.fees)/nq;amount=-(r.qty*r.price+r.fees)}
   else if(r.kind==='sell'){const sq=Math.min(r.qty,qty);upd.qty=qty-sq;pnl=sq*r.price-r.fees-sq*pru;upd.realized=(+p.realized||0)+pnl;amount=r.qty*r.price-r.fees}
   else{amount=r.amount??(r.qty*r.price-r.fees);upd.div=(+p.div||0)+amount}
   const row=chk(await sb.from('positions').update(upd).eq('id',p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);
-  if($('txCash').checked&&amount){const c0=cashPos(accOf(p));await cashAdd(amount,null,accOf(p));const c1=cashPos(accOf(p));if(c1&&+c1.qty<0)toast('Attention : solde espèces '+accOf(p)+' négatif ('+F(+c1.qty)+'). Enregistre le versement correspondant.')}
+  if($('txCash').checked&&amount){if(r.kind==='sell'){await addRecv(amount,accOf(p),r.symbol,r.d)}else await cashAdd(amount,null,accOf(p));const c1=cashPos(accOf(p));if(c1&&+c1.qty<0)toast('Attention : solde espèces '+accOf(p)+' négatif ('+F(+c1.qty)+'). Enregistre le versement correspondant.')}
   const base={position_id:p.id,kind:r.kind,d:r.d,symbol:r.symbol,name:p.name,qty:r.qty,price:r.price,fees:r.fees,amount,note:r.order?'Ordre '+r.order:null};
   let tr=await sb.from('transactions').insert({...base,pnl,reason:r.reason||null}).select().single();if(tr.error&&/pnl|reason/.test(tr.error.message))tr=await sb.from('transactions').insert(base).select().single();TX.unshift(chk(tr))}
 
@@ -1355,13 +1387,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(b
 
 // ---------- Compte espèces ----------
 const cashPos=(acc='FGI')=>S.pos.find(p=>isCash(p)&&accOf(p)===acc);
+// Cash bloqué rattaché à un compte (hors ventes à recevoir). Sans compte précisé, il est supposé chez FGI.
+const blkOf=acc=>S.pos.filter(p=>p.cls==='eng'&&!isRecv(p)&&(p.account?p.account===acc:/^FGI/i.test(acc||''))).reduce((a,p)=>a+val(p),0);
+function blkUi(){const f=$('fCash'),b=f.op.value==='set'?blkOf(f.acc.value.trim()||'FGI'):0;$('blkRow').hidden=!b;$('blkAmt').textContent=F(b)}
 async function cashAdd(delta,setTo,acc='FGI'){let c=cashPos(acc);
   if(!c){c=chk(await sb.from('positions').insert({name:acc==='FGI'?'Compte espèces FGI':acc,symbol:'CASH',cls:'liq',qty:0,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(c)}
   const q=setTo!=null?setTo:(+c.qty||0)+delta;const row=chk(await sb.from('positions').update({qty:q,pru:1,px:1}).eq('id',c.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
-$('cashBtn').onclick=$('tCashT').onclick=()=>{$('fCash').d.value=today();$('fCash').acc.value='FGI';const c=cashPos();$('cashBal').textContent=F(c?+c.qty:0);$('fCash').amt.value='';$('dlgCash').showModal()};
-$('cancelCash').onclick=()=>$('dlgCash').close();
+$('cashBtn').onclick=$('tCashT').onclick=()=>{$('fCash').d.value=today();$('fCash').acc.value='FGI';const c=cashPos();$('cashBal').textContent=F(c?+c.qty:0);$('fCash').amt.value='';$('fCash').op.value='dep';blkUi();$('dlgCash').showModal()};
+$('cancelCash').onclick=()=>$('dlgCash').close();$('fCash').op.addEventListener('change',blkUi);$('fCash').acc.addEventListener('input',blkUi);
 $('fCash').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,a=+f.amt.value||0;$('dlgCash').close();
-  const acc=f.acc.value.trim()||'FGI';if(a>0&&['dep','wd'].includes(f.op.value))await addFlow(f.op.value,a,f.d.value||today(),acc);await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a:null,acc);await snapshot();render();toast(acc+' : '+F(+cashPos(acc).qty))});
+  const acc=f.acc.value.trim()||'FGI';const bk=f.op.value==='set'&&f.blkIn.checked?blkOf(acc):0;if(bk)toast('Cash bloqué de '+F(bk)+' retiré du solde saisi');if(a>0&&['dep','wd'].includes(f.op.value))await addFlow(f.op.value,a,f.d.value||today(),acc);await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a-bk:null,acc);await snapshot();render();toast(acc+' : '+F(+cashPos(acc).qty))});
 
 
 // ---------- Comptes et épargne de sécurité ----------
@@ -1384,8 +1419,17 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='fGoal')return;e.p
   if(r.error){toast('Exécute d\'abord le fichier SQL v5 dans Supabase');return}S.cfg=r.data;renderAcc();toast('Objectif enregistré')});
 
 // ---------- IRVM : impôt sur les dividendes selon le pays de la société (taux indicatifs) ----------
-const IRVM={'Côte d\'Ivoire':.12,'Mali':.07,'Sénégal':.10,'Bénin':.10,'Burkina Faso':.125,'Niger':.10,'Togo':.13,'Guinée-Bissau':.10};
-const irvmOf=sym=>{const c=countryOf({cls:'act',symbol:sym||''});return IRVM[c]??.10};
+// Taux pour une personne physique. CI 12 % : note du calendrier BRVM 2026 (12 % personnes physiques, 10 % personnes morales).
+// Autres pays : taux usuels relevés en 2026 (Richbourse), à confirmer par tes avis de paiement. L'app recalcule le taux réel quand c'est possible.
+const IRVM={'Côte d\'Ivoire':.12,'Mali':.07,'Sénégal':.10,'Bénin':.05,'Burkina Faso':.125,'Niger':.07,'Togo':.07,'Guinée-Bissau':.10};
+// Taux constaté sur tes encaissements : dividende brut annoncé × quantité, comparé au net reçu
+function irvmObs(){const o={};if(typeof TX==='undefined'||typeof DIVS==='undefined')return o;
+  for(const t of TX){if(t.kind!=='div'||!t.symbol||!(+t.amount>0))continue;const sym=t.symbol.toUpperCase();const q=+t.qty>0?+t.qty:heldQty(sym);if(!q)continue;
+    const d=DIVS.find(x=>x.gross&&x.symbol===sym&&x.pay_date&&Math.abs(new Date(x.pay_date)-new Date(t.d))<25*864e5);if(!d)continue;
+    const r=1-(+t.amount)/(d.amount*q);if(r>=0&&r<.3)(o[sym]||=[]).push(r)}
+  for(const k in o)o[k]=Math.round(o[k].reduce((a,b)=>a+b,0)/o[k].length*1000)/1000;return o}
+const irvmCountry=c=>{const u=(S.cfg.targets||{}).irvm||{};return u[c]!=null?u[c]/100:IRVM[c]??.10};
+const irvmOf=sym=>{const s=(sym||'').toUpperCase(),ob=irvmObs();if(ob[s]!=null)return ob[s];return irvmCountry(countryOf({cls:'act',symbol:s}))};
 const divNet=x=>x.gross?x.amount*(1-irvmOf(x.symbol)):x.amount;
 
 // ---------- Exposition : secteur, pays, poche ----------
@@ -1569,12 +1613,28 @@ $('expJson').onclick=async()=>{const sel=async t=>{const r=await sb.from(t).sele
   for(const x of data.positions)delete x.user_id;for(const k of['operations','versements','historique','alertes'])if(Array.isArray(data[k]))data[k]=data[k].map(({user_id,...r})=>r);if(data.reglages){const{user_id,...r}=data.reglages;data.reglages=r}
   dl(`patrimoine-${today()}.json`,JSON.stringify(data,null,1),'application/json');toast('Sauvegarde JSON téléchargée')};
 
-function planTxt(p,x){if(!(p.plan_stop>0||p.plan_target>0))return '';const e=+p.plan_entry||+p.pru,r=rrOf(e,+p.plan_stop,+p.plan_target),c=+x.px;
+function planTxt(p,x){if(!(p.plan_stop>0||p.plan_target>0))return '';const e=+p.plan_entry||+p.pru,r=rrOf(e,+p.plan_stop,+p.plan_target,feeOf(accOf(p))),c=+x.px;
   return `<small>Plan : ${p.plan_stop>0?'stop '+nf.format(p.plan_stop):''}${p.plan_target>0?' · objectif '+nf.format(p.plan_target):''}${r?` · G/R <b class="${r.rr>=2?'up':r.rr<1?'dn':''}">${nf2.format(r.rr)}</b>`:''}${c&&p.plan_stop>0&&c<=p.plan_stop?' · <b class="dn">invalidé</b>':''}${c&&p.plan_target>0&&c>=p.plan_target?' · <b class="up">objectif atteint</b>':''}</small>`}
 // ---------- Plan de trade : ratio gain/risque net de frais et alertes ----------
 const FEE=0.0147;
-function rrOf(e,st,tg){if(!(e>0&&st>0&&tg>0)||st>=e||tg<=e)return null;const buy=e*(1+FEE),gainN=tg*(1-FEE)-buy,riskN=buy-st*(1-FEE);return riskN>0?{rr:gainN/riskN,gp:gainN/buy*100,rp:riskN/buy*100}:null}
-function planRR(){const n=k=>+fPos[k].value||0;const r=rrOf(n('plan_entry')||n('pru'),n('plan_stop'),n('plan_target'));$('planRR').innerHTML=r?`Gain/risque net de frais (${nf2.format(FEE*100)} % par sens) : <b class="${r.rr>=2?'up':r.rr<1?'dn':''}">${nf2.format(r.rr)}</b> · gain ${nf2.format(r.gp)} % · risque ${nf2.format(r.rp)} %`:''}
+// ---------- Réglages : frais par compte et taux d'IRVM ----------
+function renderTaxFee(){const fb=$('feeBox'),ib=$('irvmBox');if(!fb||!ib)return;const T=S.cfg.targets||{},uf=T.fees||{},ui=T.irvm||{},ob=feeObs(),io=irvmObs();
+  const accs=[...new Set(S.pos.filter(p=>!isCash(p)&&['act','obl'].includes(p.cls)).map(accOf))].sort();
+  fb.innerHTML=`<label class="st">Frais de courtage par compte (% par sens, taxes comprises). Vide = taux constaté sur tes avis d'opéré, sinon 1,47 %.</label>
+   <div class="tfg">${accs.map(a=>`<div><span><b>${esc(a)}</b><small>${ob[a]?'constaté '+nf2.format(ob[a].pct*100)+' % sur '+ob[a].n+' opération(s)':'pas encore d\'opération'}</small></span><span><input data-fee="${esc(a)}" type="number" step="0.01" min="0" max="10" value="${uf[a]??''}" placeholder="${nf2.format(feeOf(a)*100).replace(',','.')}" style="max-width:90px"> %</span></div>`).join('')}</div>`;
+  const cs=Object.keys(IRVM),seen=Object.entries(io);
+  ib.innerHTML=`<label class="st">Taux d'IRVM sur les dividendes (personne physique). Les taux changent avec les lois de finances : vérifie-les sur tes avis de paiement. Vide = taux par défaut.</label>
+   <div class="tfg">${cs.map(c=>`<div><span><b>${esc(c)}</b><small>par défaut ${nf2.format(IRVM[c]*100)} %</small></span><span><input data-irvm="${esc(c)}" type="number" step="0.1" min="0" max="30" value="${ui[c]??''}" placeholder="${(IRVM[c]*100).toFixed(1).replace('.0','')}" style="max-width:90px"> %</span></div>`).join('')}</div>
+   ${seen.length?`<p class="st">Taux constatés sur tes encaissements (utilisés en priorité) : ${seen.map(([k,v])=>esc(k)+' '+nf2.format(v*100)+' %').join(' · ')}</p>`:''}`}
+document.addEventListener('change',async e=>{const t=e.target,k=t.dataset.fee!=null?'fees':t.dataset.irvm!=null?'irvm':null;if(!k)return;const n=t.dataset.fee??t.dataset.irvm;
+  const T={...(S.cfg.targets||{})};const m={...(T[k]||{})};if(t.value==='')delete m[n];else m[n]=+t.value;T[k]=m;
+  const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast(/targets/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return}S.cfg=r.data;toast(k==='fees'?'Frais de '+n+' enregistrés':'IRVM '+n+' enregistré')});
+// Frais de courtage par compte : saisis (Réglages) sinon constatés sur tes opérations, sinon 1,47 %
+function feeObs(){const o={};if(typeof TX==='undefined')return o;for(const t of TX){if(!['buy','sell'].includes(t.kind)||!(+t.qty>0&&+t.price>0))continue;const p=S.pos.find(x=>x.id===t.position_id);const a=p?accOf(p):'FGI';const m=o[a]||={f:0,b:0,n:0};m.f+=+t.fees||0;m.b+=t.qty*t.price;m.n++}
+  const r={};for(const a in o)if(o[a].b>0&&o[a].f>0)r[a]={pct:o[a].f/o[a].b,n:o[a].n};return r}
+const feeOf=acc=>{const u=((S.cfg.targets||{}).fees||{})[acc];if(u!=null&&u!=='')return u/100;const ob=feeObs()[acc];return ob?ob.pct:FEE};
+function rrOf(e,st,tg,fee=FEE){if(!(e>0&&st>0&&tg>0)||st>=e||tg<=e)return null;const buy=e*(1+fee),gainN=tg*(1-fee)-buy,riskN=buy-st*(1-fee);return riskN>0?{rr:gainN/riskN,gp:gainN/buy*100,rp:riskN/buy*100}:null}
+function planRR(){const n=k=>+fPos[k].value||0;const fe=feeOf(fPos.account.value.trim()||'FGI');const r=rrOf(n('plan_entry')||n('pru'),n('plan_stop'),n('plan_target'),fe);$('planRR').innerHTML=r?`Gain/risque net de frais (${nf2.format(fe*100)} % par sens) : <b class="${r.rr>=2?'up':r.rr<1?'dn':''}">${nf2.format(r.rr)}</b> · gain ${nf2.format(r.gp)} % · risque ${nf2.format(r.rp)} %`:''}
 ['plan_entry','plan_stop','plan_target','pru'].forEach(k=>fPos[k].addEventListener('input',planRR));
 async function syncPlanAl(p){if(!p.symbol)return;const old=S.al.filter(a=>a.symbol===p.symbol&&['plan_stop','plan_tgt'].includes(a.kind)&&!a.triggered_at);
   for(const a of old){await sb.from('alerts').delete().eq('id',a.id);S.al=S.al.filter(x=>x.id!==a.id)}
@@ -1629,13 +1689,13 @@ function relCheckHtml(acc){if(!REL_CHK)return '';const mine=S.pos.filter(p=>!isC
     if(!p){const w=nameWords(l.name);p=mine.find(x=>!used.has(x.id)&&[...nameWords(x.name)].some(t=>w.has(t)))}
     if(p)used.add(p.id);rows.push({n:l.name,r:l.qty,a:p?+p.qty:0,pn:p?.name})}
   for(const p of mine)if(!used.has(p.id)&&p.cls!=='eng')rows.push({n:p.name,r:0,a:+p.qty,pn:p.name});
-  const cp=cashPos(acc),ca=cp?+cp.qty:0;const bad=rows.filter(x=>Math.abs(x.r-x.a)>1e-6).length+(REL_CHK.cash!=null&&Math.abs(REL_CHK.cash-ca)>1?1:0);
+  const cp=cashPos(acc),ca=cp?+cp.qty:0;const bad=rows.filter(x=>Math.abs(x.r-x.a)>1e-6).length+(REL_CHK.cash!=null&&Math.abs(REL_CHK.cash-ca)>1&&!(blkOf(acc)&&Math.abs(REL_CHK.cash-ca-blkOf(acc))<=1)?1:0);
   return `<div class="relchk"><h3>Vérification avec le relevé${REL_CHK.date?' du '+esc(new Date(REL_CHK.date+'T12:00').toLocaleDateString('fr-FR')):''}</h3>
    <p class="${bad?'dn':'up'}"><b>${bad?bad+' écart(s) à corriger':'Tout correspond ✓'}</b></p>
    ${rows.length?`<table><thead><tr><th>Titre</th><th class="num">Relevé</th><th class="num">App</th><th></th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.n)}${x.pn&&x.pn!==x.n?`<small>${esc(x.pn)}</small>`:''}</td><td class="num">${nf2.format(x.r)}</td><td class="num">${nf2.format(x.a)}</td><td class="num">${Math.abs(x.r-x.a)>1e-6?`<b class="dn">${x.a>x.r?'+':''}${nf2.format(x.a-x.r)}</b>`:'<span class="up">✓</span>'}</td></tr>`).join('')}</tbody></table>`:''}
-   ${REL_CHK.cash!=null?`<div class="row"><span>Espèces ${esc(acc)}<small class="st" style="display:block">relevé ${F(REL_CHK.cash)} · app ${F(ca)}</small></span><span>${Math.abs(REL_CHK.cash-ca)>1?`<button type="button" class="pri" id="relFixCash">Mettre ${F(REL_CHK.cash)}</button>`:'<span class="up">✓</span>'}</span></div>`:''}
+   ${REL_CHK.cash!=null?(()=>{const bk=blkOf(acc);const ok=Math.abs(REL_CHK.cash-ca)<=1||(bk&&Math.abs(REL_CHK.cash-ca-bk)<=1);return `<div class="row"><span>Espèces ${esc(acc)}<small class="st" style="display:block">relevé ${F(REL_CHK.cash)} · app ${F(ca)}${bk?` + ${F(bk)} bloqués`:''}</small></span><span>${ok?'<span class="up">✓</span>':bk?`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash-bk}">Mettre ${F(REL_CHK.cash-bk)} (relevé moins le bloqué)</button> <button type="button" class="ghost" id="relFixCash2" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`:`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`}</span></div>`})():''}
    ${rows.some(x=>Math.abs(x.r-x.a)>1e-6)?'<p class="st">Pour une quantité différente, ouvre le titre dans Portefeuille puis « Modifier ». Un ordre en cours de dénouement peut expliquer un petit écart.</p>':''}</div>`}
-document.addEventListener('click',async e=>{if(e.target.id!=='relFixCash'||!REL_CHK)return;const acc=relDraft[0]?.acc||matchAcc('FGI');await cashAdd(0,REL_CHK.cash,acc);await snapshot();render();e.target.replaceWith(Object.assign(document.createElement('span'),{className:'up',textContent:'✓ corrigé'}));toast('Solde '+acc+' mis à jour')});
+document.addEventListener('click',async e=>{if(!['relFixCash','relFixCash2'].includes(e.target.id)||!REL_CHK)return;const acc=relDraft[0]?.acc||matchAcc('FGI');e.target.parentNode.querySelectorAll('button').forEach(b=>b!==e.target&&b.remove());await cashAdd(0,+e.target.dataset.v,acc);await snapshot();render();e.target.replaceWith(Object.assign(document.createElement('span'),{className:'up',textContent:'✓ corrigé'}));toast('Solde '+acc+' mis à jour')});
 $('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let rows=[],acc;REL_CHK=null;
   if(/\.xlsx?$/i.test(f.name)||/sheet|excel/i.test(f.type)){try{rows=await parseXlsx(f)}catch(err){toast('Impossible de lire ce fichier Excel');return}
     if(!rows.length){toast('Aucun versement trouvé dans ce fichier. Envoie-le moi pour que j\'ajoute ce format.');return}acc=matchAcc('BOA Capital Securities')}
@@ -1914,6 +1974,8 @@ $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+// Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
+if(navigator.webdriver)window.__T={get S(){return S},setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

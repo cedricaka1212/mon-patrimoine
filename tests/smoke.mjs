@@ -1,0 +1,55 @@
+// Tests automatiques de l'app (sans réseau) : node tests/smoke.mjs
+import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
+const require = createRequire(import.meta.url); const { chromium } = require('playwright');
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), docs = path.join(root, 'docs');
+const fake = fs.readFileSync(path.join(root, 'tests/fake-supabase.js'), 'utf8');
+const srv = http.createServer((req, res) => { const f = path.join(docs, decodeURIComponent(req.url.split('?')[0].split('#')[0]).replace(/^\/$/, '/index.html'));
+  if (!f.startsWith(docs) || !fs.existsSync(f)) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : f.endsWith('.js') ? 'text/javascript' : 'application/octet-stream' }); fs.createReadStream(f).pipe(res); });
+await new Promise(r => srv.listen(8799, r));
+let fail = 0; const ok = (c, m) => { console.log((c ? '✓ ' : '✗ ') + m); if (!c) fail++; };
+const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 390, height: 844 } });
+const errs = []; pg.on('pageerror', e => errs.push(e.message));
+await pg.route('**/*', r => { const u = r.request().url(); if (u.includes('config.js') || u.includes('supabase')) return r.fulfill({ contentType: 'text/javascript', body: u.includes('config.js') ? '' : fake }); if (u.startsWith('http://localhost')) return r.continue(); return r.abort(); });
+await pg.goto('http://localhost:8799/index.html', { waitUntil: 'domcontentloaded' }); await pg.waitForTimeout(2500);
+const E = fn => pg.evaluate(`(()=>{with(window.__T){return (${fn.toString()})()}})()`);
+try {
+  ok(await E(() => typeof totals === 'function' && totals().v > 0), 'la page se charge et calcule un total');
+  // Règlement J+2 ouvrés
+  ok(await E(() => addBiz('2026-12-11', 2)) === '2026-12-15', 'J+2 : une vente du vendredi est réglée le mardi');
+  ok(await E(() => addBiz('2026-12-09', 2)) === '2026-12-11', 'J+2 : une vente du mercredi est réglée le vendredi');
+  // Vente supérieure à la quantité détenue
+  ok(!!(await E(() => sellOverflow([{ kind: 'sell', symbol: 'AAAC', qty: 150, d: today(), account: 'FGI' }]))), 'vente > quantité détenue refusée');
+  ok(!(await E(() => sellOverflow([{ kind: 'buy', symbol: 'AAAC', qty: 60, d: today(), account: 'FGI' }, { kind: 'sell', symbol: 'AAAC', qty: 150, d: today(), account: 'FGI' }]))), 'vente couverte par un achat du même lot acceptée');
+  // Obligation reconnue sur un avis d'opéré
+  ok(await E(() => bondLike('EOS.O27', '') && bondLike('TPCI.O20', '') && bondLike('X', 'Emprunt obligataire 6,5 %') && !bondLike('SNTS', 'SONATEL')), 'obligations reconnues, actions non');
+  // Vente : produit « à recevoir » puis réglé
+  const r1 = await E(async () => { document.getElementById('txCash').checked = true; const c0 = +cashPos('FGI').qty; await applyTx({ kind: 'sell', d: today(), symbol: 'AAAC', qty: 10, price: 1200, fees: 0, account: 'FGI' });
+    const rv = S.pos.find(isRecv); return { c0, c1: +cashPos('FGI').qty, rv: rv && { cls: rv.cls, qty: +rv.qty } }; });
+  ok(r1.c1 === r1.c0 && r1.rv && r1.rv.cls === 'eng' && r1.rv.qty === 12000, 'vente du jour : 12 000 F « à recevoir », cash libre inchangé');
+  const r2 = await E(async () => { const rv = S.pos.find(isRecv); rv.symbol = 'RECV:2000-01-03'; window.__DB.positions.find(x => x.id === rv.id).symbol = rv.symbol; const c0 = +cashPos('FGI').qty; await settleRecv(); return { d: +cashPos('FGI').qty - c0, left: S.pos.some(isRecv) }; });
+  ok(r2.d === 12000 && !r2.left, 'à J+2, le montant passe en cash libre une seule fois');
+  // Cash bloqué : pas de double comptage
+  ok(await E(() => blkOf('FGI')) === 200000, 'cash bloqué FGI identifié (200 000 F)');
+  // Obligations
+  const b1 = await E(() => { const p = S.pos.find(x => x.symbol === 'TPXX-TEST'); setDivs([{ symbol: 'TPXX-TEST', notice: 'échéance 1/5 · intérêts 600 + capital 2 500', pay_date: '2000-01-01', amount: 3100 }]);
+    const a = bondInfo({ ...p, div: 0 }), c = bondInfo({ ...p, div: 31000 }), d = bondInfo({ ...p, coupon_rate: 6, dirty: true });
+    return { rest: a.rest, unrecA: a.capUnrec, unrecC: c.capUnrec, accA: a.acc, accD: d.acc, pxD: d.px }; });
+  ok(b1.rest === 7500, 'obligation : nominal restant 7 500 après amortissement');
+  ok(b1.unrecA === 2500 && b1.unrecC === 0, 'obligation : capital remboursé compté une seule fois (saisi ou non dans les coupons)');
+  ok(b1.accA > 0 && b1.accD === 0 && b1.pxD === 7500, 'obligation : coupon couru ajouté au pied du coupon, pas en plein coupon');
+  // Cas réel de la TPNS (Sénégal 6,60 % 2025-2030) : coupon payé le 29/04/2026, pas encore d'amortissement, cours 100 % pied de coupon
+  const tp = await E(() => { setDivs([{ symbol: 'TPNS-5A-MAR2025', notice: 'échéance 1/5 · intérêts 660', pay_date: '2026-04-29', amount: 660 }, { symbol: 'TPNS-5A-MAR2025', notice: 'échéance 2/5 · intérêts 660 + capital 2 500', pay_date: '2099-04-29', amount: 3160 }]);
+    const p = { symbol: 'TPNS-5A-MAR2025', name: 'État du Sénégal 6,60 % 2025-2030', cls: 'obl', qty: 24, pru: 10000, px: 100, nominal: 10000, coupon_rate: 6.6, div: 15840 };
+    const b = bondInfo(p), days = (new Date(today()) - new Date('2026-04-29')) / 864e5; return { px: b.px, exp: 10000 + 10000 * .066 * days / 365, unrec: b.capUnrec, plein: bondInfo({ ...p, px: 102, dirty: true }).px }; });
+  ok(Math.abs(tp.px - tp.exp) < 0.01 && tp.unrec === 0, `TPNS : ${tp.px.toFixed(0)} F par titre (nominal + coupon couru), coupon reçu non recompté`);
+  ok(tp.plein === 10200, 'TPNS plein coupon à 102 % : 10 200 F, sans coupon couru ajouté');
+  // IRVM et frais
+  ok(await E(() => IRVM['Togo'] === .07 && IRVM['Bénin'] === .05 && IRVM['Côte d\'Ivoire'] === .12), 'taux IRVM par défaut à jour');
+  ok(await E(() => { S.cfg.targets = { ...(S.cfg.targets || {}), irvm: { 'Togo': 3 } }; return irvmCountry('Togo') === .03; }), 'taux IRVM modifiable');
+  ok(await E(() => { S.cfg.targets.fees = { 'BOA Capital Securities': 1.2 }; return Math.abs(feeOf('BOA Capital Securities') - .012) < 1e-9 && feeOf('Inconnu') === FEE; }), 'frais par SGI');
+  // Objectif
+  ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
+  ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
+} catch (e) { console.log('✗ ' + e.message); fail++; }
+await b.close(); srv.close();
+console.log(fail ? `${fail} test(s) en échec` : 'Tous les tests passent'); process.exit(fail ? 1 : 0);

@@ -1,0 +1,25 @@
+name: Tests automatiques
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', 'scripts/**', 'tests/**', '.github/workflows/tests.yml']
+  pull_request:
+  workflow_dispatch:
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Syntaxe du robot et du widget
+        run: |
+          for f in scripts/*.mjs; do node --check "$f"; done
+          node --check docs/widget/patrimoine-widget.js || true
+      - name: Navigateur de test
+        run: |
+          npm i --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Tests de l'app
+        run: node tests/smoke.mjs
