@@ -58,7 +58,9 @@ function felt(w, h) {
 }
 function spark(vals, w, h) {
   const dc = new DrawContext(); dc.size = new Size(w, h); dc.opaque = false; dc.respectScreenScale = true;
-  if (!vals || vals.length < 2) return dc.getImage();
+  vals = (vals || []).map(Number).filter(v => isFinite(v));
+  if (vals.length === 1) vals = [vals[0], vals[0]];
+  if (vals.length < 2) { dc.setFillColor(new Color('#F4ECDF', 0.25)); dc.fillRect(new Rect(4, h - 6, w - 8, 2)); return dc.getImage(); }
   const mn = Math.min(...vals), mx = Math.max(...vals), rg = mx - mn || 1;
   const pts = vals.map((v, i) => new Point(i / (vals.length - 1) * (w - 8) + 4, h - 4 - (v - mn) / rg * (h - 8)));
   const area = new Path(); area.move(new Point(pts[0].x, h)); pts.forEach(p => area.addLine(p)); area.addLine(new Point(pts[pts.length - 1].x, h)); area.closeSubpath();
@@ -71,10 +73,22 @@ function txt(st, s, size, color, bold) { const t = st.addText(s); t.font = bold 
 // « pastille de feutrine » : bloc arrondi coloré
 function pill(parent, bg, pad = [5, 10, 5, 10]) { const p = parent.addStack(); p.backgroundColor = bg; p.cornerRadius = 14; p.setPadding(...pad); p.centerAlignContent(); return p; }
 
-async function build(d, hide) {
-  const fam = config.widgetFamily || 'medium', small = fam === 'small';
+function accessory(d, hide, fam) {
   const w = new ListWidget(); w.url = SITE + '#accueil';
-  w.backgroundImage = felt(small ? 170 : 360, 170); w.setPadding(13, 14, 14, 14);
+  if (!d || d.v == null) { w.addText('Patrimoine : ouvre Scriptable'); return w; }
+  const ch = d.prev ? (d.v - d.prev) / d.prev * 100 : null;
+  if (fam === 'accessoryInline') { w.addText((hide ? '•••' : short(d.v) + ' F') + (ch != null ? ' ' + pct(ch) : '')); return w; }
+  if (fam === 'accessoryCircular') { const t = w.addText(hide ? '•••' : short(d.v)); t.font = Font.boldRoundedSystemFont(14); t.minimumScaleFactor = 0.5; t.centerAlignText();
+    if (ch != null) { const c = w.addText(pct(ch)); c.font = Font.semiboldRoundedSystemFont(9); c.centerAlignText(); } return w; }
+  const a = w.addText('Mon patrimoine'); a.font = Font.semiboldRoundedSystemFont(11);
+  const b = w.addText(hide ? '•••••' : nf(d.v) + ' F'); b.font = Font.boldRoundedSystemFont(16); b.minimumScaleFactor = 0.6;
+  if (ch != null) { const c = w.addText((ch >= 0 ? '▲ ' : '▼ ') + pct(ch) + ' aujourd\'hui'); c.font = Font.semiboldRoundedSystemFont(11); }
+  return w;
+}
+async function build(d, hide) {
+  const fam = config.widgetFamily || 'medium', small = fam === 'small', large = /large/i.test(fam);
+  const w = new ListWidget(); w.url = SITE + '#accueil';
+  const bg = felt(small ? 170 : 360, large ? 380 : 170); if (bg) w.backgroundImage = bg; else w.backgroundColor = C.navy2; w.setPadding(13, 14, 14, 14);
   w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
   const head = w.addStack(); head.centerAlignContent();
   const star = head.addText('✦'); star.font = Font.systemFont(10); star.textColor = C.gold; head.addSpacer(4);
@@ -89,7 +103,7 @@ async function build(d, hide) {
   txt(left, H(small ? short(d.v) + ' F' : nf(d.v) + ' F'), small ? 24 : 25, C.cream, true);
   left.addSpacer(6);
   if (ch != null) { const p = pill(left, ch >= 0 ? C.white : C.beige); p.borderColor = ch >= 0 ? C.green : C.ora; p.borderWidth = 2; txt(p, (ch >= 0 ? '▲ ' : '▼ ') + (hide ? pct(ch / d.prev * 100) : (ch >= 0 ? '+' : '−') + short(Math.abs(ch)) + ' F  ' + pct(ch / d.prev * 100)), 11.5, ch >= 0 ? C.up : C.dn, true); }
-  if (!small) { left.addSpacer(6); const im = left.addImage(spark(d.series, 190, 38)); im.imageSize = new Size(190, 38); }
+  if (!small && !large) { left.addSpacer(6); const sp = spark(d.series, 190, 38); if (sp) { const im = left.addImage(sp); im.imageSize = new Size(190, 38); } }
   if (!small) {
     body.addSpacer(10);
     const right = body.addStack(); right.layoutVertically();
@@ -97,6 +111,15 @@ async function build(d, hide) {
     if (chm != null) chip('Ce mois', pct(chm / d.month * 100), chm >= 0 ? C.up : C.dn);
     if (d.libre != null) chip('Cash libre', H(short(d.libre) + ' F'));
     if (d.idx_var != null) chip('BRVM C', pct(+d.idx_var), d.idx_var >= 0 ? C.up : C.dn);
+  }
+  if (large) {
+    w.addSpacer(10);
+    const sp = spark(d.series, 320, 70); if (sp) { const im = w.addImage(sp); im.imageSize = new Size(320, 70); }
+    const acc = Object.entries(d.acc || {}).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5), tot = acc.reduce((a, x) => a + x[1], 0) || 1;
+    if (acc.length) { w.addSpacer(10); txt(w, 'Mes comptes', 10.5, C.soft, true); w.addSpacer(4);
+      const cols = [C.ora, C.white, C.green, C.sky, C.beige];
+      acc.forEach(([n, v], i) => { const r = pill(w, new Color('#1E3150', 0.55), [4, 9, 4, 9]); const dot = r.addStack(); dot.size = new Size(8, 8); dot.cornerRadius = 4; dot.backgroundColor = cols[i % cols.length]; r.addSpacer(6);
+        txt(r, n, 11, C.cream, true); r.addSpacer(); txt(r, (hide ? '•••' : short(v) + ' F') + '  ' + Math.round(v / tot * 100) + ' %', 11, C.soft, true); w.addSpacer(3); }); }
   }
   w.addSpacer();
   const when = new Date(d.d + 'T12:00:00');
@@ -111,6 +134,7 @@ if (config.runsInApp && (!code || args.queryParameters.reset)) code = await askC
 const data = code ? await load(code) : null;
 if (config.runsInApp && code && data === null) { const a = new Alert(); a.title = 'Code refusé'; a.message = "Le code n'est pas reconnu. Recrée-le dans l'app puis relance ce script."; a.addAction('Saisir un autre code'); a.addCancelAction('Fermer'); if (await a.present() === 0) { Keychain.remove(KEY); code = await askCode(); } }
 const hide = /discret/i.test(args.widgetParameter || '');
-const widget = await build(code ? (data || await load(code)) : null, hide);
+const fam0 = config.widgetFamily || '';
+const widget = /^accessory/.test(fam0) ? accessory(code ? (data || await load(code)) : null, /discret/i.test(args.widgetParameter || ''), fam0) : await build(code ? (data || await load(code)) : null, hide);
 if (config.runsInWidget) Script.setWidget(widget); else await widget.presentMedium();
 Script.complete();
