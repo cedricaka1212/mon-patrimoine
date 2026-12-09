@@ -185,10 +185,13 @@ async function fundamentals(bq) {
   writeFileSync('/tmp/boc.pdf', buf);
   const text = execFileSync('pdftotext', ['-layout', '/tmp/boc.pdf', '-']).toString();
   const out = {};
-  const syms = new Set(bq.map(q => q.symbol));
+  const syms = new Set(bq.map(q => q.symbol)); let sector = null;
   for (const raw of text.split('\n')) {
     const l = raw.replace(/\s+/g, ' ').trim();
-    const h = l.match(/^([A-Z]{2,4}) ([A-Z]{3,6}) /); if (!h || !syms.has(h[2]) || out[h[2]]) continue;
+    const tk = l.split(' ');
+    let sym = null; if (syms.has(tk[0])) sym = tk[0]; else if (/^[A-Z]{2,4}$/.test(tk[0]) && syms.has(tk[1])) { sym = tk[1]; sector = tk[0]; }
+    if (!sym || out[sym]) continue;
+    const h = [null, sector, sym];
     const t = l.match(/(?<=% )(\d[\d ]*(?:,\d+)?) (\d{1,2}-[A-Za-zéèûô]+\.?-\d{2,4})(?: (-?\d+,\d+) ?%)?(?: (-?\d+,\d+|NS))?\s*$/);
     out[h[2]] = t ? { sector: h[1], div: num(t[1]), divDate: t[2], yield: t[3] ? num(t[3]) : null, per: t[4] && /\d/.test(t[4]) ? num(t[4]) : null }
                   : { sector: h[1], div: null, divDate: null, yield: null, per: null };
