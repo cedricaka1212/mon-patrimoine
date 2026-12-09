@@ -338,7 +338,10 @@ async function main() {
     if (!hit) continue;
     await rest(`alerts?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify({ triggered_at: new Date().toISOString(), triggered_px: x.close }), headers: { Prefer: 'return=minimal' } });
     const unit = x.cur === 'XOF' ? 'F CFA' : x.cur;
-    await telegram(`🔔 <b>${esc(a.symbol)}</b> ${a.dir === 'above' ? 'a dépassé' : 'est passé sous'} ${fmt(a.target)} ${unit}\nCours : <b>${fmt(x.close)} ${unit}</b>`);
+    const nm = x.name ? ` (${esc(x.name)})` : '';
+    await telegram(a.kind === 'val'
+      ? `📉 <b>${esc(a.symbol)}</b>${nm} passe SOUS ta valorisation\nCours : <b>${fmt(x.close)} ${unit}</b> · valeur estimée ${fmt(a.target)} ${unit}, soit une décote de ${fmt((1 - x.close / a.target) * 100)} %.\nVoir l'onglet Valorisation : https://cedricaka1212.github.io/mon-patrimoine/#valorisation`
+      : `🔔 <b>${esc(a.symbol)}</b>${nm} ${a.dir === 'above' ? 'a dépassé' : 'est passé sous'} ${fmt(a.target)} ${unit}\nCours : <b>${fmt(x.close)} ${unit}</b>`);
   }
 
   // Historique du patrimoine de chaque utilisateur
