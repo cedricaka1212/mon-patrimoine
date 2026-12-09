@@ -1100,6 +1100,29 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-valal]');i
 // la valorisation évolue avec les publications : on met à jour le seuil des alertes actives
 async function syncValAl(){if(!FUND)return;for(const a of S.al.filter(a=>a.kind==='val'&&!a.triggered_at)){const v=valuation(a.symbol);if(!v||!v.fair)continue;const t=Math.round(v.fair);if(Math.abs(t-a.target)>=1){const r=await sb.from('alerts').update({target:t}).eq('id',a.id).select().single();if(!r.error)Object.assign(a,r.data)}}renderAlerts()}
 
+// ---------- Musique de la story : groove afro calme, composé et joué en direct par le navigateur (aucun fichier, aucun droit) ----------
+let AU=null;const musOn=()=>{try{return localStorage.getItem('storyMusic')!=='off'}catch(e){return true}};
+function musStart(){if(!musOn()||AU)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const ac=new C();const out=ac.createGain();out.gain.value=0;out.connect(ac.destination);out.gain.linearRampToValueAtTime(.55,ac.currentTime+1.5);
+  const rv=ac.createConvolver();const L=ac.sampleRate*1.6,ir=ac.createBuffer(2,L,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<L;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/L,3)}rv.buffer=ir;const wet=ac.createGain();wet.gain.value=.25;rv.connect(wet);wet.connect(out);
+  const noise=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate);{const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const hz=m=>440*Math.pow(2,(m-69)/12);
+  const kal=(t,m,v=.22)=>{for(const[r,a,dk]of[[1,1,1.2],[2.01,.25,.35],[5.4,.08,.12]]){const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=hz(m)*r;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*a,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+dk);o.connect(g);g.connect(out);g.connect(rv);o.start(t);o.stop(t+dk+.05)}};
+  const bass=(t,m,d)=>{const o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();o.type='triangle';o.frequency.value=hz(m);f.type='lowpass';f.frequency.value=400;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(f);f.connect(g);g.connect(out);o.start(t);o.stop(t+d+.05)};
+  const drum=(t,f0,f1,v,d)=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d*.6);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.02)};
+  const shk=(t,v)=>{const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noise;f.type='highpass';f.frequency.value=6000;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.06);s.connect(f);f.connect(g);g.connect(out);s.start(t);s.stop(t+.08)};
+  // 12 pas par mesure (feeling 12/8), 96 BPM à la noire pointée
+  const step=60/96/3;const prog=[[50,62,66,69],[55,62,67,71],[47,59,62,66],[52,64,67,71]];// Ré, Sol, Si m, Mi m
+  const mel=[[0,3],[3,2],[5,1],[7,2],[9,3],[11,1]],penta=[62,64,66,69,71,74,76,78];let bar=0,next=ac.currentTime+.1;
+  const tick=()=>{while(next<ac.currentTime+.6){const ch=prog[bar%4];for(let s=0;s<12;s++){const t=next+s*step;
+      if(s===0||s===7)drum(t,110,48,.5,.35);if(s===3||s===9)drum(t,320,180,.18,.12);if(s%2===1||s===10)shk(t,s%3===0?.07:.035);
+      if(s===0)bass(t,ch[0]-12,step*5);if(s===6)bass(t,ch[0]-5,step*4);
+      for(const[ps,i]of mel)if(ps===s&&(bar+s)%5!==4)kal(t,penta.includes(ch[i])?ch[i]:ch[i%4],.16)
+      if(s===10&&bar%2)kal(t,penta[(bar*3)%penta.length]+12,.08)}
+      next+=12*step;bar++}};
+  tick();const iv=setInterval(tick,200);AU={ac,out,iv}}
+function musStop(){if(!AU)return;const {ac,out,iv}=AU;AU=null;clearInterval(iv);try{out.gain.cancelScheduledValues(ac.currentTime);out.gain.setValueAtTime(out.gain.value,ac.currentTime);out.gain.linearRampToValueAtTime(0,ac.currentTime+.6)}catch(e){}setTimeout(()=>ac.close(),800)}
+function musToggle(){const on=!musOn();try{localStorage.setItem('storyMusic',on?'on':'off')}catch(e){}on?musStart():musStop();const b=$('stoM');if(b){b.textContent=on?'🔊':'🔇';b.setAttribute('aria-label',on?'Couper la musique':'Activer la musique')}}
+
 // ---------- Story : résumé animé de la séance ----------
 let stI=0,stT=null,stN=0,stStart=0;const ST_MS=6000;
 function storySlides(){const all=Object.values(Q).filter(x=>x.market==='BRVM');const ld=all.map(x=>x.d).sort().pop();const cur=all.filter(x=>x.d===ld&&x.symbol!=='BRVMC'&&x.var!=null);
@@ -1124,9 +1147,9 @@ function storyGo(k){const s=$('stoS');if(!s)return;const sls=s.querySelectorAll(
   $('stoBars').querySelectorAll('i b').forEach((b,j)=>{b.style.transition='none';b.style.width=j<k?'100%':'0';if(j===k){void b.offsetWidth;b.style.transition=`width ${ST_MS}ms linear`;b.style.width='100%'}});
   clearTimeout(stT);stT=setTimeout(()=>storyGo(stI+1),ST_MS)}
 function storyOpen(){const sl=storySlides();if(!sl){toast('Le résumé sera disponible après la prochaine séance');return}
-  $('story').innerHTML=`<div class="sto" role="dialog" aria-label="Résumé de la séance"><div class="bars" id="stoBars">${sl.map(()=>'<i><b></b></i>').join('')}</div><button class="x" id="stoX" aria-label="Fermer">✕</button><div id="stoS">${sl.join('')}</div><div class="nav"><button aria-label="Précédent" id="stoP"></button><button aria-label="Suivant" id="stoN"></button></div></div>`;
-  $('story').hidden=false;$('stoX').onclick=storyClose;$('stoP').onclick=()=>storyGo(stI-1);$('stoN').onclick=()=>storyGo(stI+1);storyGo(0)}
-function storyClose(){clearTimeout(stT);$('story').hidden=true;$('story').innerHTML=''}
+  $('story').innerHTML=`<div class="sto" role="dialog" aria-label="Résumé de la séance"><div class="bars" id="stoBars">${sl.map(()=>'<i><b></b></i>').join('')}</div><button class="x" id="stoM" style="right:52px" aria-label="${musOn()?'Couper la musique':'Activer la musique'}">${musOn()?'🔊':'🔇'}</button><button class="x" id="stoX" aria-label="Fermer">✕</button><div id="stoS">${sl.join('')}</div><div class="nav"><button aria-label="Précédent" id="stoP"></button><button aria-label="Suivant" id="stoN"></button></div></div>`;
+  $('story').hidden=false;$('stoX').onclick=storyClose;$('stoM').onclick=musToggle;musStart();$('stoP').onclick=()=>storyGo(stI-1);$('stoN').onclick=()=>storyGo(stI+1);storyGo(0)}
+function storyClose(){clearTimeout(stT);musStop();$('story').hidden=true;$('story').innerHTML=''}
 document.addEventListener('keydown',e=>{if($('story').hidden)return;if(e.key==='Escape')storyClose();if(e.key==='ArrowRight')storyGo(stI+1);if(e.key==='ArrowLeft')storyGo(stI-1)});
 document.addEventListener('click',e=>{if(e.target.closest('[data-story]'))storyOpen()});
 
