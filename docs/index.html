@@ -335,7 +335,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
 .obj-k div:nth-child(3){grid-column:1/-1}.obj-k div:nth-child(3) input{flex:1;width:70%}.obj-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0 4px}.obj-k div{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:9px 12px}.obj-k small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.obj-k b{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}.obj-k input[type=range]{min-height:0;padding:0;accent-color:var(--acc);flex:1;background:transparent;border:0}
 @media(max-width:480px){.obj{flex-direction:column;align-items:stretch}.obj-g{width:200px;align-self:center}}
 [hidden]{display:none!important}
-.tfg{display:grid;gap:6px;margin-top:8px}.tfg>div{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.tfg small{display:block;color:var(--mut);font-size:12px}.tfg input{padding:6px 8px}
+.tfg{display:grid;gap:6px;margin-top:8px}.tfg>div{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.tfg small{display:block;color:var(--mut);font-size:12px}.tfg input{padding:6px 8px}.tfi{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}.tfi label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.tfi select{padding:5px 6px;font-size:13px}.cust{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.cust h3{font-size:15px;margin:0 0 6px}
 </style>
 </head>
 <body>
@@ -726,11 +726,11 @@ async function loadAll(){
   $('symList').innerHTML=Object.values(Q).map(x=>`<option value="${esc(x.symbol)}">${esc(x.name||'')}</option>`).join('');
   const last=Object.values(Q).filter(x=>x.market==='BRVM').map(x=>x.d).sort().pop();
   $('sync').textContent=last?'Cours BRVM du '+fdate(last):'Aucun cours encore : le robot tourne après chaque séance';
-  render();settleRecv().catch(e=>console.warn(e))}
+  render();settleRecv().then(custBill).catch(e=>console.warn(e))}
 async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=today();chk(await sb.from('snapshots').upsert({user_id:uid,d,v},{onConflict:'user_id,d'}));const s=S.snap.find(x=>x.d===d);s?s.v=v:S.snap.push({d,v})}
 
 const isCash=p=>(p.symbol||'')==='CASH';
-function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;if(!isCash(p)){c+=cost(p);g+=gain(p)}by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
+function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;if(!isCash(p)){c+=cost(p);g+=gain(p)}by[p.cls]=(by[p.cls]||0)+x}const cu=custAccrued();v-=cu;return{v,c,g,by,cust:cu}}
 
 function render(){if(typeof renderHome==='function')setTimeout(renderHome);if(typeof renderTaxFee==='function')setTimeout(renderTaxFee);renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead();renderAcc()}
 function renderPf(){const t=totals(),pos=S.pos;
@@ -1613,28 +1613,81 @@ $('expJson').onclick=async()=>{const sel=async t=>{const r=await sb.from(t).sele
   for(const x of data.positions)delete x.user_id;for(const k of['operations','versements','historique','alertes'])if(Array.isArray(data[k]))data[k]=data[k].map(({user_id,...r})=>r);if(data.reglages){const{user_id,...r}=data.reglages;data.reglages=r}
   dl(`patrimoine-${today()}.json`,JSON.stringify(data,null,1),'application/json');toast('Sauvegarde JSON téléchargée')};
 
-function planTxt(p,x){if(!(p.plan_stop>0||p.plan_target>0))return '';const e=+p.plan_entry||+p.pru,r=rrOf(e,+p.plan_stop,+p.plan_target,feeOf(accOf(p))),c=+x.px;
+function planTxt(p,x){if(!(p.plan_stop>0||p.plan_target>0))return '';const e=+p.plan_entry||+p.pru,r=rrOf(e,+p.plan_stop,+p.plan_target,feeOf(accOf(p),p.cls==='obl')),c=+x.px;
   return `<small>Plan : ${p.plan_stop>0?'stop '+nf.format(p.plan_stop):''}${p.plan_target>0?' · objectif '+nf.format(p.plan_target):''}${r?` · G/R <b class="${r.rr>=2?'up':r.rr<1?'dn':''}">${nf2.format(r.rr)}</b>`:''}${c&&p.plan_stop>0&&c<=p.plan_stop?' · <b class="dn">invalidé</b>':''}${c&&p.plan_target>0&&c>=p.plan_target?' · <b class="up">objectif atteint</b>':''}</small>`}
 // ---------- Plan de trade : ratio gain/risque net de frais et alertes ----------
 const FEE=0.0147;
 // ---------- Réglages : frais par compte et taux d'IRVM ----------
 function renderTaxFee(){const fb=$('feeBox'),ib=$('irvmBox');if(!fb||!ib)return;const T=S.cfg.targets||{},uf=T.fees||{},ui=T.irvm||{},ob=feeObs(),io=irvmObs();
   const accs=[...new Set(S.pos.filter(p=>!isCash(p)&&['act','obl'].includes(p.cls)).map(accOf))].sort();
-  fb.innerHTML=`<label class="st">Frais de courtage par compte (% par sens, taxes comprises). Vide = taux constaté sur tes avis d'opéré, sinon 1,47 %.</label>
-   <div class="tfg">${accs.map(a=>`<div><span><b>${esc(a)}</b><small>${ob[a]?'constaté '+nf2.format(ob[a].pct*100)+' % sur '+ob[a].n+' opération(s)':'pas encore d\'opération'}</small></span><span><input data-fee="${esc(a)}" type="number" step="0.01" min="0" max="10" value="${uf[a]??''}" placeholder="${nf2.format(feeOf(a)*100).replace(',','.')}" style="max-width:90px"> %</span></div>`).join('')}</div>`;
+  const inp=(attr,v,ph,w=80,st='0.01')=>`<input ${attr} type="number" step="${st}" min="0" value="${v??''}" placeholder="${ph??''}" style="max-width:${w}px">`,uc=T.cust||{};
+  fb.innerHTML=`<label class="st">Frais par compte. Courtage : % par sens, tout compris. Droits de garde : % par an HT de la valeur des titres. Vide = barème de ta SGI (FGI, BOA) ou taux constaté.</label>
+   <div class="tfg">${accs.map(a=>{const c=CUST_PRESET(a)||{},u=uc[a]||{},cc=custCfg(a);return `<div style="display:block"><b>${esc(a)}</b><small>${ob[a]?'courtage constaté '+nf2.format(ob[a].pct*100)+' % sur '+ob[a].n+' opération(s)':'pas encore d\'opération importée'} · garde : ${esc(custTxt(cc))}</small>
+    <div class="tfi"><label>Courtage actions ${inp(`data-fee="${esc(a)}"`,uf[a],(feeOf(a)*100).toFixed(2))} %</label><label>Courtage obligations ${inp(`data-feeo="${esc(a)}"`,(T.fees_obl||{})[a],(feeOf(a,true)*100).toFixed(2))} %</label>
+    <label>Garde ${inp(`data-cu="${esc(a)}" data-k="pct"`,u.pct,c.pct)} %/an</label><label>Seuil ${inp(`data-cu="${esc(a)}" data-k="cap"`,u.cap,c.cap,110,"1000000")} F</label><label>Garde au-delà ${inp(`data-cu="${esc(a)}" data-k="pct2"`,u.pct2,c.pct2)} %/an</label>
+    <label>Forfait ${inp(`data-cu="${esc(a)}" data-k="fixed"`,u.fixed,c.fixed,90,'100')} F/trim.</label><label>Facturés chaque <select data-cu="${esc(a)}" data-k="per"><option value="">${c.per==='m'?'mois':'trimestre'} (barème)</option><option value="q"${u.per==='q'?' selected':''}>trimestre</option><option value="m"${u.per==='m'?' selected':''}>mois</option></select></label></div></div>`}).join('')}</div>
+   <label class="st" style="display:block;margin-top:6px">TVA sur les droits de garde ${inp('data-cvat',T.cust_vat,18,70,'0.1')} %</label>`;
+
   const cs=Object.keys(IRVM),seen=Object.entries(io);
   ib.innerHTML=`<label class="st">Taux d'IRVM sur les dividendes (personne physique). Les taux changent avec les lois de finances : vérifie-les sur tes avis de paiement. Vide = taux par défaut.</label>
    <div class="tfg">${cs.map(c=>`<div><span><b>${esc(c)}</b><small>par défaut ${nf2.format(IRVM[c]*100)} %</small></span><span><input data-irvm="${esc(c)}" type="number" step="0.1" min="0" max="30" value="${ui[c]??''}" placeholder="${(IRVM[c]*100).toFixed(1).replace('.0','')}" style="max-width:90px"> %</span></div>`).join('')}</div>
    ${seen.length?`<p class="st">Taux constatés sur tes encaissements (utilisés en priorité) : ${seen.map(([k,v])=>esc(k)+' '+nf2.format(v*100)+' %').join(' · ')}</p>`:''}`}
-document.addEventListener('change',async e=>{const t=e.target,k=t.dataset.fee!=null?'fees':t.dataset.irvm!=null?'irvm':null;if(!k)return;const n=t.dataset.fee??t.dataset.irvm;
-  const T={...(S.cfg.targets||{})};const m={...(T[k]||{})};if(t.value==='')delete m[n];else m[n]=+t.value;T[k]=m;
-  const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast(/targets/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return}S.cfg=r.data;toast(k==='fees'?'Frais de '+n+' enregistrés':'IRVM '+n+' enregistré')});
+document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;const T={...(S.cfg.targets||{})};
+  if(d.cvat!=null){if(t.value==='')delete T.cust_vat;else T.cust_vat=+t.value;if(await saveTargets(T)){toast('TVA enregistrée');render()}return}
+  if(d.cu!=null){const m={...(T.cust||{})},o={...(m[d.cu]||{})};if(t.value==='')delete o[d.k];else o[d.k]=d.k==='per'?t.value:+t.value;m[d.cu]=o;T.cust=m;if(await saveTargets(T)){toast('Droits de garde '+d.cu+' enregistrés');render()}return}
+  const k=d.fee!=null?'fees':d.feeo!=null?'fees_obl':d.irvm!=null?'irvm':null;if(!k)return;const n=d.fee??d.feeo??d.irvm;
+  const m={...(T[k]||{})};if(t.value==='')delete m[n];else m[n]=+t.value;T[k]=m;
+  const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast(/targets/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return}S.cfg=r.data;toast(k==='irvm'?'IRVM '+n+' enregistré':'Frais de '+n+' enregistrés')});
 // Frais de courtage par compte : saisis (Réglages) sinon constatés sur tes opérations, sinon 1,47 %
 function feeObs(){const o={};if(typeof TX==='undefined')return o;for(const t of TX){if(!['buy','sell'].includes(t.kind)||!(+t.qty>0&&+t.price>0))continue;const p=S.pos.find(x=>x.id===t.position_id);const a=p?accOf(p):'FGI';const m=o[a]||={f:0,b:0,n:0};m.f+=+t.fees||0;m.b+=t.qty*t.price;m.n++}
   const r={};for(const a in o)if(o[a].b>0&&o[a].f>0)r[a]={pct:o[a].f/o[a].b,n:o[a].n};return r}
-const feeOf=acc=>{const u=((S.cfg.targets||{}).fees||{})[acc];if(u!=null&&u!=='')return u/100;const ob=feeObs()[acc];return ob?ob.pct:FEE};
+// Barèmes validés par l'utilisateur (09/12/2026) : FGI et BOA Capital, tout compris (courtage 1 % HT + BRVM/DC-BR + taxe)
+const FEE_PRESET=(a,obl)=>/^(FGI|BOA)/i.test(a||'')?(obl?1.25:1.4):null;
+const feeOf=(acc,obl)=>{const u=((S.cfg.targets||{})[obl?'fees_obl':'fees']||{})[acc];if(u!=null&&u!=='')return u/100;const pr=FEE_PRESET(acc,obl);if(pr!=null)return pr/100;const ob=feeObs()[acc];return ob?ob.pct:FEE};
+// ---------- Droits de garde : estimés chaque jour, prélevés à chaque fin de période ----------
+// FGI : 0,25 %/an HT de la valeur conservée + 1 000 F HT par trimestre (bourse en ligne), facturés chaque trimestre.
+// BOA Capital : 0,27 %/an HT jusqu'à 10 M d'encours, 0,22 % au-delà, facturés chaque mois. Autres comptes : à saisir.
+const CUST_PRESET=a=>/^FGI/i.test(a||'')?{pct:.25,fixed:1000,per:'q'}:/^BOA/i.test(a||'')?{pct:.27,pct2:.22,cap:1e7,per:'m'}:null;
+function custCfg(a){const u=((S.cfg.targets||{}).cust||{})[a];if(u&&u.off)return null;const b=CUST_PRESET(a);if(!u)return b;const o={...(b||{per:'q'})};for(const k in u)if(u[k]!==''&&u[k]!=null)o[k]=u[k];return o.pct>0||o.fixed>0?o:null}
+const custVat=()=>{const v=(S.cfg.targets||{}).cust_vat;return v==null||v===''?.18:v/100};
+const custAccs=()=>[...new Set(S.pos.filter(p=>!isCash(p)&&['act','obl'].includes(p.cls)).map(accOf))].sort();
+const custBase=a=>S.pos.filter(p=>!isCash(p)&&['act','obl'].includes(p.cls)&&accOf(p)===a).reduce((s,p)=>s+val(p),0);
+function custYear(c,V){if(!c)return 0;const r1=(+c.pct||0)/100,r2=(c.pct2!=null&&c.pct2!==''?+c.pct2:+c.pct||0)/100,cap=+c.cap||0;return cap&&V>cap?cap*r1+(V-cap)*r2:V*r1}
+const perKey=(d,per)=>per==='m'?d.slice(0,7):d.slice(0,4)+'-T'+Math.ceil(+d.slice(5,7)/3);
+const perBounds=k=>{const y=+k.slice(0,4);if(/T/.test(k)){const q=+k.slice(-1);return[Date.UTC(y,(q-1)*3,1),Date.UTC(y,q*3,1)]}const m=+k.slice(5,7);return[Date.UTC(y,m-1,1),Date.UTC(y,m,1)]};
+const perNext=k=>perKey(new Date(perBounds(k)[1]).toISOString().slice(0,10),/T/.test(k)?'q':'m');
+const perLab=k=>/T/.test(k)?k.slice(-1)+(k.slice(-1)==='1'?'er':'e')+' trimestre '+k.slice(0,4):new Date(k+'-15T12:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+// montant TTC d'une période (jusqu'à aujourd'hui si elle est en cours), sur la valeur actuelle des titres du compte
+function custFor(a,k,upTo){const c=custCfg(a);if(!c)return 0;const [st,en]=perBounds(k),end=upTo?Math.min(upTo,en):en,days=Math.max(0,(end-st)/864e5),pd=(en-st)/864e5;
+  const fixed=(+c.fixed||0)*(/T/.test(k)?1:1/3);return (custYear(c,custBase(a))*days/365+fixed*days/pd)*(1+custVat())}
+const nowUtc=()=>{const t=today();return Date.UTC(+t.slice(0,4),+t.slice(5,7)-1,+t.slice(8,10)+1)};
+function custAccrued(){if(!S.pos.length)return 0;let s=0;for(const a of custAccs()){const c=custCfg(a);if(c)s+=custFor(a,perKey(today(),c.per),nowUtc())}return s}
+// Bilan visible : par compte, droits de l'année (prélevés + en cours) et cumul depuis le suivi
+function custStats(y){const log=(S.cfg.targets||{}).cust_log||{},out=[];const accs=[...new Set([...custAccs(),...Object.keys(log)])];
+  for(const a of accs){const c=custCfg(a),P=(log[a]||{}).p||{};let yr=0,cum=0,nb=0;for(const [k,x] of Object.entries(P)){const v=x.real??x.est??0;cum+=v;if(k.slice(0,4)===String(y)){yr+=v;nb++}}
+    const cur=c?perKey(today(),c.per):null,acc=c?custFor(a,cur,nowUtc()):0;if(cur&&!P[cur]){cum+=acc;if(cur.slice(0,4)===String(y))yr+=acc}
+    if(c||cum)out.push({a,c,yr,cum,cur,acc,an:c?custYear(c,custBase(a))*(1+custVat())+(+c.fixed||0)*4*(1+custVat()):0})}
+  return out}
+const custTxt=c=>!c?'barème à saisir':`${nf2.format(c.pct)} %/an HT${c.pct2!=null&&c.cap?` jusqu'à ${short(c.cap)} F, ${nf2.format(c.pct2)} % au-delà`:''}${c.fixed?` + ${nf.format(c.fixed)} F HT/trimestre`:''} · facturés chaque ${c.per==='m'?'mois':'trimestre'}`;
+async function saveTargets(T){const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast(/targets/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return false}S.cfg=r.data;return true}
+// Fin de période : la SGI prélève les droits ; l'app débite le compte espèces du montant estimé (corrigé ensuite par le relevé)
+async function custBill(){const T={...(S.cfg.targets||{})},log={...(T.cust_log||{})};let ch=false;const done=[];
+  for(const a of custAccs()){const c=custCfg(a);if(!c)continue;const cur=perKey(today(),c.per);const L={p:{},...(log[a]||{})};L.p={...L.p};
+    if(!L.last){L.last=cur;log[a]=L;ch=true;continue}
+    let g=0;while(L.last<cur&&g++<36){const k=L.last;if(!L.p[k]){const amt=Math.round(custFor(a,k));if(amt>0){await cashAdd(-amt,null,a);L.p[k]={est:amt};done.push(a+' '+F(amt))}}L.last=perNext(k);ch=true}
+    log[a]=L}
+  if(ch){T.cust_log=log;if(await saveTargets(T)&&done.length){await snapshot();render();toast('Droits de garde prélevés : '+done.join(', '))}}}
+// Relevé importé : une ligne « droits de garde » remplace l'estimation de sa période (le compte espèces est ajusté de l'écart)
+let REL_CUST=[],REL_ACC=null;
+async function custRecon(acc){if(!REL_CUST.length||!acc)return;const T={...(S.cfg.targets||{})},log={...(T.cust_log||{})};const c=custCfg(acc)||{per:'q'};const L={p:{},...(log[acc]||{})};L.p={...L.p};let n=0;
+  for(const f of REL_CUST){const d0=new Date(new Date(f.d+'T12:00').getTime()-10*864e5).toISOString().slice(0,10);const k=perKey(d0,c.per),x=L.p[k]||{};
+    if((x.seen||[]).includes(f.d+'|'+f.amount))continue; // déjà repris lors d'un import précédent
+    const seen=[...(x.seen||[]),f.d+'|'+f.amount],real=(x.real||0)+f.amount;
+    if(x.est!=null&&x.real==null)await cashAdd(x.est-f.amount,null,acc);else if(x.est!=null)await cashAdd(-f.amount,null,acc);
+    L.p[k]={...x,real,seen};n++}
+  REL_CUST=[];if(!n)return;log[acc]=L;T.cust_log=log;if(await saveTargets(T)){await snapshot();render();toast(n+' ligne(s) de droits de garde reprises du relevé')}}
 function rrOf(e,st,tg,fee=FEE){if(!(e>0&&st>0&&tg>0)||st>=e||tg<=e)return null;const buy=e*(1+fee),gainN=tg*(1-fee)-buy,riskN=buy-st*(1-fee);return riskN>0?{rr:gainN/riskN,gp:gainN/buy*100,rp:riskN/buy*100}:null}
-function planRR(){const n=k=>+fPos[k].value||0;const fe=feeOf(fPos.account.value.trim()||'FGI');const r=rrOf(n('plan_entry')||n('pru'),n('plan_stop'),n('plan_target'),fe);$('planRR').innerHTML=r?`Gain/risque net de frais (${nf2.format(fe*100)} % par sens) : <b class="${r.rr>=2?'up':r.rr<1?'dn':''}">${nf2.format(r.rr)}</b> · gain ${nf2.format(r.gp)} % · risque ${nf2.format(r.rp)} %`:''}
+function planRR(){const n=k=>+fPos[k].value||0;const fe=feeOf(fPos.account.value.trim()||'FGI',fPos.cls.value==='obl');const r=rrOf(n('plan_entry')||n('pru'),n('plan_stop'),n('plan_target'),fe);$('planRR').innerHTML=r?`Gain/risque net de frais (${nf2.format(fe*100)} % par sens) : <b class="${r.rr>=2?'up':r.rr<1?'dn':''}">${nf2.format(r.rr)}</b> · gain ${nf2.format(r.gp)} % · risque ${nf2.format(r.rp)} %`:''}
 ['plan_entry','plan_stop','plan_target','pru'].forEach(k=>fPos[k].addEventListener('input',planRR));
 async function syncPlanAl(p){if(!p.symbol)return;const old=S.al.filter(a=>a.symbol===p.symbol&&['plan_stop','plan_tgt'].includes(a.kind)&&!a.triggered_at);
   for(const a of old){await sb.from('alerts').delete().eq('id',a.id);S.al=S.al.filter(x=>x.id!==a.id)}
@@ -1650,6 +1703,7 @@ function parseReleve(text){const out=[];
     const lib=m[4],amount=+m[5].replace(/ /g,''),d=`${m[3]}-${m[2]}-${m[1]}`;if(!amount)continue;
     if(/^(Versement|D[ée]p[ôo]t|Virement re[çc]u|Approvisionnement)/i.test(lib))out.push({t:'dep',d,amount,lib});
     else if(/^Retrait|^Virement [ée]mis/i.test(lib))out.push({t:'wd',d,amount,lib});
+    else if(/droits? de garde|frais de garde|bourse en ligne/i.test(lib))REL_CUST.push({d,amount});
     else if(/^DIVIDENDES?|^COUPON|^INT[ÉE]R[ÊE]TS/i.test(lib)){const nm=lib.replace(/^DIVIDENDES?\s+|^COUPONS?\s+/i,'').replace(/\s+EXO\s+\d{4}$|\s+\d{4}$/i,'').trim();out.push({t:'div',d,amount,lib,name:nm})}}
   return out}
 let relDraft=[];
@@ -1665,6 +1719,7 @@ async function parseXlsx(f){const X=await loadXlsx();const wb=X.read(await f.arr
     const cD=ci(/^date/),cL=ci(/^libell/),cDb=ci(/^d[ée]bit$/),cCr=ci(/^cr[ée]dit$/),cN=ci(/^nature/);const cSC=ci(/^solde cr/),cSD=ci(/^solde d/);{const last=[...R.slice(hi+1)].reverse().find(r=>r&&cSC>=0&&r[cSC]!=null&&String(r[cSC]).trim()!=='');if(last)REL_CHK={lines:[],cash:n(last[cSC])-(cSD>=0?n(last[cSD]):0),date:null}}
     for(const r of R.slice(hi+1)){if(!r)continue;let d=r[cD];if(typeof d==='number'){const t=new Date(Math.round((d-25569)*864e5));d=t.toISOString().slice(0,10)}else{const m=String(d||'').match(/(\d{2})\/(\d{2})\/(\d{4})/);if(!m)continue;d=`${m[3]}-${m[2]}-${m[1]}`}
       const lib=String(r[cL]||'').replace(/Ã /g,'à').replace(/\s+/g,' ').trim(),db=n(r[cDb]),cr=n(r[cCr]),nat=cN>=0?String(r[cN]||''):'';
+      if(/droits? de garde/i.test(lib)&&db)REL_CUST.push({d,amount:db});
       if(/^(achat|vente|report)|droit de garde|commission|taxe|frais|TAF/i.test(lib)||(nat&&!/flux/i.test(nat)&&!/dividende|coupon/i.test(lib)))continue;
       const k=' '+String(lib).toUpperCase().normalize('NFD').replace(/[^A-Z0-9]+/g,' ')+' ',intl=own.some(w=>w!=='BOA'&&k.includes(' '+w+' '));
       if(/dividende|coupon/i.test(lib)&&cr)out.push({t:'div',d,amount:cr,lib,name:lib.replace(/^dividendes?\s*/i,'')});
@@ -1696,13 +1751,13 @@ function relCheckHtml(acc){if(!REL_CHK)return '';const mine=S.pos.filter(p=>!isC
    ${REL_CHK.cash!=null?(()=>{const bk=blkOf(acc);const ok=Math.abs(REL_CHK.cash-ca)<=1||(bk&&Math.abs(REL_CHK.cash-ca-bk)<=1);return `<div class="row"><span>Espèces ${esc(acc)}<small class="st" style="display:block">relevé ${F(REL_CHK.cash)} · app ${F(ca)}${bk?` + ${F(bk)} bloqués`:''}</small></span><span>${ok?'<span class="up">✓</span>':bk?`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash-bk}">Mettre ${F(REL_CHK.cash-bk)} (relevé moins le bloqué)</button> <button type="button" class="ghost" id="relFixCash2" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`:`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`}</span></div>`})():''}
    ${rows.some(x=>Math.abs(x.r-x.a)>1e-6)?'<p class="st">Pour une quantité différente, ouvre le titre dans Portefeuille puis « Modifier ». Un ordre en cours de dénouement peut expliquer un petit écart.</p>':''}</div>`}
 document.addEventListener('click',async e=>{if(!['relFixCash','relFixCash2'].includes(e.target.id)||!REL_CHK)return;const acc=relDraft[0]?.acc||matchAcc('FGI');e.target.parentNode.querySelectorAll('button').forEach(b=>b!==e.target&&b.remove());await cashAdd(0,+e.target.dataset.v,acc);await snapshot();render();e.target.replaceWith(Object.assign(document.createElement('span'),{className:'up',textContent:'✓ corrigé'}));toast('Solde '+acc+' mis à jour')});
-$('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let rows=[],acc;REL_CHK=null;
+$('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let rows=[],acc;REL_CHK=null;REL_CUST=[];
   if(/\.xlsx?$/i.test(f.name)||/sheet|excel/i.test(f.type)){try{rows=await parseXlsx(f)}catch(err){toast('Impossible de lire ce fichier Excel');return}
     if(!rows.length){toast('Aucun versement trouvé dans ce fichier. Envoie-le moi pour que j\'ajoute ce format.');return}acc=matchAcc('BOA Capital Securities')}
   else{let text='';try{text=await pdfText(f)}catch(err){toast('Impossible de lire ce PDF');return}
   rows=parseReleve(text);if(!rows.length){toast(/RELEVE DE PORTEFEUILLE/i.test(text)?'Aucun versement trouvé dans ce relevé':'Ce PDF ne ressemble pas à un relevé FGI. Envoie-le moi pour que j\'ajoute ce format.');return}
   acc=matchAcc('FGI');try{REL_CHK=parseFgiPortfolio(text)}catch(err){REL_CHK=null}}await showRel(rows,acc)});
-async function showRel(rows,acc){const fk=new Set(S.flows.map(x=>x.kind+'|'+x.d+'|'+Math.round(+x.amount)));
+async function showRel(rows,acc){REL_ACC=acc;const fk=new Set(S.flows.map(x=>x.kind+'|'+x.d+'|'+Math.round(+x.amount)));
   let dv=[];{const r=await sb.from('transactions').select('d,amount').eq('kind','div');dv=r.error?[]:r.data}const dk=new Set(dv.map(x=>x.d+'|'+Math.round(+x.amount)));
   rows=rows.map(r=>({...r,acc,dup:r.t==='div'?dk.has(r.d+'|'+r.amount):fk.has(r.t+'|'+r.d+'|'+r.amount)}));relDraft=rows;
   const n=k=>rows.filter(r=>r.t===k),sum=k=>n(k).reduce((a,r)=>a+r.amount,0),nd=rows.filter(r=>r.dup).length;
@@ -1714,10 +1769,10 @@ async function showRel(rows,acc){const fk=new Set(S.flows.map(x=>x.kind+'|'+x.d+
   $('dlgRel').showModal()}
 // Coller une liste (ex. relevés Daba en captures d'écran) : « 28/03/2025 Versement 99 000 »
 $('relPaste').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='';$('dlgPaste').showModal()};$('cancelPaste').onclick=()=>$('dlgPaste').close();
-$('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
+$('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
   const rows=parseReleve(t);if(!rows.length){toast('Aucune ligne reconnue. Format : 28/03/2025 Versement 99 000');return}await showRel(rows,acc)});
 $('cancelRel').onclick=()=>$('dlgRel').close();
-$('fRel').addEventListener('submit',async e=>{e.preventDefault();const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
+$('fRel').addEventListener('submit',async e=>{e.preventDefault();await custRecon(REL_ACC).catch(err=>console.warn(err));const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
   const fl=pick.filter(r=>r.t!=='div'),dv=$('relDiv').checked?pick.filter(r=>r.t==='div'):[];let nf_=0,nd_=0;
   if(fl.length){const r=await sb.from('flows').insert(fl.map(x=>({kind:x.t,amount:x.amount,d:x.d,account:x.acc,note:'Relevé '+x.acc}))).select();
     if(r.error){toast(/flows/.test(r.error.message)?'Exécute d\'abord le fichier SQL v9':'Erreur : '+r.error.message);return}S.flows.push(...r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1);nf_=r.data.length}
@@ -1777,10 +1832,12 @@ async function renderFiscal(){if(!$('fyBody'))return;const sel=$('fyY'),cy=new D
   FY={y,L,sells,tn,tg,pv};
   $('fyBody').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:22px;margin:8px 0 12px"><div><small class="st">Revenus bruts</small><br><b>${F(tg)}</b></div><div><small class="st">IRVM retenu (estimé)</small><br><b class="dn">${F(tg-tn)}</b></div><div><small class="st">Revenus nets encaissés</small><br><b class="up">${F(tn)}</b></div><div><small class="st">Plus-values réalisées</small><br><b class="${pv>=0?'up':'dn'}">${sgn(pv)}</b><small class="st" style="display:block">gains ${F(gains)} · pertes ${F(loss)}</small></div></div>
   ${L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Titre</th><th class="num">Paiements</th><th class="num">Brut</th><th class="num">IRVM</th><th class="num">Net</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.k)}</b> <small>${esc(x.name||'')}</small></td><td class="num">${x.n}</td><td class="num">${F(x.gross)}</td><td class="num">${x.bond?'exonéré':nf.format(x.rate*100)+' % · '+F(x.gross-x.net)}</td><td class="num">${F(x.net)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="st">Aucun dividende enregistré en ${y}. Importe tes relevés (carte Performance de l'Accueil) pour remplir ce bilan.</p>`}
-  <p class="st">${sells.length} vente(s) en ${y}${nop?`, dont ${nop} sans plus-value calculée (ventes saisies avant le journal des ventes)`:''}.</p>`}
+  <p class="st">${sells.length} vente(s) en ${y}${nop?`, dont ${nop} sans plus-value calculée (ventes saisies avant le journal des ventes)`:''}.</p>`+custFy(y)}
+function custFy(y){const L=custStats(y).filter(x=>x.yr||x.c);if(!L.length)return '';const tot=L.reduce((a,x)=>a+x.yr,0);
+  return `<h3 style="margin-top:14px">Droits de garde ${y}</h3><div class="scroll"><table class="stack"><thead><tr><th>Compte</th><th>Barème</th><th class="num">${y}</th><th class="num">Cumul</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.a)}</b></td><td><small>${esc(custTxt(x.c))}</small></td><td class="num dn">${F(x.yr)}</td><td class="num">${F(x.cum)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td></td><td class="num dn"><b>${F(tot)}</b></td><td></td></tr></tbody></table></div><p class="st">Montants TTC estimés, remplacés par les montants réels quand tu importes le relevé de ta SGI.</p>`}
 $('fyY').onchange=renderFiscal;
 $('fyCsv').onclick=()=>{if(!FY)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',n=v=>String(Math.round(v));
-  const lines=[['Bilan fiscal '+FY.y],[],['Titre','Société','Paiements','Brut','Taux IRVM','IRVM','Net'],...FY.L.map(x=>[x.k,x.name,x.n,n(x.gross),x.bond?'exonéré':(x.rate*100)+' %',n(x.gross-x.net),n(x.net)]),['Total','','',n(FY.tg),'',n(FY.tg-FY.tn),n(FY.tn)],[],['Date','Vente','Quantité','Cours','Frais','Plus-value'],...FY.sells.map(t=>[t.d,t.symbol,t.qty,t.price,t.fees,t.pnl==null?'':n(+t.pnl)]),['Total plus-values','','','','',n(FY.pv)]];
+  const lines=[['Bilan fiscal '+FY.y],[],['Titre','Société','Paiements','Brut','Taux IRVM','IRVM','Net'],...FY.L.map(x=>[x.k,x.name,x.n,n(x.gross),x.bond?'exonéré':(x.rate*100)+' %',n(x.gross-x.net),n(x.net)]),['Total','','',n(FY.tg),'',n(FY.tg-FY.tn),n(FY.tn)],[],['Date','Vente','Quantité','Cours','Frais','Plus-value'],...FY.sells.map(t=>[t.d,t.symbol,t.qty,t.price,t.fees,t.pnl==null?'':n(+t.pnl)]),['Total plus-values','','','','',n(FY.pv)],[],['Droits de garde','Barème','','','',FY.y],...custStats(FY.y).map(x=>[x.a,custTxt(x.c),'','','',n(x.yr)])];
   const b=new Blob(['﻿'+lines.map(l=>l.map(q).join(';')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bilan-fiscal-'+FY.y+'.csv';a.click()};
 
 // ---------- Liste de surveillance ----------
@@ -1827,6 +1884,7 @@ async function buildReport(){const N=v=>nf.format(Math.round(v||0))+' F',P=v=>v=
   <h2>Répartition</h2><div class="two">${tab(cls,'Classe')}${tab(acc,'Compte')}</div>
   ${M.length>1?`<h2>Évolution mois par mois</h2>${svg}<table><thead><tr><th>Mois</th><th class="num">Fin de mois</th><th class="num">Variation</th><th class="num">dont versements</th><th class="num">dont marché</th></tr></thead><tbody>${M.map(r=>`<tr><td>${mLab(r.m,1)}</td><td class="num">${N(r.v)}</td><td class="num">${r.ch==null?'—':Sg(r.ch)}</td><td class="num">${r.ch==null?'—':Sg(r.fl)}</td><td class="num">${r.mk==null?'—':Sg(r.mk)}</td></tr>`).join('')}</tbody></table>`:''}
   <h2>Positions</h2><table><thead><tr><th>Placement</th><th>Compte</th><th class="num">Quantité</th><th class="num">Valeur</th><th class="num">+/− value</th></tr></thead><tbody>${pos.map(x=>`<tr><td>${esc(x.p.name||x.p.symbol||'')}${x.p.symbol?' <small>'+esc(x.p.symbol)+'</small>':''}</td><td>${esc(accOf(x.p))}</td><td class="num">${nf2.format(+x.p.qty)}</td><td class="num">${N(x.v)}</td><td class="num">${Sg(x.g)}${x.c?' <small>('+P(x.g/x.c)+')</small>':''}</td></tr>`).join('')}</tbody></table>
+  ${(()=>{const y=new Date().getFullYear(),L=custStats(y);return L.length?`<h2>Droits de garde</h2><table><thead><tr><th>Compte</th><th>Barème</th><th class="num">${y}</th><th class="num">Cumul</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.a)}</td><td>${esc(custTxt(x.c))}</td><td class="num">${N(x.yr)}</td><td class="num">${N(x.cum)}</td></tr>`).join('')}</tbody></table><p>Montants TTC estimés, déjà déduits du patrimoine.</p>`:''})()}
   ${al.length?`<h2>Allocations cibles</h2><table><thead><tr><th>Catégorie</th><th class="num">Actuel</th><th class="num">Cible</th><th class="num">Écart</th></tr></thead><tbody>${al.join('')}</tbody></table>`:''}
   <footer>Document personnel généré par Mon patrimoine le ${esc(new Date().toLocaleString('fr-FR'))}. Cours BRVM de la dernière séance ; valeurs indicatives, hors frais de cession.</footer>`}
 $('pdfRep').onclick=async()=>{toast('Préparation du bilan…');try{await buildReport()}catch(e){toast('Erreur : '+e.message);return}document.body.classList.add('printing');setTimeout(()=>{window.print()},300)};
@@ -1856,6 +1914,8 @@ function perfFor(per){const t=today(),all=perfSeries();if(all.length<2)return nu
   const days=Math.max(1,(new Date(end.d)-new Date(start.d))/864e5);const fl=netFlows(start.d,end.d);
   const cf=[{d:start.d,v:-start.v},...S.flows.filter(f=>f.d>start.d&&f.d<=end.d).map(f=>({d:f.d,v:-flowSigned(f)})),{d:end.d,v:end.v}];const irr=xirr(cf);
   const rf=(+S.cfg.rf||6)/100;return{start,end,days,fl,gain:end.v-start.v-fl,tw:twr(sn),irr,irrP:irr==null?null:Math.pow(1+irr,days/365)-1,bc:idxPerf(IDX,start.d,end.d),b30:idxPerf(IDX30,start.d,end.d),rfP:Math.pow(1+rf,days/365)-1,rf}}
+function custHtml(){const y=new Date().getFullYear(),L=custStats(y);if(!L.length)return '';
+  return `<div class="cust"><h3>Droits de garde <small class="st">estimés, déjà déduits du patrimoine et de la performance</small></h3>${L.map(x=>`<div class="row"><span><b>${esc(x.a)}</b><small class="st" style="display:block">${esc(custTxt(x.c))}${x.cur?` · ${esc(perLab(x.cur))} en cours : ${F(x.acc)}`:''}</small></span><span class="num"><b class="dn">−${F(x.yr).replace(' F CFA',' F')}</b><small class="st" style="display:block">${y} · cumul ${short(x.cum)} F · ~${short(x.an)} F/an</small></span></div>`).join('')}<p class="st" style="margin:4px 0 0">TTC (TVA ${nf.format(custVat()*100)} %). Le relevé de ta SGI remplace l'estimation quand tu l'importes. Barèmes modifiables dans Réglages.</p></div>`}
 function renderPerf(){if(!$('perfBody'))return;for(const b of document.querySelectorAll('[data-pf]'))b.setAttribute('aria-pressed',b.dataset.pf===pfP);const r=perfFor(pfP);
   const fees=(typeof TX!=='undefined'?TX:[]).reduce((a,t)=>a+(+t.fees||0),0);
   if(!r){$('perfBody').innerHTML='<p class="st">La performance se calcule dès qu\'il y a au moins deux photos du patrimoine. Le robot en prend une chaque jour ; tu peux aussi saisir des photos passées.</p>';return}
@@ -1864,7 +1924,7 @@ function renderPerf(){if(!$('perfBody'))return;for(const b of document.querySele
     row('TWR · performance de gestion',r.tw,'hors effet des versements : à comparer aux indices',true)+
     row('TRI · ton rendement personnel',r.irrP,r.irr!=null?(r.days>=365?'annualisé : '+pct(r.irr*100):'sur la période, tient compte de la date de chaque versement')+(S.flows.length?'':' · sans versement enregistré, TRI = TWR'):'',true)+
     row('BRVM Composite',r.bc,'indice, dividendes non compris')+row('BRVM 30',r.b30,r.b30==null?'historique en cours de constitution':'')+row('Taux sans risque',r.rfP,nf2.format(r.rf*100)+' % par an · <a href="#" id="rfEdit">modifier</a>')+
-    `<div class="kpis" style="margin-top:10px;font-size:14px"><span>Variation <b class="${cl(r.end.v-r.start.v)}">${sgn(r.end.v-r.start.v)}</b></span><span>dont apports nets <b>${sgn(r.fl)}</b></span><span>dont marchés <b class="${cl(r.gain)}">${sgn(r.gain)}</b></span><span>Frais payés (toutes opérations) <b>${F(fees)}</b></span></div>`+
+    `<div class="kpis" style="margin-top:10px;font-size:14px"><span>Variation <b class="${cl(r.end.v-r.start.v)}">${sgn(r.end.v-r.start.v)}</b></span><span>dont apports nets <b>${sgn(r.fl)}</b></span><span>dont marchés <b class="${cl(r.gain)}">${sgn(r.gain)}</b></span><span>Frais payés (toutes opérations) <b>${F(fees)}</b></span></div>`+custHtml()+
     (r.tw!=null&&r.bc!=null?`<p class="st" style="margin-top:8px">${r.tw>=r.bc?'Tu fais mieux':'Tu fais moins bien'} que le BRVM Composite de <b>${nf2.format(Math.abs(r.tw-r.bc)*100)} points</b> sur la période${r.tw>=r.rfP?', et mieux que le placement sans risque.':', et moins bien que le placement sans risque.'}</p>`:'')}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-pf]');if(b){pfP=b.dataset.pf;renderPerf()}
   if(e.target.id==='rfEdit'){e.preventDefault();const v=prompt('Taux sans risque de comparaison (% par an)',S.cfg.rf||6);if(v==null)return;const n=parseFloat(String(v).replace(',','.'));if(!(n>=0))return;
@@ -1975,7 +2035,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},custAccrued,custBill,custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

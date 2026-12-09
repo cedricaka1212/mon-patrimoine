@@ -47,6 +47,21 @@ try {
   ok(await E(() => IRVM['Togo'] === .07 && IRVM['Bénin'] === .05 && IRVM['Côte d\'Ivoire'] === .12), 'taux IRVM par défaut à jour');
   ok(await E(() => { S.cfg.targets = { ...(S.cfg.targets || {}), irvm: { 'Togo': 3 } }; return irvmCountry('Togo') === .03; }), 'taux IRVM modifiable');
   ok(await E(() => { S.cfg.targets.fees = { 'BOA Capital Securities': 1.2 }; return Math.abs(feeOf('BOA Capital Securities') - .012) < 1e-9 && feeOf('Inconnu') === FEE; }), 'frais par SGI');
+  // Frais préremplis par SGI
+  ok(await E(() => { S.cfg.targets.fees = {}; return Math.abs(feeOf('FGI') - .014) < 1e-9 && Math.abs(feeOf('FGI', true) - .0125) < 1e-9; }), 'frais FGI préremplis : 1,4 % actions, 1,25 % obligations');
+  // Droits de garde
+  const g = await E(async () => { const a0 = custAccrued(), base = custBase('FGI'); const t = totals();
+    const k = perKey(today(), 'q'); const prev = (() => { const y = +k.slice(0, 4), q = +k.slice(-1); return q > 1 ? y + '-T' + (q - 1) : (y - 1) + '-T4'; })();
+    S.cfg.targets.cust_log = { FGI: { last: prev, p: {} } }; const c0 = +cashPos('FGI').qty; await custBill(); const c1 = +cashPos('FGI').qty;
+    const est = S.cfg.targets.cust_log.FGI.p[prev].est, exp = Math.round((base * .0025 * 91 / 365 + 1000) * 1.18);
+    setRelCust([{ d: new Date(Date.UTC(+k.slice(0, 4), (+k.slice(-1) - 1) * 3, 2)).toISOString().slice(0, 10), amount: est - 100 }]); await custRecon('FGI'); const c2 = +cashPos('FGI').qty;
+    setRelCust([{ d: new Date(Date.UTC(+k.slice(0, 4), (+k.slice(-1) - 1) * 3, 2)).toISOString().slice(0, 10), amount: est - 100 }]); await custRecon('FGI'); const c3 = +cashPos('FGI').qty;
+    const st = custStats(+k.slice(0, 4)).find(x => x.a === 'FGI');
+    return { a0, cust: t.cust, d1: c0 - c1, est, exp, d2: c2 - c1, d3: c3 - c2, st: !!st && st.cum > 0, last: S.cfg.targets.cust_log.FGI.last === k }; });
+  ok(g.a0 > 0 && Math.abs(g.cust - g.a0) < 1e-6, `droits de garde FGI courus déduits du total (${Math.round(g.a0)} F)`);
+  ok(g.d1 === g.est && Math.abs(g.est - g.exp) <= Math.max(2, g.exp * .02) && g.last, `fin de trimestre : ${g.est} F prélevés une fois sur le cash FGI`);
+  ok(g.d2 === 100 && g.d3 === 0, 'relevé importé : estimation remplacée par le réel, sans double comptage au 2e import');
+  ok(g.st, 'droits de garde visibles (année et cumul)');
   // Objectif
   ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));

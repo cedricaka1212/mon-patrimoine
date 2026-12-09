@@ -508,6 +508,24 @@ async function signupCheck() {
   await upsert('meta', [{ k: 'signup_chk', v: today }], 'k');
 }
 
+// ---------- Droits de garde (copie du calcul de l'app, docs/index.html custAccrued) ----------
+function custAccrued(pos, T, valOf) {
+  const preset = a => /^FGI/i.test(a || '') ? { pct: .25, fixed: 1000, per: 'q' } : /^BOA/i.test(a || '') ? { pct: .27, pct2: .22, cap: 1e7, per: 'm' } : null;
+  const accOf = p => p.account || (['act', 'obl'].includes(p.cls) ? 'FGI' : 'Sans compte');
+  const vat = T.cust_vat == null || T.cust_vat === '' ? .18 : T.cust_vat / 100; const base = {};
+  for (const p of pos) if (p.symbol !== 'CASH' && ['act', 'obl'].includes(p.cls)) base[accOf(p)] = (base[accOf(p)] || 0) + valOf(p);
+  let s = 0; const d = today, y = +d.slice(0, 4), m = +d.slice(5, 7), day = +d.slice(8, 10);
+  for (const [a, V] of Object.entries(base)) {
+    const u = (T.cust || {})[a]; if (u && u.off) continue; const c = { ...(preset(a) || { per: 'q' }) }; for (const k in (u || {})) if (u[k] !== '' && u[k] != null) c[k] = u[k];
+    if (!(c.pct > 0 || c.fixed > 0)) continue;
+    const r1 = (+c.pct || 0) / 100, r2 = (c.pct2 != null && c.pct2 !== '' ? +c.pct2 : +c.pct || 0) / 100, cap = +c.cap || 0, yr = cap && V > cap ? cap * r1 + (V - cap) * r2 : V * r1;
+    const st = c.per === 'm' ? Date.UTC(y, m - 1, 1) : Date.UTC(y, Math.floor((m - 1) / 3) * 3, 1), en = c.per === 'm' ? Date.UTC(y, m, 1) : Date.UTC(y, Math.floor((m - 1) / 3) * 3 + 3, 1);
+    const days = (Date.UTC(y, m - 1, day + 1) - st) / 864e5, pd = (en - st) / 864e5, fixed = (+c.fixed || 0) * (c.per === 'm' ? 1 / 3 : 1);
+    s += (yr * days / 365 + fixed * days / pd) * (1 + vat);
+  }
+  return s;
+}
+
 async function main() {
   if (process.env.TEST_TELEGRAM === 'true') {
     if (!TELEGRAM_TOKEN) { console.log('TEST : TELEGRAM_TOKEN absent'); return; }
@@ -587,6 +605,8 @@ async function main() {
     d.acc[accOf(p)] = (d.acc[accOf(p)] || 0) + v; d.cls[cls] = (d.cls[cls] || 0) + v; d.poc[p.pocket || 'Sans poche'] = (d.poc[p.pocket || 'Sans poche'] || 0) + v;
     if (p.symbol === 'CASH') d.libre += v; if (p.cls === 'eng') d.bloque += v;
   }
+  // Droits de garde courus (même calcul que l'app) : déduits du patrimoine pour que la performance en tienne compte
+  for (const uid of Object.keys(tot)) { const cu = custAccrued(positions.filter(p => p.user_id === uid), settings[uid]?.targets || {}, p => { const x = p.symbol && q[p.symbol.toUpperCase()]; const bp = !x && p.cls === 'obl' && p.symbol ? bondPx(p) : null; return (+p.qty) * (+(x?.close ?? bp ?? p.px ?? p.pru)); }); if (cu > 0) { tot[uid] -= cu; (det[uid] ||= {}).cust = Math.round(cu); } }
   for (const d of Object.values(det)) for (const k of ['acc', 'cls', 'poc']) for (const n in d[k]) d[k][n] = Math.round(d[k][n]);
   // Rendement du jour de la poche actions BRVM, pour le benchmark face au BRVM Composite
   const bq = Object.fromEntries(brvmRows.filter(r => r.market === 'BRVM').map(r => [r.symbol, r]));
