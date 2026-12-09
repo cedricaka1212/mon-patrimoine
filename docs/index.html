@@ -75,6 +75,12 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--soft)}
 .tag{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px}
 </style>
 <style>
+
+.breadth{display:flex;height:14px;border-radius:999px;overflow:hidden;margin:8px 0 6px;background:var(--soft)}
+.breadth i{display:block;height:100%}
+.legend3{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-bottom:18px}
+.legend3 b{font-size:18px}
+.big{font-size:clamp(26px,4vw,34px);font-weight:800;line-height:1.1}
 /* Thème « wax » : orange, olive, crème et sable, inspiré d'un tissu batik ; clair par défaut, mode sombre au choix */
 :root,:root[data-theme=light]{color-scheme:light;--bg:#F3E7D3;--ink:#2B2116;--mut:#7A6650;--line:#E3D2B4;--soft:#EADBC0;--pru:#3F7D20;--car:#B3261E;--card:#FFF9EF;--acc:#E07B2E;--olive:#6B6B2A;--hero:linear-gradient(135deg,#E07B2E 0%,#C8621B 60%,#A9501A 100%)}
 :root[data-theme=dark]{color-scheme:dark;--bg:#1C1712;--ink:#F5E9D6;--mut:#BFA98A;--line:#3A3024;--soft:#2A221A;--pru:#8BC34A;--car:#FF7A6B;--card:#251E17;--acc:#F0923A;--olive:#A3A34A;--hero:linear-gradient(135deg,#8A4514 0%,#5E5E22 100%)}
@@ -127,6 +133,7 @@ input,select,textarea,button{background:var(--card)}
 </div></section>
 <section class="band"><div class="in grid">
   <div class="box"><h2>Répartition par classe d'actifs</h2><div class="alloc"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Répartition"></svg><div id="legend"></div></div></div>
+  <div class="box" style="grid-column:1/-1"><div class="top"><h2 id="myT">Ma séance : hausses et baisses</h2><span class="st" id="myD"></span></div><div class="tops" id="mySess"></div></div>
   <div class="box"><h2>Réglages</h2>
     <label class="st" for="usd">Taux USD → F CFA (l'euro est fixe à 655,957)</label>
     <div class="acts" style="margin:6px 0 12px"><input id="usd" type="number" step="0.01" style="max-width:160px"><button id="saveUsd">Enregistrer</button></div>
@@ -140,7 +147,8 @@ input,select,textarea,button{background:var(--card)}
 </div>
 
 <div class="view" id="v-marche"><section class="band"><div class="in">
-  <h2 id="seance">Séance</h2>
+  <div class="top"><h2 id="seance">Séance</h2><label class="acts st">Autre séance <select id="sessSel" style="width:auto"></select></label></div>
+  <div id="breadth"></div>
   <div class="tops" id="tops"></div>
   <div class="box" style="margin-top:28px"><div class="top"><h2>Tous les titres</h2><input id="qSearch" placeholder="Rechercher un titre" style="max-width:260px"></div>
   <div class="scroll" id="mkt"></div><p class="st">Cliquez sur un titre pour voir son historique. Source : brvm.org.</p></div>
@@ -220,7 +228,7 @@ async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=tod
 
 function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;c+=cost(p);g+=gain(p);by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
 
-function render(){renderPf();renderMkt();renderAlerts()}
+function render(){renderPf();renderMySess();renderMkt();renderAlerts()}
 function renderPf(){const t=totals(),pos=S.pos;
   $('total').textContent=F(t.v);
   const prev=[...S.snap].reverse().find(s=>s.d<today());const ch=prev?t.v-prev.v:null;const gp=t.c?t.g/t.c*100:0;
@@ -257,14 +265,30 @@ function renderPos(t){const used=[...new Set(S.pos.map(p=>p.cls))];
     const cours=x.auto?`${nf2.format(x.px)}${esc(u)}<small class="${x.var>=0?'up':'dn'}">${x.var!=null?pct(+x.var):''} auto</small>`:`<input class="px" type="number" step="any" aria-label="Cours de ${esc(p.name)}" data-px="${esc(p.id)}" value="${esc(p.px??'')}">`;
     return `<tr><td><b>${esc(p.name)}</b><small>${esc(p.symbol||'')}${p.symbol?' · ':''}${esc((CLS[p.cls]||CLS.aut).l)}</small></td><td class="num">${nf2.format(p.qty)}</td><td class="num">${nf2.format(p.pru)}${esc(u)}</td><td class="num">${cours}</td><td class="num"><b>${F(v)}</b></td><td class="num ${g>=0?'up':'dn'}">${sgn(g)}<small>${pct(gp)}</small></td><td class="num">${t.v?nf2.format(v/t.v*100):0}&nbsp;%</td><td><button class="ghost" data-edit="${esc(p.id)}">Modifier</button></td></tr>`}).join('')+'</tbody></table></div>'}
 
-function renderMkt(){const b=Object.values(Q).filter(x=>x.market==='BRVM');const d=b.map(x=>x.d).sort().pop();
+let SESS=null,sessDates=[];
+function topBox(arr,lab,f){return `<div class="box"><h2>${lab}</h2>${arr.map(x=>`<div class="row click" data-sym="${esc(x.symbol)}" style="cursor:pointer"><span><b>${esc(x.symbol)}</b> <span class="st">${esc((x.name||'').slice(0,26))}</span></span><span class="num ${f(x).cls}">${f(x).t}</span></div>`).join('')||'<p class="st">Aucun</p>'}</div>`}
+const vr=x=>({t:pct(+x.var),cls:+x.var>0?'up':+x.var<0?'dn':''});
+function breadthHtml(cur){const up=cur.filter(x=>+x.var>0).length,dn=cur.filter(x=>+x.var<0).length,eq=cur.length-up-dn,n=cur.length||1;
+  return `<div class="breadth" role="img" aria-label="${up} hausses, ${dn} baisses, ${eq} inchangés"><i style="width:${up/n*100}%;background:var(--pru)"></i><i style="width:${eq/n*100}%;background:var(--line)"></i><i style="width:${dn/n*100}%;background:var(--car)"></i></div><div class="legend3"><span><b class="up">${up}</b> en hausse</span><span><b>${eq}</b> inchangés</span><span><b class="dn">${dn}</b> en baisse</span></div>`}
+function renderMkt(){const latest=Object.values(Q).filter(x=>x.market==='BRVM');const ld=latest.map(x=>x.d).sort().pop();
+  const cur=SESS||latest.filter(x=>x.d===ld);const d=cur[0]?.d;
   $('seance').textContent=d?'Séance du '+fdate(d):'Aucune séance enregistrée pour l\'instant';
-  const cur=b.filter(x=>x.d===d);const top=(arr,lab,f)=>`<div class="box"><h2>${lab}</h2>${arr.map(x=>`<div class="row click" data-sym="${esc(x.symbol)}" style="cursor:pointer"><span><b>${esc(x.symbol)}</b> <span class="st">${esc((x.name||'').slice(0,26))}</span></span><span class="num ${f(x).cls}">${f(x).t}</span></div>`).join('')||'<p class="st">—</p>'}</div>`;
-  const vr=x=>({t:pct(+x.var),cls:+x.var>=0?'up':'dn'});
-  $('tops').innerHTML=top([...cur].filter(x=>+x.var>0).sort((a,b)=>b.var-a.var).slice(0,5),'Plus fortes hausses',vr)+top([...cur].filter(x=>+x.var<0).sort((a,b)=>a.var-b.var).slice(0,5),'Plus fortes baisses',vr)+top([...cur].sort((a,b)=>b.volume*b.close-a.volume*a.close).slice(0,5),'Plus échangés',x=>({t:short(x.volume*x.close)+' F',cls:''}));
+  $('breadth').innerHTML=cur.length?breadthHtml(cur):'';
+  $('tops').innerHTML=topBox([...cur].filter(x=>+x.var>0).sort((a,b)=>b.var-a.var).slice(0,8),'Hausses de la séance',vr)+topBox([...cur].filter(x=>+x.var<0).sort((a,b)=>a.var-b.var).slice(0,8),'Baisses de la séance',vr)+topBox([...cur].sort((a,b)=>b.volume*b.close-a.volume*a.close).slice(0,8),'Plus échangés',x=>({t:short(x.volume*x.close)+' F',cls:''}));
   const qs=($('qSearch').value||'').toLowerCase();
-  const rows=b.filter(x=>!qs||(x.symbol+' '+x.name).toLowerCase().includes(qs)).sort((a,b)=>a.symbol<b.symbol?-1:1);
-  $('mkt').innerHTML=`<table><thead><tr><th>Titre</th><th class="num">Clôture</th><th class="num">Variation</th><th class="num">Volume</th></tr></thead><tbody>`+rows.map(x=>`<tr class="click" data-sym="${esc(x.symbol)}"><td><b>${esc(x.symbol)}</b><small>${esc(x.name||'')}</small></td><td class="num">${nf.format(x.close)}</td><td class="num ${+x.var>=0?'up':'dn'}">${pct(+x.var)}</td><td class="num">${nf.format(x.volume||0)}</td></tr>`).join('')+'</tbody></table>'}
+  const rows=cur.filter(x=>!qs||(x.symbol+' '+x.name).toLowerCase().includes(qs)).sort((a,b)=>b.var-a.var);
+  $('mkt').innerHTML=`<table><thead><tr><th>Titre</th><th class="num">Veille</th><th class="num">Clôture</th><th class="num">Variation</th><th class="num">Volume</th></tr></thead><tbody>`+rows.map(x=>`<tr class="click" data-sym="${esc(x.symbol)}"><td><b>${esc(x.symbol)}</b><small>${esc(x.name||'')}</small></td><td class="num">${x.prev!=null?nf.format(x.prev):''}</td><td class="num">${nf.format(x.close)}</td><td class="num ${vr(x).cls}">${pct(+x.var)}</td><td class="num">${nf.format(x.volume||0)}</td></tr>`).join('')+'</tbody></table>'}
+async function loadSessDates(){const r=await sb.from('quotes').select('d').eq('market','BRVM').order('d',{ascending:false}).limit(3000);if(r.error)return;
+  sessDates=[...new Set(r.data.map(x=>x.d))];$('sessSel').innerHTML=sessDates.map((d,i)=>`<option value="${esc(d)}">${i?'':'Dernière · '}${esc(new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</option>`).join('')}
+$('sessSel').addEventListener('change',async e=>{const d=e.target.value;if(d===sessDates[0]){SESS=null;renderMkt();return}
+  const r=await sb.from('quotes').select('*').eq('market','BRVM').eq('d',d);SESS=chk(r);renderMkt()});
+function renderMySess(){const mine=S.pos.map(p=>({p,q:quote(p)})).filter(x=>x.q&&x.q.var!=null);
+  if(!mine.length){$('mySess').innerHTML='<p class="st">Ajoutez des positions avec un code BRVM ou crypto pour voir leurs hausses et baisses à chaque séance.</p>';$('myD').textContent='';return}
+  let tot=0;const rows=mine.map(({p,q})=>{const v=+q.var,px=+q.close,prev=px/(1+v/100),delta=(+p.qty)*(px-prev)*rate(q.cur);tot+=delta;return{symbol:q.symbol,name:p.name,var:v,delta}});
+  const d=mine.map(x=>x.q.d).sort().pop();$('myD').textContent='Cours du '+fdate(d);
+  const fx=x=>({t:pct(x.var)+' · '+sgn(x.delta),cls:x.var>0?'up':x.var<0?'dn':''});
+  $('mySess').innerHTML=`<div class="box" style="box-shadow:none;background:var(--soft)"><h2>Effet sur mon portefeuille</h2><div class="big ${tot>=0?'up':'dn'}">${sgn(tot)}</div><p class="st">${rows.filter(x=>x.var>0).length} titre(s) en hausse, ${rows.filter(x=>x.var<0).length} en baisse</p></div>`+
+   topBox(rows.filter(x=>x.var>0).sort((a,b)=>b.var-a.var),'Mes hausses',fx)+topBox(rows.filter(x=>x.var<0).sort((a,b)=>a.var-b.var),'Mes baisses',fx)}
 $('qSearch').addEventListener('input',renderMkt);
 
 async function openHist(sym){histSym=sym;const q=Q[sym]||{};$('hT').textContent=sym+(q.name?' · '+q.name:'');$('hK').innerHTML=q.close!=null?`<span>Dernier cours <b>${nf2.format(q.close)} ${esc(unit(q.cur))}</b></span><span>Variation <b class="${+q.var>=0?'up':'dn'}">${pct(+q.var||0)}</b></span>`:'';
@@ -317,7 +341,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(loadSessDates).catch(()=>{})}});
 }
 </script>
 </body>
