@@ -1,0 +1,38 @@
+{
+ "auctions": [
+  {
+   "url": "https://www.bceao.int/fr/appels-offres/avis-dappel-doffres-relatif-lemission-simultanee-de-bons-et-obligations-du-tresor-536",
+   "country": "Sénégal",
+   "d": "2026-11-20",
+   "amount": null,
+   "oat": true,
+   "bat": true,
+   "maturities": [],
+   "source": "BCEAO",
+   "notified": true
+  },
+  {
+   "url": "https://www.bceao.int/fr/appels-offres/avis-dappel-doffres-relatif-lemission-simultanee-de-bons-et-obligations-du-tresor-535",
+   "country": "Côte d'Ivoire",
+   "d": "2026-11-17",
+   "amount": null,
+   "oat": true,
+   "bat": true,
+   "maturities": [],
+   "source": "BCEAO",
+   "notified": true
+  },
+  {
+   "url": "https://www.bceao.int/fr/appels-offres/avis-dappel-doffres-relatif-lemission-simultanee-de-bons-et-obligations-du-tresor-534",
+   "country": "Burkina Faso",
+   "d": "2026-11-04",
+   "amount": null,
+   "oat": true,
+   "bat": true,
+   "maturities": [],
+   "source": "BCEAO",
+   "notified": true
+  }
+ ],
+ "updated": "2026-12-09"
+}

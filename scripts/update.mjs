@@ -248,7 +248,7 @@ const frDate = t => { const m = t.match(/(\d{1,2})(?:er)?\s+(janvier|f[ée]vrier
 async function umoa() {
   const file = 'docs/data/umoa.json';
   const db = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { auctions: [] };
-  const html = await get('https://www.bceao.int/fr/appels-offres/appels-offres-regionaux');
+  let html = ''; try { html = await get('https://www.bceao.int/fr/appels-offres/appels-offres-regionaux'); } catch (e) { console.warn('BCEAO inaccessible au robot : ' + e.message); }
   const links = [...new Set([...html.matchAll(/href="(\/fr\/appels-offres\/avis-dappel-doffres-relatif[^"]*(?:tresor|trésor)[^"]*)"/gi)].map(m => 'https://www.bceao.int' + m[1]))];
   const known = new Set(db.auctions.map(a => a.url)); let added = 0;
   for (const url of links) {
