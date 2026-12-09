@@ -722,7 +722,10 @@ $('fTx').addEventListener('submit',async e=>{e.preventDefault();const trs=[...$(
   $('dlgTx').close();rows.sort((a,b)=>a.d<b.d?-1:1);
   try{for(const r of rows)await applyTx(r);toast(rows.length+' opération(s) enregistrée(s)')}catch(err){}
   await snapshot();render();renderTx()});
-async function applyTx(r){const q=Q[r.symbol]||{};const same=S.pos.filter(x=>(x.symbol||'').toUpperCase()===r.symbol);let p=same.find(x=>accOf(x)===(r.account||'FGI'))||same[0];
+// rattache le compte de l'avis à un compte existant au nom proche (ex. « BOA Capital » ≈ « BOA Capital Securities »)
+const accKey=a=>String(a||'').toUpperCase().normalize('NFD').replace(/[^A-Z0-9 ]/g,'').split(' ').filter(Boolean).slice(0,2).join(' ');
+function matchAcc(a){if(!a)return a;const ex=[...new Set(S.pos.map(accOf))];return ex.find(x=>x===a)||ex.find(x=>accKey(x)===accKey(a))||ex.find(x=>accKey(x).split(' ')[0]===accKey(a).split(' ')[0])||a}
+async function applyTx(r){r={...r,account:matchAcc(r.account)};const q=Q[r.symbol]||{};const same=S.pos.filter(x=>(x.symbol||'').toUpperCase()===r.symbol);let p=same.find(x=>accOf(x)===(r.account||'FGI'))||same[0];
   if(!p){if(r.kind==='sell'){toast('Vente de '+r.symbol+' sans position : crée d\'abord la position');throw new Error('no pos')}
     p=chk(await sb.from('positions').insert({name:q.name||r.name||r.symbol,symbol:r.symbol,cls:'act',qty:0,pru:0,cur:'XOF',div:0}).select().single());S.pos.push(p)}
   const upd={},qty=+p.qty,pru=+p.pru;let amount;
