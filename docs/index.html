@@ -1624,7 +1624,7 @@ function renderTaxFee(){const fb=$('feeBox'),ib=$('irvmBox');if(!fb||!ib)return;
   fb.innerHTML=`<label class="st">Frais par compte. Courtage : % par sens, tout compris. Droits de garde : % par an HT de la valeur des titres. Vide = barème de ta SGI (FGI, BOA) ou taux constaté.</label>
    <div class="tfg">${accs.map(a=>{const c=CUST_PRESET(a)||{},u=uc[a]||{},cc=custCfg(a);return `<div style="display:block"><b>${esc(a)}</b><small>${ob[a]?'courtage constaté '+nf2.format(ob[a].pct*100)+' % sur '+ob[a].n+' opération(s)':'pas encore d\'opération importée'} · garde : ${esc(custTxt(cc))}</small>
     <div class="tfi"><label>Courtage actions ${inp(`data-fee="${esc(a)}"`,uf[a],(feeOf(a)*100).toFixed(2))} %</label><label>Courtage obligations ${inp(`data-feeo="${esc(a)}"`,(T.fees_obl||{})[a],(feeOf(a,true)*100).toFixed(2))} %</label>
-    <label>Garde ${inp(`data-cu="${esc(a)}" data-k="pct"`,u.pct,c.pct)} %/an</label><label>Seuil ${inp(`data-cu="${esc(a)}" data-k="cap"`,u.cap,c.cap,110,"1000000")} F</label><label>Garde au-delà ${inp(`data-cu="${esc(a)}" data-k="pct2"`,u.pct2,c.pct2)} %/an</label>
+    <label>Garde ${inp(`data-cu="${esc(a)}" data-k="pct"`,u.pct,c.pct)} %/an</label><label>Seuil ${inp(`data-cu="${esc(a)}" data-k="cap"`,u.cap,c.cap,110,"1000000")} F</label><label>Garde si encours > seuil ${inp(`data-cu="${esc(a)}" data-k="pct2"`,u.pct2,c.pct2)} %/an</label>
     <label>Forfait ${inp(`data-cu="${esc(a)}" data-k="fixed"`,u.fixed,c.fixed,90,'100')} F/trim.</label><label>Facturés chaque <select data-cu="${esc(a)}" data-k="per"><option value="">${c.per==='m'?'mois':'trimestre'} (barème)</option><option value="q"${u.per==='q'?' selected':''}>trimestre</option><option value="m"${u.per==='m'?' selected':''}>mois</option></select></label></div></div>`}).join('')}</div>
    <label class="st" style="display:block;margin-top:6px">TVA sur les droits de garde ${inp('data-cvat',T.cust_vat,18,70,'0.1')} %</label>`;
 
@@ -1652,7 +1652,7 @@ function custCfg(a){const u=((S.cfg.targets||{}).cust||{})[a];if(u&&u.off)return
 const custVat=()=>{const v=(S.cfg.targets||{}).cust_vat;return v==null||v===''?.18:v/100};
 const custAccs=()=>[...new Set(S.pos.filter(p=>!isCash(p)&&['act','obl'].includes(p.cls)).map(accOf))].sort();
 const custBase=a=>S.pos.filter(p=>!isCash(p)&&['act','obl'].includes(p.cls)&&accOf(p)===a).reduce((s,p)=>s+val(p),0);
-function custYear(c,V){if(!c)return 0;const r1=(+c.pct||0)/100,r2=(c.pct2!=null&&c.pct2!==''?+c.pct2:+c.pct||0)/100,cap=+c.cap||0;return cap&&V>cap?cap*r1+(V-cap)*r2:V*r1}
+function custYear(c,V){if(!c)return 0;const r1=(+c.pct||0)/100,r2=(c.pct2!=null&&c.pct2!==''?+c.pct2:+c.pct||0)/100,cap=+c.cap||0;return cap&&V>cap?V*r2:V*r1} // barème BOA : 0,22 % sur tout l'encours dès qu'il dépasse le seuil (pas par tranche)
 const perKey=(d,per)=>per==='m'?d.slice(0,7):d.slice(0,4)+'-T'+Math.ceil(+d.slice(5,7)/3);
 const perBounds=k=>{const y=+k.slice(0,4);if(/T/.test(k)){const q=+k.slice(-1);return[Date.UTC(y,(q-1)*3,1),Date.UTC(y,q*3,1)]}const m=+k.slice(5,7);return[Date.UTC(y,m-1,1),Date.UTC(y,m,1)]};
 const perNext=k=>perKey(new Date(perBounds(k)[1]).toISOString().slice(0,10),/T/.test(k)?'q':'m');
@@ -1668,7 +1668,7 @@ function custStats(y){const log=(S.cfg.targets||{}).cust_log||{},out=[];const ac
     const cur=c?perKey(today(),c.per):null,acc=c?custFor(a,cur,nowUtc()):0;if(cur&&!P[cur]){cum+=acc;if(cur.slice(0,4)===String(y))yr+=acc}
     if(c||cum)out.push({a,c,yr,cum,cur,acc,an:c?custYear(c,custBase(a))*(1+custVat())+(+c.fixed||0)*4*(1+custVat()):0})}
   return out}
-const custTxt=c=>!c?'barème à saisir':`${nf2.format(c.pct)} %/an HT${c.pct2!=null&&c.cap?` jusqu'à ${short(c.cap)} F, ${nf2.format(c.pct2)} % au-delà`:''}${c.fixed?` + ${nf.format(c.fixed)} F HT/trimestre`:''} · facturés chaque ${c.per==='m'?'mois':'trimestre'}`;
+const custTxt=c=>!c?'barème à saisir':`${nf2.format(c.pct)} %/an HT${c.pct2!=null&&c.cap?` (encours ≤ ${short(c.cap)} F), ${nf2.format(c.pct2)} % sur tout l'encours au-delà`:''}${c.fixed?` + ${nf.format(c.fixed)} F HT/trimestre`:''} · facturés chaque ${c.per==='m'?'mois':'trimestre'}`;
 async function saveTargets(T){const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast(/targets/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return false}S.cfg=r.data;return true}
 // Fin de période : la SGI prélève les droits ; l'app débite le compte espèces du montant estimé (corrigé ensuite par le relevé)
 async function custBill(){const T={...(S.cfg.targets||{})},log={...(T.cust_log||{})};let ch=false;const done=[];
@@ -2035,7 +2035,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},custAccrued,custBill,custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},custAccrued,custBill,custYear,custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

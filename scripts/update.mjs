@@ -518,7 +518,7 @@ function custAccrued(pos, T, valOf) {
   for (const [a, V] of Object.entries(base)) {
     const u = (T.cust || {})[a]; if (u && u.off) continue; const c = { ...(preset(a) || { per: 'q' }) }; for (const k in (u || {})) if (u[k] !== '' && u[k] != null) c[k] = u[k];
     if (!(c.pct > 0 || c.fixed > 0)) continue;
-    const r1 = (+c.pct || 0) / 100, r2 = (c.pct2 != null && c.pct2 !== '' ? +c.pct2 : +c.pct || 0) / 100, cap = +c.cap || 0, yr = cap && V > cap ? cap * r1 + (V - cap) * r2 : V * r1;
+    const r1 = (+c.pct || 0) / 100, r2 = (c.pct2 != null && c.pct2 !== '' ? +c.pct2 : +c.pct || 0) / 100, cap = +c.cap || 0, yr = cap && V > cap ? V * r2 : V * r1;
     const st = c.per === 'm' ? Date.UTC(y, m - 1, 1) : Date.UTC(y, Math.floor((m - 1) / 3) * 3, 1), en = c.per === 'm' ? Date.UTC(y, m, 1) : Date.UTC(y, Math.floor((m - 1) / 3) * 3 + 3, 1);
     const days = (Date.UTC(y, m - 1, day + 1) - st) / 864e5, pd = (en - st) / 864e5, fixed = (+c.fixed || 0) * (c.per === 'm' ? 1 / 3 : 1);
     s += (yr * days / 365 + fixed * days / pd) * (1 + vat);
