@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://wfhtqopflcpwuxyqtent.supabase.co wss://wfhtqopflcpwuxyqtent.supabase.co https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mon patrimoine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -205,6 +208,11 @@ input,select,textarea,button{background:var(--card)}
   <p class="st" id="loginMsg"></p>
 </div>
 
+<div id="lock" class="login" hidden style="text-align:center">
+  <h1>Mon patrimoine</h1><p class="st">Entre ton code pour ouvrir l'app.</p>
+  <form id="fLock" class="acts" style="justify-content:center"><input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="max-width:180px;text-align:center;font-size:24px;letter-spacing:.3em" aria-label="Code"><button class="pri">Ouvrir</button></form>
+  <p class="st" id="lockMsg"></p><button class="ghost" id="lockOut">Code oublié : se déconnecter</button>
+</div>
 <div id="app" hidden>
 <div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
@@ -252,6 +260,8 @@ input,select,textarea,button{background:var(--card)}
   <div class="box"><h2>Réglages</h2>
     <label class="st" for="usd">Taux USD → F CFA (l'euro est fixe à 655,957)</label>
     <div class="acts" style="margin:6px 0 12px"><input id="usd" type="number" step="0.01" style="max-width:160px"><button id="saveUsd">Enregistrer</button></div>
+    <label class="st" for="pinSet">Code de verrouillage de l'app (4 à 8 chiffres, demandé à l'ouverture et après 5 min d'absence)</label>
+    <div class="acts" style="margin:6px 0 12px"><input id="pinSet" type="password" inputmode="numeric" maxlength="8" autocomplete="new-password" style="max-width:160px"><button id="savePin">Activer</button><button class="ghost" id="delPin">Retirer le code</button></div>
     <p class="st">Les titres avec un code BRVM (ex. SNTS) ou crypto (ex. BTC) sont mis à jour automatiquement après chaque séance. Les autres actifs (immobilier, épargne…) gardent le cours que vous saisissez.</p>
   </div>
 </div></section>
@@ -982,6 +992,17 @@ function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
   const A=accounts();$('hmAccs').innerHTML=A.length?A.map((a,i)=>`<div class="acc"><div class="av" style="background:${PAL[i%PAL.length]}">${esc(initials(a.name))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(a.name)}</div><div class="st">${a.n?a.n+' placement'+(a.n>1?'s':''):'espèces'}${a.n&&a.cash?' · '+short(a.cash)+' F espèces':''}</div></div><div class="num"><div class="vl">${short(a.v)} F</div><div class="st">${nf.format(v?a.v/v*100:0)} %</div></div></div>`).join(''):'<p class="st">Ajoute tes comptes depuis Portefeuille.</p>'}
 document.addEventListener('click',e=>{const r=e.target.closest('[data-hr]');if(r){hmRange=r.dataset.hr;renderHome()}const g=e.target.closest('[data-hs]');if(g){hmSeg=g.dataset.hs;for(const b of document.querySelectorAll('[data-hs]'))b.setAttribute('aria-pressed',b===g);renderHome()}});
 
+// ---------- Verrouillage par code ----------
+const pinHash=async p=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mon-patrimoine:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+const PINK='pinHash',getPin=()=>{try{return localStorage.getItem(PINK)}catch(e){return null}};let hiddenAt=0,pinTries=0;
+function lockApp(){if(!getPin()||$('login').hidden===false)return;$('lock').hidden=false;$('app').hidden=true;$('pinIn').value='';setTimeout(()=>$('pinIn').focus(),50)}
+$('fLock').addEventListener('submit',async e=>{e.preventDefault();if(pinTries>=5){$('lockMsg').textContent='Trop d\'essais : reconnecte-toi avec ton email.';return}
+  if(await pinHash($('pinIn').value)===getPin()){pinTries=0;$('lock').hidden=true;$('app').hidden=false;$('lockMsg').textContent='';route()}else{pinTries++;$('lockMsg').textContent='Code incorrect ('+(5-pinTries)+' essai'+(5-pinTries>1?'s':'')+' restant'+(5-pinTries>1?'s':'')+')';if(pinTries>=5){try{localStorage.removeItem(PINK)}catch(e){}await sb.auth.signOut();location.reload()}}});
+$('lockOut').onclick=async()=>{try{localStorage.removeItem(PINK)}catch(e){}await sb.auth.signOut();location.reload()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>5*60e3)lockApp()});
+$('savePin').onclick=async()=>{const v=$('pinSet').value.trim();if(!/^\d{4,8}$/.test(v)){toast('Le code doit faire 4 à 8 chiffres');return}try{localStorage.setItem(PINK,await pinHash(v))}catch(e){}$('pinSet').value='';toast('Code activé sur cet appareil')};
+$('delPin').onclick=()=>{try{localStorage.removeItem(PINK)}catch(e){}toast('Code retiré')};
+
 function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
@@ -998,7 +1019,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm()])).then(()=>{renderHome();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm()])).then(()=>{renderHome();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 }
 </script>
 </body>

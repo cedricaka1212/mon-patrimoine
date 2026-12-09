@@ -170,7 +170,7 @@ async function dividends(brvmQuotes, positions) {
 // ---------- Échéancier des obligations détenues (coupons + amortissement) ----------
 // Saisi à la main depuis la note d'information : nominal 10 000 F, coupon semestriel, différé puis amortissement constant.
 const BONDS = [
-  { symbol: 'TPNS-5A-MAR2025', name: 'État du Sénégal 6,60 % 2025-2030', rate: 0.066, nominal: 10000, first: '2026-04-29', n: 5, deferred: 1, freq: 1 }, // 1 seul paiement reçu (15 840 F le 29/04/2026) : coupon annuel
+  { symbol: 'TPNS-5A-MAR2025', name: 'État du Sénégal 6,60 % 2025-2030', rate: 0.066, nominal: 10000, first: '2026-04-29', n: 5, deferred: 1, freq: 1 }, // coupon annuel (29 avril), 1 an de différé puis amortissement constant
 ];
 async function bondSchedules() {
   const rows = [];
