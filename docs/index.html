@@ -90,6 +90,31 @@ dialog#dlgTx{width:min(1000px,96vw)}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:6px;color:#fff}
 .b-boc{background:var(--acc)}.b-avis{background:var(--olive)}.b-rapport{background:#8E4A22}
 .stars{color:var(--acc);letter-spacing:1px;white-space:nowrap}
+
+.ticker{overflow:hidden;white-space:nowrap;background:var(--card);border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.ticker .tr{display:inline-block;padding:10px 0;animation:tick 90s linear infinite}
+.ticker span{padding:0 16px;border-right:1px solid var(--line)}
+.ticker:hover .tr{animation-play-state:paused}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.ticker .tr{animation:none}}
+.ov{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.ov{grid-template-columns:minmax(0,1fr)}}
+.dots{font-size:17px;display:flex;align-items:center;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:var(--car)}.dots i:nth-child(2){background:#D4A017}.dots i:nth-child(3){background:var(--pru);margin-right:8px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{background:var(--soft);border-radius:14px;padding:12px;text-align:center}
+.tile span{display:block;font-size:13px;color:var(--mut)}.tile b{display:block;font-size:clamp(16px,2.6vw,22px);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:420px){.tiles{grid-template-columns:minmax(0,1fr)}}
+.prow{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px dashed var(--line)}.prow:last-child{border-bottom:0}
+.prow b{margin-right:8px}.prow .st{font-size:14px}
+.big2{font-size:clamp(24px,4.4vw,36px);font-weight:800;line-height:1.15;margin:8px 0 12px}
+.pill{display:inline-block;background:var(--soft);border-radius:999px;padding:10px 16px;font-weight:600}
+.recap{font-size:18px;line-height:1.5}
+.idxcard{border-top:0;border-left:6px solid var(--pru)}
+.idxgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.lab{font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.04em;text-transform:uppercase}
+.idxv{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.sesscard{border-top:0;border-left:6px solid var(--olive)}
+.cta{display:block;text-align:center;background:var(--acc);color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:12px;margin-top:14px}
 /* Thème « wax » : orange, olive, crème et sable, inspiré d'un tissu batik ; clair par défaut, mode sombre au choix */
 :root,:root[data-theme=light]{color-scheme:light;--bg:#F3E7D3;--ink:#2B2116;--mut:#7A6650;--line:#E3D2B4;--soft:#EADBC0;--pru:#3F7D20;--car:#B3261E;--card:#FFF9EF;--acc:#E07B2E;--olive:#6B6B2A;--hero:linear-gradient(135deg,#E07B2E 0%,#C8621B 60%,#A9501A 100%)}
 :root[data-theme=dark]{color-scheme:dark;--bg:#1C1712;--ink:#F5E9D6;--mut:#BFA98A;--line:#3A3024;--soft:#2A221A;--pru:#8BC34A;--car:#FF7A6B;--card:#251E17;--acc:#F0923A;--olive:#A3A34A;--hero:linear-gradient(135deg,#8A4514 0%,#5E5E22 100%)}
@@ -104,7 +129,7 @@ h1,h2,.total{font-weight:800;letter-spacing:-.01em}
 .hero button.ghost{color:#FFF7EA}
 .hero nav.tabs a{color:#FFF7EA;background:rgba(43,33,22,.2)}
 .hero nav.tabs a[aria-current=page]{background:var(--olive);color:#FFF7EA}
-#hist polyline{stroke:#FFF7EA}#hist polygon{fill:#FFF7EA;opacity:.2}#hist circle{fill:#FFF7EA}
+#hist polyline{stroke:var(--pru)}#hist polygon{fill:var(--pru);opacity:.12}#hist circle{fill:var(--pru)}
 #hSvg polyline{stroke:var(--acc)}#hSvg polygon{fill:var(--acc)}#hSvg circle{fill:var(--acc)}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--olive)}
@@ -129,16 +154,22 @@ input,select,textarea,button{background:var(--card)}
 </div>
 
 <div id="app" hidden>
+<div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
   <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-portefeuille">
-<section class="band hero" style="padding-top:8px"><div class="in">
-  <div class="total" id="total">…</div>
-  <div class="kpis" id="kpis"></div>
-  <div class="fig" id="histFig" style="margin-top:20px"><svg id="hist" role="img" aria-label="Évolution du patrimoine"></svg></div>
+<section class="band" style="padding-top:20px;padding-bottom:0"><div class="in ov">
+  <div class="box">
+    <h2 class="dots"><i></i><i></i><i></i>Mon portefeuille, vue d'ensemble</h2>
+    <div class="tiles"><div class="tile"><span>Valeur totale</span><b id="total">…</b></div><div class="tile"><span>Performance</span><b id="tPerf">—</b></div><div class="tile"><span>Dividendes nets</span><b id="tDiv">—</b></div></div>
+    <div class="fig" id="histFig" style="margin-top:14px;min-height:200px"><svg id="hist" role="img" aria-label="Évolution du patrimoine"></svg></div>
+    <div id="topPos"></div>
+    <div class="kpis" id="kpis" style="margin-top:10px;font-size:14px"></div>
+  </div>
+  <div class="box sesscard" id="sessCard"></div>
 </div></section>
 <section class="band"><div class="in grid">
   <div class="box"><h2>Répartition par classe d'actifs</h2><div class="alloc"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Répartition"></svg><div id="legend"></div></div></div>
@@ -158,8 +189,10 @@ input,select,textarea,button{background:var(--card)}
 </div>
 
 <div class="view" id="v-marche"><section class="band"><div class="in">
-  <div class="top"><h2 id="seance">Séance</h2><label class="acts st">Autre séance <select id="sessSel" style="width:auto"></select></label></div>
+  <div class="top"><span class="pill" id="seance">Séance</span><label class="acts st">Autre séance <select id="sessSel" style="width:auto"></select></label></div>
   <div id="breadth"></div>
+  <div class="box idxcard" id="idxCard" style="margin:18px 0"></div>
+  <p class="recap" id="recap"></p>
   <div class="tops" id="tops"></div>
   <div class="box" style="margin-top:28px"><div class="top"><h2>Tous les titres</h2><input id="qSearch" placeholder="Rechercher un titre" style="max-width:260px"></div>
   <div class="scroll" id="mkt"></div><p class="st">Cliquez sur un titre pour voir son historique. Source : brvm.org.</p></div>
@@ -296,12 +329,12 @@ async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=tod
 
 function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;c+=cost(p);g+=gain(p);by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
 
-function render(){renderPf();renderMySess();renderMkt();renderAlerts()}
+function render(){renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead()}
 function renderPf(){const t=totals(),pos=S.pos;
   $('total').textContent=F(t.v);
   const prev=[...S.snap].reverse().find(s=>s.d<today());const ch=prev?t.v-prev.v:null;const gp=t.c?t.g/t.c*100:0;
   $('kpis').innerHTML=pos.length?`<span>Plus-value latente et revenus <b class="${t.g>=0?'up':'dn'}">${sgn(t.g)} (${pct(gp)})</b></span><span>Montant investi <b>${F(t.c)}</b></span>`+(()=>{if(typeof nextDiv!=='function'||!DIVS.length)return '';const x=nextDiv(true);return x?`<span>Prochain dividende <b>${esc(x.symbol||x.name)} le ${esc(new Date(x.ex_date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))}</b></span>`:''})()+(ch!=null?`<span>Depuis le ${esc(new Date(prev.d+'T12:00').toLocaleDateString('fr-FR'))} <b class="${ch>=0?'up':'dn'}">${sgn(ch)}</b></span>`:''):'<span>Ajoutez vos positions pour voir votre patrimoine.</span>';
-  line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.');drawDonut(t);renderPos(t);$('usd').value=S.cfg.usd}
+  line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.');drawDonut(t);renderPos(t);if(typeof renderOverview==='function')renderOverview();$('usd').value=S.cfg.usd}
 
 function line(s,sn,emptyMsg){const W=s.clientWidth,H=s.clientHeight;if(!W)return;
   if(sn.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="${W<520?13:15}">${esc(emptyMsg)}</text>`;return}
@@ -341,15 +374,14 @@ function breadthHtml(cur){const up=cur.filter(x=>+x.var>0).length,dn=cur.filter(
 function renderMkt(){const latest=Object.values(Q).filter(x=>x.market==='BRVM');const ld=latest.map(x=>x.d).sort().pop();
   const cur=SESS||latest.filter(x=>x.d===ld);const d=cur[0]?.d;
   $('seance').textContent=d?'Séance du '+fdate(d):'Aucune séance enregistrée pour l\'instant';
-  $('breadth').innerHTML=cur.length?breadthHtml(cur):'';
   $('tops').innerHTML=topBox([...cur].filter(x=>+x.var>0).sort((a,b)=>b.var-a.var).slice(0,8),'Hausses de la séance',vr)+topBox([...cur].filter(x=>+x.var<0).sort((a,b)=>a.var-b.var).slice(0,8),'Baisses de la séance',vr)+topBox([...cur].sort((a,b)=>b.volume*b.close-a.volume*a.close).slice(0,8),'Plus échangés',x=>({t:short(x.volume*x.close)+' F',cls:''}));
   const qs=($('qSearch').value||'').toLowerCase();
   const rows=cur.filter(x=>!qs||(x.symbol+' '+x.name).toLowerCase().includes(qs)).sort((a,b)=>b.var-a.var);
   $('mkt').innerHTML=`<table><thead><tr><th>Titre</th><th class="num">Veille</th><th class="num">Clôture</th><th class="num">Variation</th><th class="num">Volume</th></tr></thead><tbody>`+rows.map(x=>`<tr class="click" data-sym="${esc(x.symbol)}"><td><b>${esc(x.symbol)}</b><small>${esc(x.name||'')}</small></td><td class="num">${x.prev!=null?nf.format(x.prev):''}</td><td class="num">${nf.format(x.close)}</td><td class="num ${vr(x).cls}">${pct(+x.var)}</td><td class="num">${nf.format(x.volume||0)}</td></tr>`).join('')+'</tbody></table>'}
 async function loadSessDates(){const r=await sb.from('quotes').select('d').eq('market','BRVM').order('d',{ascending:false}).limit(3000);if(r.error)return;
   sessDates=[...new Set(r.data.map(x=>x.d))];$('sessSel').innerHTML=sessDates.map((d,i)=>`<option value="${esc(d)}">${i?'':'Dernière · '}${esc(new Date(d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:'numeric'}))}</option>`).join('')}
-$('sessSel').addEventListener('change',async e=>{const d=e.target.value;if(d===sessDates[0]){SESS=null;renderMkt();return}
-  const r=await sb.from('quotes').select('*').eq('market','BRVM').eq('d',d);SESS=chk(r);renderMkt()});
+$('sessSel').addEventListener('change',async e=>{const d=e.target.value;if(d===sessDates[0]){SESS=null;renderMkt();renderSessHead();return}
+  const r=await sb.from('quotes').select('*').eq('market','BRVM').eq('d',d);SESS=chk(r);renderMkt();renderSessHead()});
 function renderMySess(){const mine=S.pos.map(p=>({p,q:quote(p)})).filter(x=>x.q&&x.q.var!=null);
   if(!mine.length){$('mySess').innerHTML='<p class="st">Ajoutez des positions avec un code BRVM ou crypto pour voir leurs hausses et baisses à chaque séance.</p>';$('myD').textContent='';return}
   let tot=0;const rows=mine.map(({p,q})=>{const v=+q.var,px=+q.close,prev=px/(1+v/100),delta=(+p.qty)*(px-prev)*rate(q.cur);tot+=delta;return{symbol:q.symbol,name:p.name,var:v,delta}});
@@ -512,7 +544,7 @@ async function applyTx(r){const q=Q[r.symbol]||{};let p=S.pos.find(x=>(x.symbol|
 
 // ---------- Benchmark BRVM Composite ----------
 let IDX=[];
-async function loadIdx(){const r=await sb.from('quotes').select('d,close').eq('symbol','BRVMC').order('d').limit(5000);IDX=r.error?[]:r.data.map(x=>({d:x.d,v:+x.close}));renderBench()}
+async function loadIdx(){const r=await sb.from('quotes').select('d,close').eq('symbol','BRVMC').order('d').limit(5000);IDX=r.error?[]:r.data.map(x=>({d:x.d,v:+x.close}));renderBench();renderSessHead()}
 function renderBench(){const s=$('benchSvg');const rets=S.snap.filter(x=>x.ret!=null).sort((a,b)=>a.d<b.d?-1:1);
   if(!IDX.length||!rets.length){$('benchK').innerHTML='';$('benchD').textContent='';line(s,[],'La comparaison démarre dès la prochaine séance enregistrée.');return}
   const start=rets[0].d;const idx=IDX.filter(x=>x.d>=start);if(!idx.length){line(s,[],'La comparaison démarre dès la prochaine séance enregistrée.');return}
@@ -574,6 +606,32 @@ function renderVal(){if(!FUND)return;const secs=[...new Set(Object.values(FUND.s
 document.addEventListener('click',e=>{const b=e.target.closest('[data-vs]');if(b){valSec=b.dataset.vs;renderVal()}});
 function valBlock(sym){const v=valuation(sym);if(!v)return '';const n=x=>x==null?'—':nf.format(x)+' F';
   return `<h2 style="margin-top:20px;font-size:18px">Valorisation indicative</h2><div class="kpis"><span>PER <b>${v.per!=null?nf2.format(v.per):'—'}</b> (secteur ${v.sp!=null?nf2.format(v.sp):'—'})</span><span>Rendement <b>${v.yld!=null?nf2.format(v.yld)+' %':'—'}</b></span><span>Dernier dividende <b>${nf2.format(v.div||0)} F</b> ${esc(v.divDate||'')}</span></div><div class="kpis" style="margin-top:6px"><span>Valeur PER <b>${n(v.fvPer)}</b></span><span>Valeur Gordon <b>${n(v.fvDdm)}</b></span><span>Valeur estimée <b>${n(v.fair)}</b></span><span>Potentiel <b class="${v.gap>0?'up':'dn'}">${v.gap!=null?pct(v.gap*100):'—'}</b></span></div><p class="st">Estimation indicative, pas un conseil en investissement.</p>`}
+
+
+// ---------- Visuel : bandeau, vue d'ensemble, résumé de séance ----------
+function sessData(){const latest=Object.values(Q).filter(x=>x.market==='BRVM');const ld=latest.map(x=>x.d).sort().pop();const cur=SESS||latest.filter(x=>x.d===ld);
+  const up=cur.filter(x=>+x.var>0),dn=cur.filter(x=>+x.var<0);return{cur,d:cur[0]?.d,up:up.length,dn:dn.length,eq:cur.length-up.length-dn.length,best:[...up].sort((a,b)=>b.var-a.var)[0],worst:[...dn].sort((a,b)=>a.var-b.var)[0],val:cur.reduce((a,x)=>a+(+x.volume||0)*(+x.close||0),0)}}
+const sentence=s=>`<span class="up">${s.up} hausse${s.up>1?'s':''}</span>, ${s.eq} inchangé${s.eq>1?'s':''} et <span class="dn">${s.dn} baisse${s.dn>1?'s':''}</span>`;
+function bar(s){const n=s.cur.length||1;return `<div class="breadth"><i style="width:${s.up/n*100}%;background:var(--pru)"></i><i style="width:${s.eq/n*100}%;background:var(--line)"></i><i style="width:${s.dn/n*100}%;background:var(--car)"></i></div>`}
+function renderTicker(){const b=Object.values(Q).filter(x=>x.market==='BRVM').sort((a,c)=>a.symbol<c.symbol?-1:1);if(!b.length)return;
+  const one=b.map(x=>`<span><b style="color:var(--acc)">${esc(x.symbol)}</b> ${nf.format(x.close)} F <b class="${+x.var>0?'up':+x.var<0?'dn':''}">${+x.var>0?'▲':+x.var<0?'▼':''}${nf2.format(Math.abs(+x.var||0))}%</b></span>`).join('');$('ticker').innerHTML=one+one}
+function renderOverview(){const t=totals();const gp=t.c?t.g/t.c*100:0;
+  $('tPerf').textContent=S.pos.length?pct(gp):'—';$('tPerf').className=gp>=0?'up':'dn';
+  $('tDiv').textContent=S.pos.length?F(S.pos.reduce((a,p)=>a+(+p.div||0)*rate(pxOf(p).cur),0)):'—';
+  const list=[...S.pos].sort((a,b)=>val(b)-val(a)).slice(0,6);
+  $('topPos').innerHTML=list.map(p=>{const c=cost(p),g=gain(p),gpp=c?g/c*100:0;return `<div class="prow"><span><b>${esc(p.symbol||'')}</b><span class="st">${esc(p.name)}</span></span><b class="${gpp>=0?'up':'dn'}">${pct(gpp)}</b></div>`}).join('')+(S.pos.length>6?`<p class="st" style="margin:6px 0 0"><a href="#positions" onclick="document.getElementById('posWrap').scrollIntoView({behavior:'smooth'});return false">Voir les ${S.pos.length} positions</a></p>`:'');
+  const s=sessData();if(!s.d){$('sessCard').innerHTML='<p class="st">La séance du jour apparaîtra après le passage du robot.</p>';return}
+  const i=Q.BRVMC;
+  $('sessCard').innerHTML=`<div class="lab">Séance du ${esc(new Date(s.d+'T12:00').toLocaleDateString('fr-FR'))}</div><div class="big2">${sentence(s)}</div>${bar(s)}<p>${i?`BRVM Composite <b>${nf2.format(i.close)}</b> (<span class="${+i.var>=0?'up':'dn'}">${pct(+i.var||0)}</span>)`:''}${s.best?` · ▲ ${esc(s.best.symbol)} <span class="up">${pct(+s.best.var)}</span>`:''}${s.worst?` · ▼ ${esc(s.worst.symbol)} <span class="dn">${pct(+s.worst.var)}</span>`:''}</p><a class="cta" href="#marche">Voir toute la séance →</a>`}
+function spark(arr){if(arr.length<2)return '<p class="st">La courbe apparaîtra après quelques séances.</p>';const W=600,H=90,ys=arr.map(x=>x.v);let y0=Math.min(...ys),y1=Math.max(...ys);if(y1===y0){y0-=1;y1+=1}
+  const pts=arr.map((p,i)=>`${(i/(arr.length-1)*W).toFixed(1)},${(6+(1-(p.v-y0)/(y1-y0))*(H-12)).toFixed(1)}`);const c=arr[arr.length-1].v>=arr[0].v?'var(--pru)':'var(--car)';const l=pts[pts.length-1].split(',');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px;display:block"><polyline points="${pts.join(' ')}" fill="none" stroke="${c}" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="${l[0]}" cy="${l[1]}" r="5" fill="${c}"/></svg>`}
+function renderSessHead(){const s=sessData();if(!s.d)return;
+  $('breadth').innerHTML=`<div class="big2">${sentence(s)}</div>${bar(s)}`;
+  const i=Q.BRVMC;if(i){const prev=+i.close/(1+(+i.var||0)/100);const y=String(new Date().getFullYear());const base=IDX.filter(x=>x.d<y+'-01-01').pop();const ytd=base?(+i.close/base.v-1)*100:null;
+    $('idxCard').innerHTML=`<div class="idxgrid"><div><div class="lab">BRVM Composite</div><div class="idxv">${nf2.format(i.close)}</div><div class="st">Clôture du ${esc(new Date(i.d+'T12:00').toLocaleDateString('fr-FR'))}</div></div><div><div class="lab">Sur la séance</div><div class="idxv ${+i.var>=0?'up':'dn'}">${+i.var>=0?'▲':'▼'} ${pct(+i.var||0)}</div><div class="st">veille ${nf2.format(prev)} · ${(+i.close-prev>=0?'+':'')+nf2.format(+i.close-prev)} pt</div></div><div><div class="lab">Depuis le 1er janvier</div><div class="idxv ${ytd>=0?'up':'dn'}">${ytd!=null?(ytd>=0?'▲ ':'▼ ')+pct(ytd):'—'}</div>${ytd==null?'<div class="st">disponible quand l\'historique couvrira l\'an dernier</div>':''}</div></div><div class="lab" style="margin-top:14px">30 dernières séances</div>${spark(IDX.slice(-30))}`}
+  const tone=s.up>s.dn*1.5?'Séance haussière.':s.dn>s.up*1.5?'Séance baissière.':'Séance équilibrée.';
+  $('recap').innerHTML=`${tone}${s.worst?` ${esc(s.worst.name||s.worst.symbol)} cède ${nf2.format(Math.abs(+s.worst.var))} %.`:''}${s.best?` ${esc(s.best.name||s.best.symbol)} gagne ${pct(+s.best.var)}.`:''} Environ <b>${short(s.val)} F CFA</b> ont changé de mains.`}
 
 function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
