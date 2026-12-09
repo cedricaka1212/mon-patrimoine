@@ -1,0 +1,21 @@
+name: Sonde BOC (temporaire)
+on:
+  push:
+    branches: [signaux-boc]
+    paths: ['.github/workflows/probe-boc.yml']
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - run: |
+          mkdir -p out && cd out
+          curl -sSL -A 'Mozilla/5.0 (patrimoine-perso)' https://www.brvm.org/fr/bulletins-officiels-de-la-cote -o list.html
+          grep -oE 'href="[^"]+\.pdf"' list.html | sed 's/href="//;s/"$//' | sort -u > links.txt
+          cat links.txt
+          n=0; for u in $(grep -i boc links.txt | head -14); do case $u in http*) ;; *) u="https://www.brvm.org$u";; esac
+            f=$(basename "$u"); curl -sSL -A 'Mozilla/5.0 (patrimoine-perso)' "$u" -o "$f" && pdftotext -layout "$f" "${f%.pdf}.txt"; done
+          ls -la
+          for t in *.txt; do echo "=== $t"; head -c 400 "$t"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: boc, path: out }
