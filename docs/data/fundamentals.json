@@ -10,35 +10,75 @@
    "div": 369.6,
    "divDate": "7-sept.-26",
    "yield": 2.96,
-   "per": 14.97
+   "per": 14.97,
+   "results": {
+    "title": "NESTLE CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261125_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_nestle_ci.pdf",
+    "d": "2026-11-25",
+    "period": "1er semestre 2026",
+    "growth": 7.16,
+    "line": "Résultat Net 10 133 732 9 456 407 18 426 899 7,16% 677 325"
+   }
   },
   "PALC": {
    "sector": null,
    "div": 441.04,
    "divDate": "29-juin-26",
    "yield": 5.88,
-   "per": 7.48
+   "per": 7.48,
+   "results": {
+    "title": "PALM CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261027_-_rapport_dactivites_-_3e_trimestre_2026_-_palm_ci.pdf",
+    "d": "2026-10-27",
+    "period": "3e trimestre 2026",
+    "growth": -12,
+    "line": "RESULTAT NET 15 870 797 17 988 102 15 508 655 -12% -2 117 305"
+   }
   },
   "SPHC": {
    "sector": null,
    "div": 430.32,
    "divDate": "28-août-26",
    "yield": 5.63,
-   "per": 7.83
+   "per": 7.83,
+   "results": {
+    "title": "SAPH CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261013_-_rapport_dactivites_-_3e_trimestre_2026_-_saph_ci.pdf",
+    "d": "2026-10-13",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "SMBC": {
    "sector": null,
    "div": 704,
    "divDate": "18-sept.-26",
    "yield": 3.91,
-   "per": 10.73
+   "per": 10.73,
+   "results": {
+    "title": "SMB CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_smb_ci.pdf",
+    "d": "2026-10-30",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "TTLC": {
    "sector": null,
    "div": 139.77,
    "divDate": "31-août-26",
    "yield": 4.9,
-   "per": 19.75
+   "per": 19.75,
+   "results": {
+    "title": "TOTALENERGIES MARKETING SN : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261109_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_totalenergies_marketing_sn.pdf",
+    "d": "2026-11-09",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "TTLS": {
    "sector": null,
@@ -52,7 +92,15 @@
    "div": 781.44,
    "divDate": "26-mai-26",
    "yield": 5.7,
-   "per": 11.88
+   "per": 11.88,
+   "results": {
+    "title": "ETI TG : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261028_-_rapport_dactivites_-_3e_trimestre_2026_-_eti_tg.pdf",
+    "d": "2026-10-28",
+    "period": "3e trimestre 2026",
+    "growth": 13,
+    "line": "Résultat net 515 810 291 588 454 463 267 018 ▲ +13 % 61 347"
+   }
   },
   "SGBC": {
    "sector": null,
@@ -73,84 +121,180 @@
    "div": 145.32,
    "divDate": "15-juin-26",
    "yield": 5.04,
-   "per": 13.51
+   "per": 13.51,
+   "results": {
+    "title": "MOOV BF (Ex ONATEL) : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261023_-_rapport_dactivites_-_3e_trimestre_2026_-_onatel_bf.pdf",
+    "d": "2026-10-23",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "ORAC": {
    "sector": null,
    "div": 704,
    "divDate": "8-juin-26",
    "yield": 3.59,
-   "per": 17.6
+   "per": 17.6,
+   "results": {
+    "title": "ORANGE CI  : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261028_-_rapport_dactivites_-_3e_trimestre_2026_-_orange_ci.pdf",
+    "d": "2026-10-28",
+    "period": "3e trimestre 2026",
+    "growth": 18.3,
+    "line": "Résultat net 141 119 18,3% 22"
+   }
   },
   "SNTS": {
    "sector": null,
    "div": 174,
    "divDate": "26-mai-26",
    "yield": 4.35,
-   "per": 9.67
+   "per": 9.67,
+   "results": {
+    "title": "SONATEL SN : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261029_-_rapport_dactivites_-_3e_trimestre_2026_-_sonatel_sn.pdf",
+    "d": "2026-10-29",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "SCRC": {
    "sector": null,
    "div": 40.5,
    "divDate": "20-août-21",
    "yield": 3,
-   "per": null
+   "per": null,
+   "results": {
+    "title": "SUCRIVOIRE CI  : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_1er_semestre_2026_-_sucrivoire_ci.pdf",
+    "d": "2026-11-02",
+    "period": "1er semestre 2026",
+    "growth": 77,
+    "line": "▪ Excédent brut d'exploitation de 7,08 milliards FCFA, en hausse de 77%, et résultat net de − 4,79 milliards"
+   }
   },
   "SICC": {
    "sector": null,
    "div": 1919,
    "divDate": "25-sept.-00",
    "yield": null,
-   "per": null
+   "per": null,
+   "results": {
+    "title": "SICOR : Rapport Annuel 2018",
+    "url": "https://www.brvm.org/sites/default/files/rapport_annuel_2018_sicor.pdf",
+    "d": null,
+    "period": null,
+    "growth": null,
+    "line": null
+   }
   },
   "SLBC": {
    "sector": null,
    "div": 1871.76,
    "divDate": "30-juil.-26",
    "yield": 5.12,
-   "per": 13.13
+   "per": 13.13,
+   "results": {
+    "title": "SOLIBRA CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_solibra_ci.pdf",
+    "d": "2026-10-30",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "SOGC": {
    "sector": null,
    "div": 501.6,
    "divDate": "6-août-26",
    "yield": 6.82,
-   "per": 12.72
+   "per": 12.72,
+   "results": {
+    "title": "SOGB CÔTE D'IVOIRE : Rapport d'activités du 1er trimestre 2025",
+    "url": "https://www.brvm.org/sites/default/files/202504024_-_rapport_dactivites_-_1er_trimestre_2025_-_sogb_ci.pdf",
+    "d": null,
+    "period": "1er trimestre 2025",
+    "growth": 262.86,
+    "line": "Résultat net 6 018 865 928 1 658 721 133 13 110 789 799 4 360 144 795 262.86%"
+   }
   },
   "STBC": {
    "sector": null,
    "div": 1707.2,
    "divDate": "13-août-26",
    "yield": 8.21,
-   "per": 10.24
+   "per": 10.24,
+   "results": {
+    "title": "SITAB CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sitab_ci.pdf",
+    "d": "2026-10-30",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "UNLC": {
    "sector": null,
    "div": 1233,
    "divDate": "9-juil.-12",
    "yield": null,
-   "per": 616.69
+   "per": 616.69,
+   "results": {
+    "title": "UNILEVER CI : Rapport d'activité annuel 2019",
+    "url": "https://www.brvm.org/sites/default/files/rapport_dactivite_31122019_unilever_ci_non_audite.version_finale.pdf",
+    "d": null,
+    "period": null,
+    "growth": 231,
+    "line": "Résultat Net -13 476 458 -4 077 214 -9 399 244 231%"
+   }
   },
   "ABJC": {
    "sector": null,
    "div": 201.52,
    "divDate": "30-sept.-26",
    "yield": 7.9,
-   "per": 20.91
+   "per": 20.91,
+   "results": {
+    "title": "SERVAIR ABIDJAN CI  : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261016_-_rapport_dactivites_-_1er_semestre_2026_-_servair_abidjan_ci.pdf",
+    "d": "2026-10-16",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "BNBC": {
    "sector": null,
    "div": 150,
    "divDate": "24-juil.-23",
    "yield": 8.52,
-   "per": 522.37
+   "per": 522.37,
+   "results": {
+    "title": "BERNABE CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261027_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_bernabe_ci.pdf",
+    "d": "2026-10-27",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "CFAC": {
    "sector": null,
    "div": 55.44,
    "divDate": "14-août-26",
    "yield": 4.44,
-   "per": 26.94
+   "per": 26.94,
+   "results": {
+    "title": "CFAO MOTORS CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_cfao_motors_ci.pdf",
+    "d": "2026-10-30",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "LNBB": {
    "sector": null,
@@ -164,28 +308,60 @@
    "div": 140.4,
    "divDate": "10-sept.-26",
    "yield": 8.77,
-   "per": 10.03
+   "per": 10.03,
+   "results": {
+    "title": "NEI-CEDA CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_nei-ceda_ci.pdf",
+    "d": "2026-10-30",
+    "period": "1er semestre 2026",
+    "growth": 179,
+    "line": "Résultat net -864 392 420 1 088 044 006 2 036 626 234 -t 952 436 426 -l'179%"
+   }
   },
   "PRSC": {
    "sector": null,
    "div": 183.92,
    "divDate": "23-oct.-26",
    "yield": 4.66,
-   "per": 17.06
+   "per": 17.06,
+   "results": {
+    "title": "TRACTAFRIC MOTORS CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261029_-_rapport_dactivites_-_1er_semestre_2026_-_tractafric_motors_ci.pdf",
+    "d": "2026-10-29",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "UNXC": {
    "sector": null,
    "div": 60.75,
    "divDate": "29-juil.-22",
    "yield": 3.32,
-   "per": null
+   "per": null,
+   "results": {
+    "title": "UNIWAX CI  : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261028_-_rapport_dactivites_-_3e_trimestre_2026_-_uniwax_ci.pdf",
+    "d": "2026-10-28",
+    "period": "3e trimestre 2026",
+    "growth": 281.3,
+    "line": "Résultat net 990 774 127 -546 629 028 1 537 403 155 281,3% -624 111 470"
+   }
   },
   "SHEC": {
    "sector": null,
    "div": 85.07,
    "divDate": "25-sept.-26",
    "yield": 4.27,
-   "per": 20.8
+   "per": 20.8,
+   "results": {
+    "title": "VIVO ENERGY CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261117_-_rapport_dactivites_-_3e_trimestre_2026_-_vivo_energy_ci.pdf",
+    "d": "2026-11-17",
+    "period": "3e trimestre 2026",
+    "growth": 15,
+    "line": "Résultat Net 4 745 4 119 626 15%"
+   }
   },
   "BBGC": {
    "sector": null,
@@ -206,28 +382,60 @@
    "div": 1157.2,
    "divDate": "6-juil.-26",
    "yield": 3.86,
-   "per": 13.69
+   "per": 13.69,
+   "results": {
+    "title": "BICI CI  : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_bicici.pdf",
+    "d": "2026-10-30",
+    "period": "3e trimestre 2026",
+    "growth": 14.7,
+    "line": "Résultat Net 27 402 31 435 4 033 14,7%"
+   }
   },
   "BOAB": {
    "sector": null,
    "div": 585,
    "divDate": "26-mai-26",
    "yield": 7.07,
-   "per": 16.7
+   "per": 16.7,
+   "results": {
+    "title": "BOA BN : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_bn.pdf",
+    "d": "2026-11-02",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "BOABF": {
    "sector": null,
    "div": 397,
    "divDate": "23-avr.-26",
    "yield": 5.16,
-   "per": 17.6
+   "per": 17.6,
+   "results": {
+    "title": "BOA BF : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261026_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_bf.pdf",
+    "d": "2026-10-26",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "BOAC": {
    "sector": null,
    "div": 597.53,
    "divDate": "6-mai-26",
    "yield": 5.13,
-   "per": 13.11
+   "per": 13.11,
+   "results": {
+    "title": "BOA Mali : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261207_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_ml.pdf",
+    "d": "2026-12-07",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "BOAM": {
    "sector": null,
@@ -255,7 +463,15 @@
    "div": 900,
    "divDate": "19-juin-26",
    "yield": 3,
-   "per": 14.66
+   "per": 14.66,
+   "results": {
+    "title": "CORIS BANK INTERNATIONAL BF : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261029_-_rapport_dactivites_-_3e_trimestre_2026_-_coris_bank_international_bf.pdf",
+    "d": "2026-10-29",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "ETIT": {
    "sector": null,
@@ -276,28 +492,60 @@
    "div": 59.52,
    "divDate": "17-juil.-20",
    "yield": 2.23,
-   "per": 8.55
+   "per": 8.55,
+   "results": {
+    "title": "ORAGROUP TG : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261112_-_rapport_dactivites_-_3e_trimestre_2026_-_oragroup_tg.pdf",
+    "d": "2026-11-12",
+    "period": "3e trimestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "SAFC": {
    "sector": null,
    "div": 23.04,
    "divDate": "29-juil.-11",
    "yield": null,
-   "per": 58.33
+   "per": 58.33,
+   "results": {
+    "title": "SAFCA CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_3e_trimestre_2026_-_safca_ci.pdf",
+    "d": "2026-11-02",
+    "period": "3e trimestre 2026",
+    "growth": 294,
+    "line": "3 Résultat Net 1 206 306 +900 +294,0 %"
+   }
   },
   "CABC": {
    "sector": null,
    "div": 152.02,
    "divDate": "1-juin-26",
    "yield": 6.08,
-   "per": 10.28
+   "per": 10.28,
+   "results": {
+    "title": "SICABLE CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sicable_ci.pdf",
+    "d": "2026-10-30",
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
+   }
   },
   "FTSC": {
    "sector": null,
    "div": 1726.56,
    "divDate": "30-sept.-25",
    "yield": 115.1,
-   "per": 45.4
+   "per": 45.4,
+   "results": {
+    "title": "FILTISAC CI : Rapport d'activités - 3e trimestre 2026 - (Annule et remplace le précédent)",
+    "url": "https://www.brvm.org/sites/default/files/20261105_-_rapport_dactivites_-_3e_trimestre_2026_-_filtisac_ci_annule_et_remplace_le_precedent.pdf",
+    "d": "2026-11-05",
+    "period": "3e trimestre 2026",
+    "growth": -41,
+    "line": "Résultat net - 354 - 251 -41% - 103"
+   }
   },
   "SDSC": {
    "sector": null,
@@ -325,14 +573,30 @@
    "div": 66.15,
    "divDate": "18-juil.-22",
    "yield": 3.08,
-   "per": null
+   "per": null,
+   "results": {
+    "title": "SETAO CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_setao_ci.pdf",
+    "d": "2026-10-30",
+    "period": "1er semestre 2026",
+    "growth": -227,
+    "line": "Résultat net -1 821 139 763 -556 761 512 -1 264 378 251 -227 % -96 559 607"
+   }
   },
   "CIEC": {
    "sector": null,
    "div": 205.92,
    "divDate": "28-juil.-26",
    "yield": 4.57,
-   "per": 19.22
+   "per": 19.22,
+   "results": {
+    "title": "CIE CI : Etats financiers de synthèse exercice 2022",
+    "url": "https://www.brvm.org/sites/default/files/etats_financiers_de_synthese_cie.pdf",
+    "d": null,
+    "period": "exercice 2022",
+    "growth": null,
+    "line": null
+   }
   },
   "SDCC": {
    "sector": null,
