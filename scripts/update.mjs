@@ -421,6 +421,26 @@ async function allocAlert(settings, det, tot) {
   }
 }
 // Plan d'investissement mensuel : rappel Telegram le jour choisi, avec la répartition vers les cibles
+// Rappel Telegram 7 jours puis la veille de chaque échéance d'abonnement (ex. Daba Pro), saisie dans Réglages
+async function subReminders(settings) {
+  for (const st of Object.values(settings)) {
+    for (const [acc, u] of Object.entries(st.targets?.subs || {})) {
+      if (!u || u.off || !(u.renew || u.until)) continue;
+      const months = +u.months || 12, name = u.name || (/^Daba/i.test(acc) ? 'Daba Pro' : 'Abonnement');
+      let d = u.renew || u.until; let g = 0;
+      while (d < today && g++ < 40) { const x = new Date(d + 'T12:00:00Z'); x.setUTCMonth(x.getUTCMonth() + months); d = x.toISOString().slice(0, 10); }
+      const left = Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5);
+      for (const n of [7, 1]) {
+        if (left > n || left < 0 || (n === 7 && left <= 1)) continue;
+        const k = `sub_rem_${acc}_${d}_${n}`; if (await getMeta(k)) continue;
+        const dl = new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+        const ok = await telegram(`🔁 <b>Abonnement ${esc(name)}</b> (${esc(acc)}) : échéance ${left <= 1 ? '<b>demain</b>' : 'dans ' + left + ' jours'}, le ${dl}.\n${u.auto === 'no' ? 'Le renouvellement automatique est désactivé : pense à renouveler dans l\'app Daba si tu veux le garder.' : 'Vérifie le renouvellement dans l\'app Daba (il est désactivé par défaut chez Daba).'}\nRéglages : https://cedricaka1212.github.io/mon-patrimoine/#portefeuille`);
+        if (ok) await upsert('meta', [{ k, v: today }], 'k');
+      }
+    }
+  }
+}
+
 async function planReminder(settings, det, tot) {
   for (const [uid, st] of Object.entries(settings)) {
     const T = st.targets, P = T?.plan; if (!P?.amount || !tot[uid] || !det[uid]) continue;
@@ -623,6 +643,7 @@ async function main() {
 
   try { await allocAlert(settings, det, tot); } catch (e) { console.warn('Allocation : ' + e.message); }
   try { await planReminder(settings, det, tot); } catch (e) { console.warn('Plan mensuel : ' + e.message); }
+  try { await subReminders(settings); } catch (e) { console.warn('Rappel abonnement : ' + e.message); }
   try { await monthlyReport(tot, settings, det); } catch (e) { console.warn('Rapport mensuel : ' + e.message); }
 
   if (errors.length) { await telegram('⚠️ Mise à jour des cours incomplète : ' + esc(errors.join(' | '))); process.exitCode = 1; }
