@@ -153,6 +153,49 @@ input,select,textarea,button{background:var(--card)}
 .login{background:var(--card);border-radius:18px;padding:28px;border-top:6px solid var(--acc);box-shadow:0 8px 24px rgba(43,33,22,.1)}
 .login h1{color:var(--acc)}
 </style>
+<style>
+/* Accueil : tableau de bord patrimoine */
+.hm{display:grid;gap:16px}
+.hcard{background:var(--card);border-radius:22px;padding:clamp(16px,3vw,26px);box-shadow:0 1px 2px rgba(43,33,22,.05),0 10px 30px rgba(43,33,22,.07)}
+.hcard h2{font-size:18px;margin:0}
+.hm-net{position:relative;overflow:hidden}
+.hm-net::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--acc),#D4A017,var(--olive))}
+.hm-total{font-size:clamp(38px,8vw,64px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:6px 0 10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hm-total small{font-size:.4em;font-weight:600;color:var(--mut);margin-left:6px}
+.hm-chg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.hm-chg span{background:var(--soft);border-radius:999px;padding:6px 12px;font-size:14px;color:var(--mut)}
+.hm-chg b{margin-left:4px;font-variant-numeric:tabular-nums}
+.hm-rng{margin:0 0 6px}
+.hm-tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:6px 10px;font-size:13px;white-space:nowrap;transform:translate(-50%,-115%)}
+.hm-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:860px){.hm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kp{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:0 1px 2px rgba(43,33,22,.05),0 6px 18px rgba(43,33,22,.06);display:flex;flex-direction:column;gap:2px;text-decoration:none;color:inherit}
+.kp span{font-size:13px;color:var(--mut)}
+.kp b{font-size:clamp(17px,3.4vw,24px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp small{font-size:12px;color:var(--mut)}
+.kp .breadth{height:8px;margin:6px 0 0}
+.hm-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.hm-two{grid-template-columns:minmax(0,1fr)}}
+.seg{display:inline-flex;background:var(--soft);border-radius:999px;padding:3px}
+.seg button{min-height:34px;border:0;border-radius:999px;background:transparent;font-size:13px;padding:0 12px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(43,33,22,.15)}
+.hm-alloc{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px;align-items:center;margin-top:12px}
+@media(max-width:480px){.hm-alloc{grid-template-columns:minmax(0,1fr)}.hm-alloc svg{max-width:190px;margin:auto}}
+.hm-leg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 10px;align-items:center;font-size:14px}
+.hm-leg i{width:10px;height:10px;border-radius:3px;display:block}
+.hm-leg .num b{display:block}.hm-leg .num small{color:var(--mut);font-size:12px}
+.ev{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ev:last-child{border-bottom:0}
+.ev .dt{background:var(--soft);border-radius:12px;text-align:center;padding:6px 0;line-height:1.1}
+.ev .dt b{display:block;font-size:18px}.ev .dt small{font-size:11px;text-transform:uppercase;color:var(--mut)}
+.ev .ty{font-size:12px;color:var(--mut)}
+.hm-accs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:12px}
+.acc{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:16px;padding:12px 14px}
+.acc .av{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px;flex:none}
+.acc .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc .vl{font-variant-numeric:tabular-nums;font-weight:800}
+.acc .st{font-size:12px}
+</style>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -166,8 +209,27 @@ input,select,textarea,button{background:var(--card)}
 <div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
+  <nav class="tabs"><a href="#accueil">Accueil</a><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
+
+<div class="view" id="v-accueil">
+<section class="band" style="padding-top:20px"><div class="in hm">
+  <div class="hcard hm-net">
+    <div class="lab">Patrimoine net</div>
+    <div class="hm-total" id="hmTotal">…</div>
+    <div class="hm-chg" id="hmChg"></div>
+    <div class="chips hm-rng" id="hmRng"></div>
+    <div class="fig" id="hmFig" style="min-height:230px"><svg id="hmSvg" role="img" aria-label="Évolution du patrimoine net"></svg><div class="hm-tip" id="hmTip" hidden></div></div>
+  </div>
+  <div class="hm-kpis" id="hmKpis"></div>
+  <div class="hm-two">
+    <div class="hcard"><div class="top"><h2>Répartition</h2><div class="seg" id="hmSeg"><button data-hs="cls" aria-pressed="true">Par classe</button><button data-hs="acc" aria-pressed="false">Par compte</button></div></div>
+      <div class="hm-alloc"><svg id="hmDonut" viewBox="0 0 200 200" role="img" aria-label="Répartition du patrimoine"></svg><div id="hmLeg"></div></div></div>
+    <div class="hcard"><div class="top"><h2>Prochains événements</h2><a class="st" href="#dividendes">Calendrier</a></div><div id="hmEv"></div></div>
+  </div>
+  <div class="hcard"><div class="top"><h2>Mes comptes</h2><a class="st" href="#portefeuille">Détail des positions</a></div><div class="hm-accs" id="hmAccs"></div></div>
+</div></section>
+</div>
 
 <div class="view" id="v-portefeuille">
 <section class="band" style="padding-top:20px;padding-bottom:0"><div class="in ov">
@@ -382,7 +444,7 @@ async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=tod
 const isCash=p=>(p.symbol||'')==='CASH';
 function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;if(!isCash(p)){c+=cost(p);g+=gain(p)}by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
 
-function render(){renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead();renderAcc()}
+function render(){if(typeof renderHome==='function')setTimeout(renderHome);renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead();renderAcc()}
 function renderPf(){const t=totals(),pos=S.pos;
   $('total').textContent=F(t.v);
   const prev=[...S.snap].reverse().find(s=>s.d<today());const ch=prev?t.v-prev.v:null;const gp=t.c?t.g/t.c*100:0;
@@ -854,10 +916,77 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='fGoal')return;e.p
   const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,monthly_expenses:+f.me.value||null,goal_months:+f.gm.value||6,safety_account:f.sa.value.trim()||'Djamo'},{onConflict:'user_id'}).select().single();
   if(r.error){toast('Exécute d\'abord le fichier SQL v5 dans Supabase');return}S.cfg=r.data;renderAcc();toast('Objectif enregistré')});
 
-function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
+// ---------- Accueil : tableau de bord ----------
+let hmRange='all',hmSeg='cls',hmPts=[];
+const PAL=['#E07B2E','#6B6B2A','#2E7D6B','#D4A017','#8E4A22','#A47148','#B89B72','#3F7D20'];
+const initials=n=>String(n||'?').replace(/\(.*?\)/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)};
+function snapAt(d){return [...S.snap].filter(s=>s.d<=d).pop()}
+function hmSeries(){const t=today(),v=totals().v;let s=S.snap.map(x=>({d:x.d,v:+x.v})).filter(x=>x.d<t);s.push({d:t,v});
+  const from=hmRange==='1m'?daysAgo(31):hmRange==='3m'?daysAgo(92):hmRange==='1a'?daysAgo(366):null;return from?s.filter(x=>x.d>=from):s}
+function smooth(p){if(p.length<3)return 'M'+p.map(q=>q.join(',')).join('L');let d='M'+p[0].join(',');
+  for(let i=0;i<p.length-1;i++){const p0=p[i-1]||p[i],p1=p[i],p2=p[i+1],p3=p[i+2]||p2;
+    const c1=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],c2=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];
+    d+=`C${c1[0].toFixed(1)},${Math.min(Math.max(c1[1],Math.min(p1[1],p2[1])),Math.max(p1[1],p2[1])).toFixed(1)} ${c2[0].toFixed(1)},${Math.min(Math.max(c2[1],Math.min(p1[1],p2[1])),Math.max(p1[1],p2[1])).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`}return d}
+function hmChart(){const s=$('hmSvg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;const sn=hmSeries();hmPts=[];
+  if(sn.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">La courbe se construit jour après jour.</text>`;return}
+  const T=10,B=24,L=4,R=4,xs=sn.map(x=>new Date(x.d+'T12:00').getTime()),ys=sn.map(x=>x.v);let y0=Math.min(...ys),y1=Math.max(...ys);if(y1-y0<y1*.01){y0-=y1*.01;y1+=y1*.01}const pad=(y1-y0)*.15;y0-=pad;y1+=pad;
+  const X=v=>L+(v-xs[0])/(xs[xs.length-1]-xs[0]||1)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
+  hmPts=sn.map((p,i)=>({x:X(xs[i]),y:Y(p.v),d:p.d,v:p.v}));const path=smooth(hmPts.map(p=>[p.x,p.y]));const up=sn[sn.length-1].v>=sn[0].v,c=up?'var(--acc)':'var(--car)';
+  const fd=d=>esc(new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'2-digit'})),l=hmPts[hmPts.length-1];
+  s.innerHTML=`<defs><linearGradient id="hmG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${up?'#E07B2E':'#B3261E'}" stop-opacity=".32"/><stop offset="1" stop-color="${up?'#E07B2E':'#B3261E'}" stop-opacity="0"/></linearGradient></defs>
+  <path d="${path}L${l.x},${H-B}L${hmPts[0].x},${H-B}Z" fill="url(#hmG)"/><path d="${path}" fill="none" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="${l.x}" cy="${l.y}" r="5" fill="${c}" stroke="var(--card)" stroke-width="2"/><line id="hmCur" y1="${T}" y2="${H-B}" stroke="currentColor" opacity="0" stroke-dasharray="3 3"/><circle id="hmDot" r="5" fill="${c}" opacity="0"/>
+  <text x="${L}" y="${H-6}" font-size="12" fill="currentColor" opacity=".55">${fd(sn[0].d)}</text><text x="${W-R}" y="${H-6}" text-anchor="end" font-size="12" fill="currentColor" opacity=".55">${fd(l.d)}</text>`}
+function hmHover(e){if(!hmPts.length)return;const r=$('hmSvg').getBoundingClientRect(),x=(e.touches?e.touches[0].clientX:e.clientX)-r.left;let b=hmPts[0];for(const p of hmPts)if(Math.abs(p.x-x)<Math.abs(b.x-x))b=p;
+  const cu=$('hmCur'),dt=$('hmDot'),tp=$('hmTip');if(!cu)return;cu.setAttribute('x1',b.x);cu.setAttribute('x2',b.x);cu.setAttribute('opacity','.35');dt.setAttribute('cx',b.x);dt.setAttribute('cy',b.y);dt.setAttribute('opacity','1');
+  tp.hidden=false;tp.style.left=Math.min(Math.max(b.x,70),r.width-70)+'px';tp.style.top=b.y+'px';tp.innerHTML=`<b>${F(b.v)}</b> · ${esc(new Date(b.d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}))}`}
+function hmLeave(){const tp=$('hmTip');if(tp)tp.hidden=true;$('hmCur')?.setAttribute('opacity','0');$('hmDot')?.setAttribute('opacity','0')}
+for(const ev of ['mousemove','touchstart','touchmove'])$('hmFig').addEventListener(ev,hmHover,{passive:true});$('hmFig').addEventListener('mouseleave',hmLeave);$('hmFig').addEventListener('touchend',()=>setTimeout(hmLeave,1500));
+new ResizeObserver(()=>hmChart()).observe($('hmFig'));
+function benchPerf(){const rets=S.snap.filter(x=>x.ret!=null).sort((a,b)=>a.d<b.d?-1:1);if(!IDX.length||!rets.length)return null;const start=rets[0].d;const base=IDX.filter(x=>x.d<start).pop()||IDX.find(x=>x.d>=start);if(!base)return null;
+  let pv=100;for(const r of rets)pv*=1+(+r.ret)/100;const li=IDX[IDX.length-1].v/base.v*100;return{p:pv-100,i:li-100,start}}
+function hmEvents(){const t=today(),ev=[];
+  for(const x of (typeof DIVS!=='undefined'?DIVS:[])){const q=heldQty(x.symbol);if(!q||!x.pay_date||x.pay_date<t)continue;const bond=/^échéance/.test(x.notice||'');
+    ev.push({d:x.ex_date>=t&&!bond?x.ex_date:x.pay_date,ty:bond?'Coupon obligation':x.ex_date>=t?'Détachement du dividende':'Paiement du dividende',t:x.name,v:q*x.amount,href:'#dividendes'})}
+  for(const a of (EM&&EM.auctions)||[])if(a.oat&&a.d>=t)ev.push({d:a.d,ty:'Émission OAT'+(a.maturities&&a.maturities.length?' '+a.maturities.join(', ')+' ans':''),t:a.country||'UEMOA',v:null,a:a.amount,href:'#emissions'});
+  return ev.sort((a,b)=>a.d<b.d?-1:1).slice(0,6)}
+function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
+  $('hmTotal').innerHTML=nf.format(Math.round(v))+'<small>F CFA</small>';
+  const ref=[['Depuis hier',[...S.snap].filter(s=>s.d<td).pop()],['1 mois',snapAt(daysAgo(30))],['Depuis le 1er janvier',[...S.snap].filter(s=>s.d<td.slice(0,4)+'-01-01').pop()||S.snap.find(s=>s.d.startsWith(td.slice(0,4))&&s.d<td)]];
+  $('hmChg').innerHTML=ref.filter(r=>r[1]).map(([l,s])=>{const ch=v-(+s.v),p=+s.v?ch/(+s.v)*100:0;return `<span>${l}<b class="${ch>=0?'up':'dn'}">${sgn(ch).replace(' F CFA',' F')} (${pct(p)})</b></span>`}).join('')||'<span>Les variations apparaîtront dès demain.</span>';
+  $('hmRng').innerHTML=[['1m','1M'],['3m','3M'],['1a','1A'],['all','Tout']].map(([k,l])=>`<button data-hr="${k}" aria-pressed="${hmRange===k}">${l}</button>`).join('');hmChart();
+  // indicateurs
+  const inv=S.pos.filter(p=>!isCash(p)),lat=inv.reduce((a,p)=>a+val(p)-cost(p),0),latP=t.c?lat/t.c*100:0,real=S.pos.reduce((a,p)=>a+(+p.realized||0)*rate(pxOf(p).cur),0);
+  const y=td.slice(0,4),txDiv=(typeof TX!=='undefined'?TX:[]).filter(x=>x.kind==='div'&&(x.d||'').startsWith(y)).reduce((a,x)=>a+(+x.amount||0),0);
+  const divAll=inv.reduce((a,p)=>a+(+p.div||0)*rate(pxOf(p).cur),0);const lim=daysAgo(-92);
+  const up3=(typeof DIVS!=='undefined'?DIVS:[]).filter(x=>x.pay_date>=td&&x.pay_date<=lim).reduce((a,x)=>a+heldQty(x.symbol)*x.amount,0);
+  const sa=S.cfg.safety_account||'Djamo',me=+S.cfg.monthly_expenses||0,gm=+S.cfg.goal_months||6,have=(accounts().find(a=>a.name===sa)||{v:0}).v,pc=me?Math.min(100,have/(me*gm)*100):null;
+  const bp=benchPerf(),cash=S.pos.filter(isCash).reduce((a,p)=>a+val(p),0);
+  const kp=(l,b,s,cls='',href='#portefeuille',extra='')=>`<a class="kp" href="${href}"><span>${l}</span><b class="${cls}">${b}</b>${s?`<small>${s}</small>`:''}${extra}</a>`;
+  $('hmKpis').innerHTML=
+    kp('Plus-values latentes',sgn(lat).replace(' F CFA',' F'),pct(latP)+' sur '+short(t.c)+' investis',lat>=0?'up':'dn')+
+    kp('Plus-values réalisées',sgn(real).replace(' F CFA',' F'),'ventes enregistrées',real>=0?'up':'dn')+
+    kp('Revenus perçus '+y,F(txDiv||0).replace(' F CFA',' F'),'dividendes et coupons · '+short(divAll)+' F au total','up','#dividendes')+
+    kp('Revenus à venir (3 mois)',F(up3).replace(' F CFA',' F'),up3?'selon le calendrier officiel':'aucun versement prévu','','#dividendes')+
+    kp('Épargne de sécurité',pc==null?short(have)+' F':nf.format(have/me)+' mois',pc==null?'règle ton objectif dans Portefeuille':`${nf.format(pc)} % de l'objectif de ${gm} mois`,'','#portefeuille',pc==null?'':`<div class="breadth"><i style="width:${pc}%;background:${pc>=100?'var(--pru)':'var(--acc)'}"></i></div>`)+
+    (bp?kp('Face au BRVM Composite',(bp.p-bp.i>=0?'+':'')+nf2.format(bp.p-bp.i)+' pts',`moi ${pct(bp.p)} · indice ${pct(bp.i)}`,bp.p-bp.i>=0?'up':'dn'):kp('Liquidités',F(cash).replace(' F CFA',' F'),nf.format(v?cash/v*100:0)+' % du patrimoine'));
+  // répartition
+  const ent=hmSeg==='acc'?accounts().map((a,i)=>[a.name,a.v,PAL[i%PAL.length]]):Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,x])=>[(CLS[k]||CLS.aut).l,x,(CLS[k]||CLS.aut).c]);
+  const C=2*Math.PI*72;let off=0,h='';for(const[,x,c]of ent){const len=v?x/v*C:0;if(len<=0)continue;h+=`<circle cx="100" cy="100" r="72" fill="none" stroke="${c}" stroke-width="22" stroke-dasharray="${Math.max(len-2,0.5)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 100 100)" stroke-linecap="butt"/>`;off+=len}
+  $('hmDonut').innerHTML=(h||'<circle cx="100" cy="100" r="72" fill="none" stroke="currentColor" opacity=".12" stroke-width="22"/>')+`<text x="100" y="96" text-anchor="middle" font-size="24" font-weight="800" fill="currentColor">${short(v)}</text><text x="100" y="117" text-anchor="middle" font-size="12" fill="currentColor" opacity=".6">F CFA</text>`;
+  $('hmLeg').innerHTML=ent.length?`<div class="hm-leg">`+ent.map(([l,x,c])=>`<i style="background:${c}"></i><span>${esc(l)}</span><span class="num"><b>${nf.format(v?x/v*100:0)} %</b><small>${short(x)} F</small></span>`).join('')+'</div>':'<p class="st">Ajoute tes positions dans Portefeuille.</p>';
+  // événements
+  const ev=hmEvents();$('hmEv').innerHTML=ev.length?ev.map(e=>{const d=new Date(e.d+'T12:00');return `<a class="ev" href="${e.href}" style="color:inherit;text-decoration:none"><div class="dt"><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString('fr-FR',{month:'short'}))}</small></div><div><div class="ty">${esc(e.ty)}</div><b>${esc(e.t)}</b></div><div class="num">${e.v!=null?`<b class="up">+${short(e.v)} F</b>`:`<small class="st">${esc(e.a||'')}</small>`}</div></a>`}).join(''):'<p class="st">Aucun événement à venir pour l\'instant.</p>';
+  // comptes
+  const A=accounts();$('hmAccs').innerHTML=A.length?A.map((a,i)=>`<div class="acc"><div class="av" style="background:${PAL[i%PAL.length]}">${esc(initials(a.name))}</div><div style="min-width:0;flex:1"><div class="nm">${esc(a.name)}</div><div class="st">${a.n?a.n+' placement'+(a.n>1?'s':''):'espèces'}${a.n&&a.cash?' · '+short(a.cash)+' F espèces':''}</div></div><div class="num"><div class="vl">${short(a.v)} F</div><div class="st">${nf.format(v?a.v/v*100:0)} %</div></div></div>`).join(''):'<p class="st">Ajoute tes comptes depuis Portefeuille.</p>'}
+document.addEventListener('click',e=>{const r=e.target.closest('[data-hr]');if(r){hmRange=r.dataset.hr;renderHome()}const g=e.target.closest('[data-hs]');if(g){hmSeg=g.dataset.hs;for(const b of document.querySelectorAll('[data-hs]'))b.setAttribute('aria-pressed',b===g);renderHome()}});
+
+function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
   if(ok==='analyse')setTimeout(taEnter,50);
+  if(ok==='accueil')requestAnimationFrame(()=>{if(typeof renderHome==='function')renderHome()});
   if(ok==='portefeuille')requestAnimationFrame(()=>line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.'))}
 addEventListener('hashchange',route);
 
@@ -869,7 +998,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm()])).then(()=>{if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm()])).then(()=>{renderHome();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 }
 </script>
 </body>
