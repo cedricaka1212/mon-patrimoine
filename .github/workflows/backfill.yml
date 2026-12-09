@@ -1,0 +1,21 @@
+name: Historique des cours (bulletins officiels)
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Nombre de jours à remonter
+        default: '400'
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: which pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+      - run: node scripts/backfill.mjs
+        env:
+          DAYS: ${{ inputs.days }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://wfhtqopflcpwuxyqtent.supabase.co' }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
