@@ -379,6 +379,13 @@ async function main() {
     await rest(`alerts?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify({ triggered_at: new Date().toISOString(), triggered_px: x.close }), headers: { Prefer: 'return=minimal' } });
     const unit = x.cur === 'XOF' ? 'F CFA' : x.cur;
     const nm = x.name ? ` (${esc(x.name)})` : '';
+    if (a.kind === 'plan_stop' || a.kind === 'plan_tgt') {
+      const lv = a.kind === 'plan_stop' ? a.target / 1.02 : a.target / 0.98;
+      await telegram(a.kind === 'plan_stop'
+        ? `🛑 <b>${esc(a.symbol)}</b>${nm} approche de ton invalidation\nCours : <b>${fmt(x.close)} ${unit}</b> · stop prévu ${fmt(Math.round(lv))} ${unit}. Respecte ton plan.`
+        : `🎯 <b>${esc(a.symbol)}</b>${nm} approche de ton objectif\nCours : <b>${fmt(x.close)} ${unit}</b> · objectif ${fmt(Math.round(lv))} ${unit}. Prépare ta sortie.`);
+      continue;
+    }
     await telegram(a.kind === 'val'
       ? `📉 <b>${esc(a.symbol)}</b>${nm} passe SOUS ta valorisation\nCours : <b>${fmt(x.close)} ${unit}</b> · valeur estimée ${fmt(a.target)} ${unit}, soit une décote de ${fmt((1 - x.close / a.target) * 100)} %.\nVoir l'onglet Valorisation : https://cedricaka1212.github.io/mon-patrimoine/#valorisation`
       : `🔔 <b>${esc(a.symbol)}</b>${nm} ${a.dir === 'above' ? 'a dépassé' : 'est passé sous'} ${fmt(a.target)} ${unit}\nCours : <b>${fmt(x.close)} ${unit}</b>`);
