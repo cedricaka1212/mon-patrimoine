@@ -251,14 +251,14 @@ input,select,textarea,button{background:var(--card)}
 <div id="app" hidden>
 <div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
-  <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
+  <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="privBtn" data-priv aria-pressed="false">👁 Masquer</button><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
   <nav class="tabs"><a href="#accueil">Accueil</a><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-accueil">
 <section class="band" style="padding-top:20px"><div class="in hm">
   <div class="hcard hm-net">
-    <div class="top" style="align-items:center"><div class="lab">Patrimoine net</div><button class="st-btn" data-story>▶ Résumé de la séance</button></div>
+    <div class="top" style="align-items:center"><div class="lab">Patrimoine net <button class="ghost" data-priv id="privHm" style="min-height:32px;padding:0 6px;font-size:16px" aria-label="Afficher ou masquer les montants">👁</button></div><button class="st-btn" data-story>▶ Résumé de la séance</button></div>
     <div class="hm-total" id="hmTotal">…</div>
     <div class="hm-chg" id="hmChg"></div>
     <div class="chips hm-rng" id="hmRng"></div>
@@ -470,9 +470,10 @@ let S={pos:[],al:[],snap:[],cfg:{usd:600}},Q={},filter='all',editId=null,histSym
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nf=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}),nf2=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2});
-const F=v=>nf.format(Math.round(v||0))+' F CFA';
-const short=v=>{const a=Math.abs(v);return a>=1e9?nf2.format(v/1e9)+' Md':a>=1e6?nf2.format(v/1e6)+' M':a>=1e3?nf.format(v/1e3)+' k':nf.format(v)};
-const pct=v=>(v>=0?'+':'')+nf2.format(v)+' %',sgn=v=>(v>=0?'+':'')+F(v);
+let PRIV=(()=>{try{return localStorage.getItem('priv')==='1'}catch(e){return false}})();const HID='•••••';
+const F=v=>PRIV?HID+' F CFA':nf.format(Math.round(v||0))+' F CFA';
+const short=v=>{if(PRIV)return HID;const a=Math.abs(v);return a>=1e9?nf2.format(v/1e9)+' Md':a>=1e6?nf2.format(v/1e6)+' M':a>=1e3?nf.format(v/1e3)+' k':nf.format(v)};
+const pct=v=>(v>=0?'+':'')+nf2.format(v)+' %',sgn=v=>PRIV?F(v):(v>=0?'+':'')+F(v);
 const unit=c=>c==='XOF'?'F CFA':c;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fdate=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
@@ -1047,7 +1048,7 @@ function hmEvents(){const t=today(),ev=[];
   for(const a of (EM&&EM.auctions)||[])if(a.oat&&a.d>=t)ev.push({d:a.d,ty:'Émission OAT'+(a.maturities&&a.maturities.length?' '+a.maturities.join(', ')+' ans':''),t:a.country||'UEMOA',v:null,a:a.amount,href:'#emissions'});
   return ev.sort((a,b)=>a.d<b.d?-1:1).slice(0,6)}
 function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
-  $('hmTotal').innerHTML=nf.format(Math.round(v))+'<small>F CFA</small>';
+  $('hmTotal').innerHTML=(PRIV?HID:nf.format(Math.round(v)))+'<small>F CFA</small>';
   const ref=[['Depuis hier',[...S.snap].filter(s=>s.d<td).pop()],['1 mois',snapAt(daysAgo(30))],['Depuis le 1er janvier',[...S.snap].filter(s=>s.d<td.slice(0,4)+'-01-01').pop()||S.snap.find(s=>s.d.startsWith(td.slice(0,4))&&s.d<td)]];
   $('hmChg').innerHTML=ref.filter(r=>r[1]).map(([l,s])=>{const ch=v-(+s.v),p=+s.v?ch/(+s.v)*100:0;return `<span>${l}<b class="${ch>=0?'up':'dn'}">${sgn(ch).replace(' F CFA',' F')} (${pct(p)})</b></span>`}).join('')||'<span>Les variations apparaîtront dès demain.</span>';
   $('hmRng').innerHTML=[['1m','1M'],['3m','3M'],['1a','1A'],['all','Tout']].map(([k,l])=>`<button data-hr="${k}" aria-pressed="${hmRange===k}">${l}</button>`).join('');hmChart();
@@ -1138,10 +1139,10 @@ function storySlides(){const all=Object.values(Q).filter(x=>x.market==='BRVM');c
   sl.push(`<div class="sl s2"><div class="k rise">Top baisses</div><h3 class="rise">Ils ont reculé 📉</h3><div class="rk">${rank(flops,mx)||'<p>Aucune baisse aujourd\'hui.</p>'}</div></div>`);
   const mine=S.pos.filter(p=>!isCash(p)).map(p=>({p,q:quote(p)})).filter(x=>x.q&&x.q.market==='BRVM'&&x.q.var!=null&&x.q.d===ld);
   if(mine.length){const rows=mine.map(({p,q})=>{const v=+q.var,c=+q.close,g=(+p.qty)*c*(v/(100+v));return{s:q.symbol,v,g}}).sort((a,b)=>b.v-a.v);const tot=rows.reduce((a,r)=>a+r.g,0);const m2=Math.max(...rows.map(r=>Math.abs(r.v)),1);
-    sl.push(`<div class="sl s3"><div class="k rise">Mes titres</div><h3 class="rise">${tot>=0?'Belle séance pour toi':'Séance difficile'}</h3><div class="rise"><span class="pill2">${tot>=0?'+':''}${nf.format(Math.round(tot))} F aujourd'hui</span></div><div class="rk">${rows.slice(0,6).map(r=>`<div class="sy rise">${esc(r.s)}</div><div class="nm rise">${r.g>=0?'+':''}${nf.format(Math.round(r.g))} F</div><div class="v rise">${sg(r.v)}</div><div class="gb"><i style="--w:${Math.abs(r.v)/m2*100}%;background:${r.v>=0?'#CDEB9A':'#FFB4A8'}"></i></div>`).join('')}</div></div>`)}
+    sl.push(`<div class="sl s3"><div class="k rise">Mes titres</div><h3 class="rise">${tot>=0?'Belle séance pour toi':'Séance difficile'}</h3><div class="rise"><span class="pill2">${PRIV?HID:(tot>=0?'+':'')+nf.format(Math.round(tot))} F aujourd'hui</span></div><div class="rk">${rows.slice(0,6).map(r=>`<div class="sy rise">${esc(r.s)}</div><div class="nm rise">${PRIV?HID:(r.g>=0?'+':'')+nf.format(Math.round(r.g))} F</div><div class="v rise">${sg(r.v)}</div><div class="gb"><i style="--w:${Math.abs(r.v)/m2*100}%;background:${r.v>=0?'#CDEB9A':'#FFB4A8'}"></i></div>`).join('')}</div></div>`)}
   const t=totals().v,td=today(),prev=[...S.snap].filter(s=>s.d<td).pop(),m1=snapAt(daysAgo(30));const ch=prev?t-(+prev.v):null;
   const arr=[...S.snap.filter(s=>s.d>=daysAgo(31)&&s.d<td).map(s=>+s.v),t];let sp='';if(arr.length>1){const W=400,H=120,y0=Math.min(...arr),y1=Math.max(...arr)||1;const pts=arr.map((v,k)=>`${(k/(arr.length-1)*W).toFixed(1)},${(8+(1-(v-y0)/((y1-y0)||1))*(H-16)).toFixed(1)}`);sp=`<svg class="sp rise" viewBox="0 0 ${W} ${H}" style="width:100%;height:130px"><path d="M${pts.join('L')}" fill="none" stroke="#FFF7EA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
-  sl.push(`<div class="sl s4"><div class="k rise">Mon patrimoine</div><div class="huge rise" style="font-size:clamp(36px,11vw,54px)">${nf.format(Math.round(t))} F</div>${ch!=null?`<div class="rise"><span class="pill2">${ch>=0?'+':''}${nf.format(Math.round(ch))} F (${sg(prev.v?ch/prev.v*100:0)}) depuis hier</span></div>`:''}${m1?`<p class="rise" style="font-size:17px">Sur un mois : <b>${t-m1.v>=0?'+':''}${nf.format(Math.round(t-m1.v))} F</b></p>`:''}${sp}<div class="foot">Mon patrimoine · ${esc(fd)}</div></div>`);
+  sl.push(`<div class="sl s4"><div class="k rise">Mon patrimoine</div><div class="huge rise" style="font-size:clamp(36px,11vw,54px)">${PRIV?HID:nf.format(Math.round(t))} F</div>${ch!=null?`<div class="rise"><span class="pill2">${PRIV?HID:(ch>=0?'+':'')+nf.format(Math.round(ch))} F (${sg(prev.v?ch/prev.v*100:0)}) depuis hier</span></div>`:''}${m1?`<p class="rise" style="font-size:17px">Sur un mois : <b>${PRIV?HID:(t-m1.v>=0?'+':'')+nf.format(Math.round(t-m1.v))} F</b></p>`:''}${sp}<div class="foot">Mon patrimoine · ${esc(fd)}</div></div>`);
   return sl}
 function storyGo(k){const s=$('stoS');if(!s)return;const sls=s.querySelectorAll('.sl');if(k<0)k=0;if(k>=sls.length){storyClose();return}stI=k;sls.forEach((x,j)=>x.classList.toggle('on',j===k));
   $('stoBars').querySelectorAll('i b').forEach((b,j)=>{b.style.transition='none';b.style.width=j<k?'100%':'0';if(j===k){void b.offsetWidth;b.style.transition=`width ${ST_MS}ms linear`;b.style.width='100%'}});
@@ -1152,6 +1153,12 @@ function storyOpen(){const sl=storySlides();if(!sl){toast('Le résumé sera disp
 function storyClose(){clearTimeout(stT);musStop();$('story').hidden=true;$('story').innerHTML=''}
 document.addEventListener('keydown',e=>{if($('story').hidden)return;if(e.key==='Escape')storyClose();if(e.key==='ArrowRight')storyGo(stI+1);if(e.key==='ArrowLeft')storyGo(stI-1)});
 document.addEventListener('click',e=>{if(e.target.closest('[data-story]'))storyOpen()});
+
+// ---------- Mode discret : masquer les montants ----------
+function privUi(){for(const b of document.querySelectorAll('[data-priv]')){b.setAttribute('aria-pressed',PRIV);if(b.id==='privBtn')b.textContent=PRIV?'👁 Afficher':'👁 Masquer';else b.textContent=PRIV?'🙈':'👁'}}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-priv]'))return;PRIV=!PRIV;try{localStorage.setItem('priv',PRIV?'1':'0')}catch(_){}privUi();
+  try{render();renderHome();if(typeof renderDivs==='function'&&DIVS.length)renderDivs();if(typeof renderTx==='function')renderTx();if(typeof renderBench==='function')renderBench()}catch(_){}toast(PRIV?'Montants masqués':'Montants affichés')});
+privUi();
 
 function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
