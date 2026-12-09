@@ -306,6 +306,42 @@ async function umoa() {
 const fmt = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+// ---------- Résumé de la séance sur Telegram ----------
+async function sessionRecap(rows, positions, tot) {
+  const force = process.env.TEST_RECAP === 'true';
+  const st = rows.filter(r => r.market === 'BRVM' && r.symbol !== 'BRVMC' && r.var != null && r.close != null);
+  if (st.length < 10) return;
+  const d = st[0].d; const hour = now.getUTCHours();
+  if (!force && (hour < 15 || hour >= 20 || [0, 6].includes(now.getUTCDay()))) return;
+  const done = (await rest('meta?k=eq.recap_d&select=v'))[0]?.v;
+  if (!force && done === d) return;
+  const pc = v => (v >= 0 ? '+' : '') + fmt(Math.round(v * 100) / 100) + ' %';
+  const up = st.filter(r => r.var > 0), dn = st.filter(r => r.var < 0), eq = st.length - up.length - dn.length;
+  const idx = rows.find(r => r.symbol === 'BRVMC');
+  const line = (r, i) => `${i + 1}. <b>${esc(r.symbol)}</b> ${pc(+r.var)} · ${fmt(r.close)} F`;
+  const jour = new Date(d + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  let m = `📊 <b>Séance BRVM du ${esc(jour)}</b>\n`;
+  if (idx) m += `BRVM Composite : <b>${fmt(idx.close)}</b> (${pc(+idx.var || 0)})\n`;
+  m += `🟢 ${up.length} hausse${up.length > 1 ? 's' : ''} · ⚪ ${eq} stable${eq > 1 ? 's' : ''} · 🔴 ${dn.length} baisse${dn.length > 1 ? 's' : ''}\n\n`;
+  m += `📈 <b>Top hausses</b>\n` + ([...up].sort((a, b) => b.var - a.var).slice(0, 5).map(line).join('\n') || 'Aucune') + '\n\n';
+  m += `📉 <b>Top baisses</b>\n` + ([...dn].sort((a, b) => a.var - b.var).slice(0, 5).map(line).join('\n') || 'Aucune') + '\n';
+  const by = Object.fromEntries(st.map(r => [r.symbol, r]));
+  const owner = Object.keys(tot)[0];
+  const mine = positions.filter(p => p.user_id === owner && p.symbol && by[p.symbol.toUpperCase()]);
+  if (mine.length) {
+    const agg = {}; for (const p of mine) { const r = by[p.symbol.toUpperCase()]; const g = (+p.qty) * r.close * (r.var / (100 + r.var)); (agg[r.symbol] ||= { r, g: 0 }).g += g; }
+    const ls = Object.values(agg).sort((a, b) => b.r.var - a.r.var); const sum = ls.reduce((a, x) => a + x.g, 0);
+    m += `\n💼 <b>Mes titres</b>\n` + ls.map(x => `${x.g >= 0 ? '🟢' : '🔴'} <b>${esc(x.r.symbol)}</b> ${pc(+x.r.var)} → ${x.g >= 0 ? '+' : ''}${fmt(Math.round(x.g))} F`).join('\n') + `\nTotal de la séance : <b>${sum >= 0 ? '+' : ''}${fmt(Math.round(sum))} F</b>\n`;
+  }
+  if (owner) {
+    const v = tot[owner]; const prev = (await rest(`snapshots?select=d,v&user_id=eq.${owner}&d=lt.${today}&order=d.desc&limit=1`))[0];
+    m += `\n🏦 <b>Mon patrimoine : ${fmt(Math.round(v))} F</b>` + (prev ? ` (${v - prev.v >= 0 ? '+' : ''}${fmt(Math.round(v - prev.v))} F, ${pc((v / prev.v - 1) * 100)} depuis le ${new Date(prev.d + 'T12:00:00Z').toLocaleDateString('fr-FR', { timeZone: 'UTC' })})` : '') + '\n';
+  }
+  m += `\n▶️ La story animée : https://cedricaka1212.github.io/mon-patrimoine/#accueil`;
+  const ok = await telegram(m);
+  if (ok && !force) await upsert('meta', [{ k: 'recap_d', v: d }], 'k');
+}
+
 async function main() {
   if (process.env.TEST_TELEGRAM === 'true') {
     if (!TELEGRAM_TOKEN) { console.log('TEST : TELEGRAM_TOKEN absent'); return; }
@@ -361,6 +397,9 @@ async function main() {
   const snaps = Object.entries(tot).map(([user_id, v]) => ({ user_id, d: today, v, ret: rd[user_id] ? rn[user_id] / rd[user_id] * 100 : null }));
   await upsert('snapshots', snaps.filter(x => x.ret != null), 'user_id,d');
   await upsert('snapshots', snaps.filter(x => x.ret == null).map(({ ret, ...x }) => x), 'user_id,d');
+
+  // Résumé de la séance envoyé sur Telegram, une fois par séance
+  try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message); }
 
   if (errors.length) { await telegram('⚠️ Mise à jour des cours incomplète : ' + esc(errors.join(' | '))); process.exitCode = 1; }
 }
