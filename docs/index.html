@@ -1684,7 +1684,7 @@ let REL_CUST=[],REL_ACC=null,REL_SUB=[];
 // ---------- Abonnements (ex. Daba Pro) : frais du compte, comptés dans la performance ----------
 // Tarifs publics Daba Pro : 19,99 $ / 3 mois, 35,99 $ / 6 mois, 65,99 $ / an. Formule annuelle par défaut, convertie au taux USD des Réglages.
 const SUB_USD={3:19.99,6:35.99,12:65.99};
-const SUB_PRESET=a=>/^Daba/i.test(a||'')?{name:'Daba Pro',months:12,src:'out',auto:'no'}:null;
+const SUB_PRESET=a=>/^Daba/i.test(a||'')?{name:'Daba Pro',months:12,src:'out',auto:'yes'}:null;
 function subCfg(a){const u=((S.cfg.targets||{}).subs||{})[a];if(u&&u.off)return null;const b=SUB_PRESET(a);if(!u&&!b)return null;const o={...(b||{name:'Abonnement',months:12,src:'out'})};for(const k in (u||{}))if(u[k]!==''&&u[k]!=null)o[k]=u[k];
   o.months=+o.months||12;o.amt=+o.amount>0?+o.amount:/^Daba/i.test(a)&&SUB_USD[o.months]?Math.round(SUB_USD[o.months]*(+S.cfg.usd||600)):0;return o.amt>0?o:null}
 const subAccs=()=>[...new Set([...S.pos.map(accOf),...Object.keys((S.cfg.targets||{}).subs||{})])].filter(a=>subCfg(a));
