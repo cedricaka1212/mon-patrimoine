@@ -170,16 +170,16 @@ async function dividends(brvmQuotes, positions) {
 // ---------- Échéancier des obligations détenues (coupons + amortissement) ----------
 // Saisi à la main depuis la note d'information : nominal 10 000 F, coupon semestriel, différé puis amortissement constant.
 const BONDS = [
-  { symbol: 'TPNS-5A-MAR2025', name: 'État du Sénégal 6,60 % 2025-2030', rate: 0.066, nominal: 10000, first: '2025-10-29', n: 10, deferred: 2 },
+  { symbol: 'TPNS-5A-MAR2025', name: 'État du Sénégal 6,60 % 2025-2030', rate: 0.066, nominal: 10000, first: '2026-04-29', n: 5, deferred: 1, freq: 1 }, // 1 seul paiement reçu (15 840 F le 29/04/2026) : coupon annuel
 ];
 async function bondSchedules() {
   const rows = [];
   for (const b of BONDS) {
     let out = b.nominal; const amort = b.nominal / (b.n - b.deferred); const [y0, m0, d0] = b.first.split('-').map(Number);
     for (let k = 0; k < b.n; k++) {
-      const dt = new Date(Date.UTC(y0, m0 - 1 + 6 * k, d0)); const pay = dt.toISOString().slice(0, 10);
+      const per = 12 / (b.freq || 2); const dt = new Date(Date.UTC(y0, m0 - 1 + per * k, d0)); const pay = dt.toISOString().slice(0, 10);
       const ex = new Date(dt.getTime() - 3 * 864e5).toISOString().slice(0, 10);
-      const int = Math.round(out * b.rate / 2 * 100) / 100; const cap = k >= b.deferred ? amort : 0; out -= cap;
+      const int = Math.round(out * b.rate / (b.freq || 2) * 100) / 100; const cap = k >= b.deferred ? amort : 0; out -= cap;
       rows.push({ name: b.name, notice: `échéance ${k + 1}/${b.n} · intérêts ${fmt(int)}${cap ? ' + capital ' + fmt(cap) : ''}`, symbol: b.symbol, amount: int + cap, gross: false, ex_date: ex, pay_date: pay, exercice: null, url: null });
     }
   }
