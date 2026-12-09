@@ -446,7 +446,7 @@ $('qSearch').addEventListener('input',renderMkt);
 
 async function openHist(sym){histSym=sym;const q=Q[sym]||{};$('hT').textContent=sym+(q.name?' · '+q.name:'');$('hK').innerHTML=q.close!=null?`<span>Dernier cours <b>${nf2.format(q.close)} ${esc(unit(q.cur))}</b></span><span>Variation <b class="${+q.var>=0?'up':'dn'}">${pct(+q.var||0)}</b></span>`:'';
   histData=[];$('hVal').innerHTML=(()=>{if(!FUND)return '';const vs=Object.keys(OBJ).map(o=>verdict(sym,o)).filter(Boolean);return vs.length?`<h2 style="margin-top:20px;font-size:18px">Mon avis</h2>`+vs.map(x=>`<div class="row"><span><b>${OBJ[x.obj]}</b> <span class="vd ${x.vd==='Acheter'?'vd-a':x.vd==='Alléger'?'vd-l':'vd-c'}">${x.vd}</span></span><span class="st" style="grid-column:1/-1">${esc(x.why)}</span></div>`).join(''):''})()+valBlock(sym);$('dlgHist').showModal();line($('hSvg'),[],'Chargement…');
-  const r=await sb.from('quotes').select('d,close').eq('symbol',sym).order('d').limit(5000);histData=chk(r).map(x=>({d:x.d,v:+x.close}));sb.from('publications').select('*').eq('symbol',sym).order('d',{ascending:false}).limit(12).then(p=>{$('hPubs').innerHTML=(p.data||[]).map(pubRow).join('')||'<p class="st">Aucune publication rattachée à ce titre pour l\'instant.</p>'});line($('hSvg'),histData,'Pas encore assez d\'historique pour ce titre.')}
+  const r=await sb.from('quotes').select('d,close,prev').eq('symbol',sym).order('d').limit(5000);histData=splitAdj(chk(r)).map(x=>({d:x.t,v:x.v}));sb.from('publications').select('*').eq('symbol',sym).order('d',{ascending:false}).limit(12).then(p=>{$('hPubs').innerHTML=(p.data||[]).map(pubRow).join('')||'<p class="st">Aucune publication rattachée à ce titre pour l\'instant.</p>'});line($('hSvg'),histData,'Pas encore assez d\'historique pour ce titre.')}
 $('closeHist').onclick=()=>{$('dlgHist').close();histSym=null};
 $('hAlert').onclick=()=>{const s=histSym;$('dlgHist').close();histSym=null;openAl(s)};
 
@@ -704,6 +704,7 @@ function renderSessHead(){const s=sessData();if(!s.d)return;
 
 
 // ---------- Analyse technique ----------
+function splitAdj(rs){const a=rs.map(x=>+x.close);let f=1;for(let i=rs.length-1;i>0;i--){a[i]*=f;const p=+rs[i].prev,c0=+rs[i-1].close;if(p>0&&c0>0){const r=p/c0;if(r<0.8||r>1.25)f*=r}}if(a.length)a[0]*=f;return rs.map((x,i)=>({t:x.d,v:a[i]}))}
 let LWC=null,taSym=null,taPer='1A',taData=[],TA={charts:[]},drawMode=null,drawPts=[];const taOn={ma20:true,ma50:true,ma200:true,bb:false,sr:true};
 const loadLwc=()=>LWC||(LWC=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js';sc.onload=()=>ok(window.LightweightCharts);sc.onerror=ko;document.head.appendChild(sc)}));
 const sma=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((x,y)=>x+y,0)/n);
@@ -718,7 +719,7 @@ function taInit(){const syms=Object.values(Q).filter(x=>x.market==='BRVM').sort(
   if(!taSym)taSym=(S.pos.find(p=>p.symbol&&Q[p.symbol])||{}).symbol||syms[0]?.symbol;if(taSym)$('taSym').value=taSym;
   $('taPer').innerHTML=['3M','6M','1A','3A','Tout'].map(k=>`<button data-tp="${k}" aria-pressed="${taPer===k}">${k}</button>`).join('');
   $('taInd').innerHTML=[['ma20','MM 20'],['ma50','MM 50'],['ma200','MM 200'],['bb','Bollinger'],['sr','Supports / résistances']].map(([k,l])=>`<button data-ti="${k}" aria-pressed="${taOn[k]}">${l}</button>`).join('')}
-async function taLoad(){if(!taSym)return;const r=await sb.from('quotes').select('d,close').eq('symbol',taSym).order('d').limit(5000);taData=chk(r).filter(x=>x.close>0).map(x=>({t:x.d,v:+x.close}));taDraw()}
+async function taLoad(){if(!taSym)return;const r=await sb.from('quotes').select('d,close,prev').eq('symbol',taSym).order('d').limit(5000);taData=splitAdj(chk(r).filter(x=>x.close>0));taDraw()}
 function taDraw(){loadLwc().then(L=>{for(const c of TA.charts)c.remove();TA.charts=[];
   const q=Q[taSym]||{};$('taTitle').textContent='Analyse technique · '+taSym+(q.name?' · '+q.name:'');
   if(taData.length<30){$('taSum').innerHTML='<h2>Pas encore assez d\'historique</h2><p class="st">L\'historique de ce titre est en cours d\'import depuis les bulletins officiels. Reviens dans quelques minutes.</p>';$('taLv').innerHTML='';return}

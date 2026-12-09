@@ -226,9 +226,13 @@ async function fundamentals(bq) {
   }
   // Indicateurs techniques quotidiens (pour les sélections Trading)
   const since = new Date(now.getTime() - 420 * 864e5).toISOString().slice(0, 10);
-  const hist = {}; for (let off = 0; off < 40000; off += 1000) {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/quotes?select=symbol,d,close&market=eq.BRVM&d=gte.${since}&order=d`, { headers: { ...H, Range: `${off}-${off + 999}` } });
-    const rows = await r.json(); if (!Array.isArray(rows) || !rows.length) break; for (const x of rows) (hist[x.symbol] ||= []).push(+x.close); if (rows.length < 1000) break; }
+  const raw = {}, hist = {}; for (let off = 0; off < 40000; off += 1000) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/quotes?select=symbol,d,close,prev&market=eq.BRVM&d=gte.${since}&order=d`, { headers: { ...H, Range: `${off}-${off + 999}` } });
+    const rows = await r.json(); if (!Array.isArray(rows) || !rows.length) break; for (const x of rows) (raw[x.symbol] ||= []).push(x); if (rows.length < 1000) break; }
+  // Ajustement des divisions de titres (split) : le « cours précédent » du BOC est déjà ajusté
+  for (const [sym, rs] of Object.entries(raw)) { const a = rs.map(x => +x.close); let f = 1;
+    for (let i = rs.length - 1; i > 0; i--) { a[i] *= f; const p = +rs[i].prev, c0 = +rs[i - 1].close; if (p > 0 && c0 > 0) { const r = p / c0; if (r < 0.8 || r > 1.25) f *= r; } }
+    a[0] *= f; hist[sym] = a; }
   const sma = (a, n) => a.length >= n ? a.slice(-n).reduce((x, y) => x + y, 0) / n : null;
   const emaS = (a, n) => { const k = 2 / (n + 1); let e = null; return a.map(v => (e = e == null ? v : v * k + e * (1 - k))); };
   for (const [sym, a] of Object.entries(hist)) { if (!out[sym] || a.length < 15) continue;
