@@ -67,6 +67,21 @@ async function crypto(symbols) {
   console.log(`Crypto : ${rows.map(r => r.symbol).join(', ')}`);
 }
 
+// Envoi d'un PDF (ex. le BOC) ; repli sur un simple lien si l'envoi du fichier échoue
+async function telegramDoc(buf, filename, caption, link) {
+  if (!TELEGRAM_TOKEN) return console.log('[Telegram non configuré] ' + caption);
+  const chat = TELEGRAM_CHAT_ID || (await rest('meta?k=eq.telegram_chat&select=v'))[0]?.v;
+  if (chat) {
+    for (let k = 0; k < 2; k++) {
+      try { const fd = new FormData(); fd.append('chat_id', String(chat)); fd.append('caption', caption); fd.append('parse_mode', 'HTML');
+        fd.append('document', new Blob([buf], { type: 'application/pdf' }), filename);
+        const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendDocument`, { method: 'POST', body: fd });
+        if (r.ok) { console.log('Telegram : PDF envoyé'); return true; } console.warn('Telegram PDF -> ' + r.status + ' ' + await r.text()); break;
+      } catch (e) { console.warn('Telegram PDF, essai ' + (k + 1) + ' : ' + e.message); await new Promise(z => setTimeout(z, 4000)); }
+    }
+  }
+  return telegram(caption + (link ? `\n${link}` : ''));
+}
 async function telegram(text) {
   if (!TELEGRAM_TOKEN) return console.log('[Telegram non configuré] ' + text);
   let chat = TELEGRAM_CHAT_ID;
@@ -229,6 +244,10 @@ async function fundamentals(bq) {
   { const f = 'docs/data/fundamentals.json'; if (existsSync(f) && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && !(now.getUTCHours() >= 15 && now.getUTCHours() < 18)) { try { if (JSON.parse(readFileSync(f, 'utf8')).boc?.url === boc.url) { console.log('BOC déjà à jour : ' + boc.title); return; } } catch (e) {} } }
   const buf = Buffer.from(await (await fetch(boc.url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
   writeFileSync('/tmp/boc.pdf', buf);
+  // Le BOC de chaque nouvelle séance est envoyé une seule fois sur Telegram (meta boc_sent)
+  try { if (buf.length > 10000 && buf.subarray(0, 5).toString() === '%PDF-' && (await rest('meta?k=eq.boc_sent&select=v'))[0]?.v !== boc.url) {
+    const ok = await telegramDoc(buf, `BOC_${(boc.d || today).replace(/-/g, '')}.pdf`, `📰 <b>${esc(boc.title || 'Bulletin Officiel de la Cote')}</b>\nLe BOC de la séance est disponible (cours, volumes, dividendes, PER).\nRatios dans l'app : https://cedricaka1212.github.io/mon-patrimoine/#valorisation`, boc.url);
+    if (ok) await upsert('meta', [{ k: 'boc_sent', v: boc.url }], 'k'); } } catch (e) { console.warn('Envoi du BOC : ' + e.message); }
   const text = execFileSync('pdftotext', ['-layout', '/tmp/boc.pdf', '-']).toString();
   const out = {};
   const syms = new Set(bq.map(q => q.symbol)); let sector = null;
