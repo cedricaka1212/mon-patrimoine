@@ -126,7 +126,7 @@ function matchSymbol(issuer, quotes) {
   for (const q of quotes) { const b = words(q.name); let n = 0; for (const w of a) if (b.has(w)) n++; const sc = n / Math.max(1, Math.min(a.size, b.size)); if (sc > score) { score = sc; best = q.symbol; } }
   return score >= 0.6 ? best : null;
 }
-async function publications(brvmQuotes) {
+async function publications(brvmQuotes, positions = []) {
   const rows = [];
   rows.push(...pdfRows(await get(BASE + '/fr/bulletins-officiels-de-la-cote')).slice(0, 30).map(r => ({ ...r, kind: 'boc' })));
   rows.push(...pdfRows(await get(BASE + '/fr/marche/avis-et-publications/avis')).map(r => ({ ...r, kind: 'avis' })));
@@ -151,6 +151,18 @@ async function publications(brvmQuotes) {
     else { const s = matchSymbol(r.title.split(' - ').pop(), brvmQuotes); if (s) r.symbol = s; }
   }
   const uniq = Object.values(Object.fromEntries(rows.map(r => [r.url, { issuer: null, symbol: null, ...r }])));
+  // Nouvelles publications : alerte Telegram pour mes titres et ma liste de surveillance
+  try {
+    const known = new Set((await rest('publications?select=url&limit=20000')).map(x => x.url));
+    const fresh = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc') : [];
+    if (fresh.length) {
+      const mine = new Set([...(positions || []).map(p => (p.symbol || '').toUpperCase()), ...(await rest('alerts?select=symbol&kind=eq.watch').catch(() => [])).map(a => a.symbol)].filter(Boolean));
+      const hit = fresh.filter(r => r.symbol && mine.has(r.symbol)), other = fresh.filter(r => !hit.includes(r));
+      const line = r => `• <b>${esc(r.symbol || r.issuer || '')}</b> ${esc(r.title.slice(0, 140))}\n${r.url}`;
+      if (hit.length) await telegram(`📢 <b>Nouvelle publication sur ${hit.length > 1 ? 'tes titres' : 'ton titre'}</b>\n` + hit.slice(0, 8).map(line).join('\n'));
+      if (other.length) await telegram(`🗞️ <b>${other.length} nouvelle${other.length > 1 ? 's' : ''} publication${other.length > 1 ? 's' : ''} BRVM</b>\n` + other.slice(0, 10).map(line).join('\n') + (other.length > 10 ? `\n… et ${other.length - 10} autres dans l'onglet Publications` : ''));
+    }
+  } catch (e) { console.warn('Alerte publications : ' + e.message); }
   for (let i = 0; i < uniq.length; i += 200) await upsert('publications', uniq.slice(i, i + 200), 'url');
   console.log(`Publications : ${uniq.length} (BOC, avis, rapports de ${seen.size} sociétés)`);
 }
@@ -456,10 +468,13 @@ async function main() {
   const hour = now.getUTCHours();
   // Le BOC de la séance est souvent mis en ligne tard le soir ou le lendemain : on le cherche à chaque passage
   // (le PDF n'est relu que s'il est nouveau).
-  try { const bq0 = await rest("latest_quotes?select=symbol,name&market=eq.BRVM"); await fundamentals(bq0); } catch (e) { errors.push('ratios BOC : ' + e.message); console.error(e); }
+  const bq0 = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
+  const inWin = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (now.getUTCHours() >= 15 && now.getUTCHours() < 18);
+  try { await fundamentals(bq0); } catch (e) { if (inWin) errors.push('ratios BOC : ' + e.message); console.error(e); }
+  // Communiqués et rapports des sociétés : relus à chaque passage pour être prévenu vite
+  try { await publications(bq0, positions); } catch (e) { if (inWin) errors.push('publications : ' + e.message); console.error(e); }
   if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (hour >= 15 && hour < 18)) {
     const bq = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
-    try { await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
     try { await umoa(); } catch (e) { console.warn('UMOA : ' + e.message); }
     try { await dividends(bq, positions); await bondSchedules(); await dividendReminders(positions); } catch (e) { errors.push('dividendes : ' + e.message); console.error(e); }
   }

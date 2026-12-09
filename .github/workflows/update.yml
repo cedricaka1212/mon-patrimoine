@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: '45 15 * * 1-5'   # après la clôture BRVM (15h30 GMT)
     - cron: '0 */3 * * *'     # crypto toutes les 3 heures
+    - cron: '20 7-21 * * 1-5' # chaque heure en semaine : communiqués et BOC
   workflow_dispatch:
     inputs:
       test_telegram:
