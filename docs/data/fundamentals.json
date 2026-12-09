@@ -1,0 +1,345 @@
+{
+ "boc": {
+  "title": "Bulletin Officiel de la Cote du 7 Décembre 2026",
+  "url": "https://www.brvm.org/sites/default/files/boc_20261207.pdf",
+  "d": "2026-12-07"
+ },
+ "stocks": {
+  "NTLC": {
+   "sector": null,
+   "div": 369.6,
+   "divDate": "7-sept.-26",
+   "yield": 2.96,
+   "per": 14.97
+  },
+  "PALC": {
+   "sector": null,
+   "div": 441.04,
+   "divDate": "29-juin-26",
+   "yield": 5.88,
+   "per": 7.48
+  },
+  "SPHC": {
+   "sector": null,
+   "div": 430.32,
+   "divDate": "28-août-26",
+   "yield": 5.63,
+   "per": 7.83
+  },
+  "SMBC": {
+   "sector": null,
+   "div": 704,
+   "divDate": "18-sept.-26",
+   "yield": 3.91,
+   "per": 10.73
+  },
+  "TTLC": {
+   "sector": null,
+   "div": 139.77,
+   "divDate": "31-août-26",
+   "yield": 4.9,
+   "per": 19.75
+  },
+  "TTLS": {
+   "sector": null,
+   "div": 176.65,
+   "divDate": "17-juil.-26",
+   "yield": 4.98,
+   "per": 17.06
+  },
+  "ECOC": {
+   "sector": null,
+   "div": 781.44,
+   "divDate": "26-mai-26",
+   "yield": 5.7,
+   "per": 11.88
+  },
+  "SGBC": {
+   "sector": null,
+   "div": 2298.75,
+   "divDate": "24-août-26",
+   "yield": 6.2,
+   "per": 11.38
+  },
+  "SIBC": {
+   "sector": null,
+   "div": 374,
+   "divDate": "31-juil.-26",
+   "yield": 4.99,
+   "per": 13.49
+  },
+  "ONTBF": {
+   "sector": null,
+   "div": 145.32,
+   "divDate": "15-juin-26",
+   "yield": 5.04,
+   "per": 13.51
+  },
+  "ORAC": {
+   "sector": null,
+   "div": 704,
+   "divDate": "8-juin-26",
+   "yield": 3.59,
+   "per": 17.6
+  },
+  "SNTS": {
+   "sector": null,
+   "div": 174,
+   "divDate": "26-mai-26",
+   "yield": 4.35,
+   "per": 9.67
+  },
+  "SCRC": {
+   "sector": null,
+   "div": 40.5,
+   "divDate": "20-août-21",
+   "yield": 3,
+   "per": null
+  },
+  "SICC": {
+   "sector": null,
+   "div": 1919,
+   "divDate": "25-sept.-00",
+   "yield": null,
+   "per": null
+  },
+  "SLBC": {
+   "sector": null,
+   "div": 1871.76,
+   "divDate": "30-juil.-26",
+   "yield": 5.12,
+   "per": 13.13
+  },
+  "SOGC": {
+   "sector": null,
+   "div": 501.6,
+   "divDate": "6-août-26",
+   "yield": 6.82,
+   "per": 12.72
+  },
+  "STBC": {
+   "sector": null,
+   "div": 1707.2,
+   "divDate": "13-août-26",
+   "yield": 8.21,
+   "per": 10.24
+  },
+  "UNLC": {
+   "sector": null,
+   "div": 1233,
+   "divDate": "9-juil.-12",
+   "yield": null,
+   "per": 616.69
+  },
+  "ABJC": {
+   "sector": null,
+   "div": 201.52,
+   "divDate": "30-sept.-26",
+   "yield": 7.9,
+   "per": 20.91
+  },
+  "BNBC": {
+   "sector": null,
+   "div": 150,
+   "divDate": "24-juil.-23",
+   "yield": 8.52,
+   "per": 522.37
+  },
+  "CFAC": {
+   "sector": null,
+   "div": 55.44,
+   "divDate": "14-août-26",
+   "yield": 4.44,
+   "per": 26.94
+  },
+  "LNBB": {
+   "sector": null,
+   "div": 164.17,
+   "divDate": "3-août-26",
+   "yield": 4.33,
+   "per": 16.42
+  },
+  "NEIC": {
+   "sector": null,
+   "div": 140.4,
+   "divDate": "10-sept.-26",
+   "yield": 8.77,
+   "per": 10.03
+  },
+  "PRSC": {
+   "sector": null,
+   "div": 183.92,
+   "divDate": "23-oct.-26",
+   "yield": 4.66,
+   "per": 17.06
+  },
+  "UNXC": {
+   "sector": null,
+   "div": 60.75,
+   "divDate": "29-juil.-22",
+   "yield": 3.32,
+   "per": null
+  },
+  "SHEC": {
+   "sector": null,
+   "div": 85.07,
+   "divDate": "25-sept.-26",
+   "yield": 4.27,
+   "per": 20.8
+  },
+  "BBGC": {
+   "sector": null,
+   "div": null,
+   "divDate": null,
+   "yield": null,
+   "per": null
+  },
+  "BICB": {
+   "sector": null,
+   "div": 254.6,
+   "divDate": "31-juil.-26",
+   "yield": 3.35,
+   "per": 12.11
+  },
+  "BICC": {
+   "sector": null,
+   "div": 1157.2,
+   "divDate": "6-juil.-26",
+   "yield": 3.86,
+   "per": 13.69
+  },
+  "BOAB": {
+   "sector": null,
+   "div": 585,
+   "divDate": "26-mai-26",
+   "yield": 7.07,
+   "per": 16.7
+  },
+  "BOABF": {
+   "sector": null,
+   "div": 397,
+   "divDate": "23-avr.-26",
+   "yield": 5.16,
+   "per": 17.6
+  },
+  "BOAC": {
+   "sector": null,
+   "div": 597.53,
+   "divDate": "6-mai-26",
+   "yield": 5.13,
+   "per": 13.11
+  },
+  "BOAM": {
+   "sector": null,
+   "div": 305.04,
+   "divDate": "3-juin-26",
+   "yield": 5.66,
+   "per": 13.35
+  },
+  "BOAN": {
+   "sector": null,
+   "div": 209.25,
+   "divDate": "3-juin-25",
+   "yield": 4.71,
+   "per": 225.65
+  },
+  "BOAS": {
+   "sector": null,
+   "div": 450,
+   "divDate": "1-juin-26",
+   "yield": 5.63,
+   "per": 13.15
+  },
+  "CBIBF": {
+   "sector": null,
+   "div": 900,
+   "divDate": "19-juin-26",
+   "yield": 3,
+   "per": 14.66
+  },
+  "ETIT": {
+   "sector": null,
+   "div": null,
+   "divDate": null,
+   "yield": null,
+   "per": null
+  },
+  "NSBC": {
+   "sector": null,
+   "div": 675.98,
+   "divDate": "4-août-26",
+   "yield": 4.05,
+   "per": 10.15
+  },
+  "ORGT": {
+   "sector": null,
+   "div": 59.52,
+   "divDate": "17-juil.-20",
+   "yield": 2.23,
+   "per": 8.55
+  },
+  "SAFC": {
+   "sector": null,
+   "div": 23.04,
+   "divDate": "29-juil.-11",
+   "yield": null,
+   "per": 58.33
+  },
+  "CABC": {
+   "sector": null,
+   "div": 152.02,
+   "divDate": "1-juin-26",
+   "yield": 6.08,
+   "per": 10.28
+  },
+  "FTSC": {
+   "sector": null,
+   "div": 1726.56,
+   "divDate": "30-sept.-25",
+   "yield": 115.1,
+   "per": 45.4
+  },
+  "SDSC": {
+   "sector": null,
+   "div": 92,
+   "divDate": "27-oct.-26",
+   "yield": 3.91,
+   "per": 162.97
+  },
+  "SEMC": {
+   "sector": null,
+   "div": 14,
+   "divDate": "28-déc.-21",
+   "yield": 0.94,
+   "per": 37.21
+  },
+  "SIVC": {
+   "sector": null,
+   "div": 63,
+   "divDate": "29-sept.-17",
+   "yield": null,
+   "per": 73.07
+  },
+  "STAC": {
+   "sector": null,
+   "div": 66.15,
+   "divDate": "18-juil.-22",
+   "yield": 3.08,
+   "per": null
+  },
+  "CIEC": {
+   "sector": null,
+   "div": 205.92,
+   "divDate": "28-juil.-26",
+   "yield": 4.57,
+   "per": 19.22
+  },
+  "SDCC": {
+   "sector": null,
+   "div": 462,
+   "divDate": "16-sept.-26",
+   "yield": 4.44,
+   "per": 15.91
+  }
+ }
+}
