@@ -458,7 +458,7 @@ const fPos=$('fPos');fPos.cls.innerHTML=Object.entries(CLS).map(([k,c])=>`<optio
 function openPos(id){editId=id;const p=S.pos.find(x=>x.id===id)||{name:'',symbol:'',cls:'act',qty:'',pru:'',px:'',cur:'XOF',div:0};
   for(const k of['name','symbol','cls','qty','pru','px','cur','div','account'])fPos[k].value=p[k]??'';$('dlgPosT').textContent=id?'Modifier la position':'Nouvelle position';$('delPos').hidden=!id;$('dlgPos').showModal()}
 fPos.symbol.addEventListener('change',()=>{const q=Q[fPos.symbol.value.trim().toUpperCase()];if(q){if(!fPos.name.value)fPos.name.value=q.name||q.symbol;fPos.cur.value=q.cur;fPos.cls.value=q.market==='CRYPTO'?'cry':'act'}});
-fPos.addEventListener('submit',async e=>{e.preventDefault();const o={name:fPos.name.value.trim(),symbol:fPos.symbol.value.trim().toUpperCase()||null,cls:fPos.cls.value,qty:+fPos.qty.value,pru:+fPos.pru.value,px:fPos.px.value===''?null:+fPos.px.value,cur:fPos.cur.value,div:+fPos.div.value||0,account:fPos.account.value.trim()||null};if(!o.account&&!S.pos.some(p=>'account' in p))delete o.account;
+fPos.addEventListener('submit',async e=>{e.preventDefault();const o={name:fPos.name.value.trim(),symbol:fPos.symbol.value.trim().toUpperCase()||null,cls:fPos.cls.value,qty:+fPos.qty.value,pru:+fPos.pru.value,px:fPos.px.value===''?null:+fPos.px.value,cur:fPos.cur.value,div:+fPos.div.value||0,account:fPos.account.value.trim()||null};
   $('dlgPos').close();const r=editId?await sb.from('positions').update(o).eq('id',editId).select().single():await sb.from('positions').insert(o).select().single();const row=chk(r);
   const i=S.pos.findIndex(x=>x.id===row.id);i<0?S.pos.push(row):S.pos[i]=row;await snapshot();render();toast('Position enregistrée')});
 $('cancelPos').onclick=()=>$('dlgPos').close();
@@ -826,12 +826,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(b
 // ---------- Compte espèces ----------
 const cashPos=(acc='FGI')=>S.pos.find(p=>isCash(p)&&accOf(p)===acc);
 async function cashAdd(delta,setTo,acc='FGI'){let c=cashPos(acc);
-  if(!c){c=chk(await sb.from('positions').insert({name:acc==='FGI'?'Compte espèces FGI':acc,symbol:'CASH',cls:'liq',qty:0,pru:1,px:1,cur:'XOF',div:0,...(S.pos.some(p=>'account' in p)?{account:acc}:{})}).select().single());S.pos.push(c)}
+  if(!c){c=chk(await sb.from('positions').insert({name:acc==='FGI'?'Compte espèces FGI':acc,symbol:'CASH',cls:'liq',qty:0,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(c)}
   const q=setTo!=null?setTo:(+c.qty||0)+delta;const row=chk(await sb.from('positions').update({qty:q,pru:1,px:1}).eq('id',c.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
 $('cashBtn').onclick=$('tCashT').onclick=()=>{$('fCash').acc.value='FGI';const c=cashPos();$('cashBal').textContent=F(c?+c.qty:0);$('fCash').amt.value='';$('dlgCash').showModal()};
 $('cancelCash').onclick=()=>$('dlgCash').close();
 $('fCash').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,a=+f.amt.value||0;$('dlgCash').close();
-  const acc=f.acc.value.trim()||'FGI';if(acc!=='FGI'&&!S.pos.some(p=>'account' in p)){toast('Exécute d\'abord le fichier SQL v5 dans Supabase');return}await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a:null,acc);await snapshot();render();toast(acc+' : '+F(+cashPos(acc).qty))});
+  const acc=f.acc.value.trim()||'FGI';await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a:null,acc);await snapshot();render();toast(acc+' : '+F(+cashPos(acc).qty))});
 
 
 // ---------- Comptes et épargne de sécurité ----------
