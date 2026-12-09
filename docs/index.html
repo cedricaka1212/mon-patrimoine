@@ -199,6 +199,7 @@ input,select,textarea,button{background:var(--card)}
 .acc .vl{font-variant-numeric:tabular-nums;font-weight:800}
 .acc .st{font-size:12px}
 </style>
+<style>.mcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0}.mcard{background:var(--card);border-radius:14px;padding:12px 14px;border-left:5px solid var(--acc);font-size:14px}.mcard:nth-child(2){border-left-color:var(--olive)}.mcard:nth-child(3){border-left-color:#2E7D6B}.mcard:nth-child(4){border-left-color:#D4A017}.mcard p{margin:6px 0 0;color:var(--mut)}.mcard i{color:var(--ink);font-style:normal}</style>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -322,7 +323,14 @@ input,select,textarea,button{background:var(--card)}
 </div></section></div>
 <div class="view" id="v-valorisation"><section class="band"><div class="in">
   <div class="top"><h2>Valorisation des actions BRVM</h2><span class="st" id="valSrc"></span></div>
-  <p class="st">Deux méthodes simples, calculées à partir des ratios du Bulletin Officiel de la Cote : le <b>comparables boursiers</b> (bénéfice par action × PER médian, et dividende ÷ rendement médian des sociétés comparables), le <b>DCF</b> (flux de trésorerie futurs actualisés) et le <b>modèle de Gordon</b> (dernier dividende × (1 + croissance) ÷ (rendement exigé − croissance)). Chaque méthode donne une valeur ; la fourchette et la moyenne aident à apprécier le prix.</p>
+  <p class="st">Chaque titre est évalué avec <b>4 méthodes</b>. Chacune donne une « valeur juste » par action. L'app affiche la fourchette (plus basse et plus haute) et la <b>moyenne</b>, puis le <b>potentiel</b> : l'écart entre cette moyenne et le cours. Un potentiel positif veut dire que l'action paraît moins chère que sa valeur.</p>
+  <div class="mcards">
+    <div class="mcard"><b>1. Comparables boursiers</b><p>On compare l'action aux autres sociétés de son secteur. Valeur = bénéfice par action × PER médian du secteur, et dividende ÷ rendement médian du secteur. Les deux résultats sont moyennés. <i>Idée : à bénéfice égal, une action ne devrait pas coûter beaucoup plus cher que ses voisines.</i></p></div>
+    <div class="mcard"><b>2. Gordon (dividendes)</b><p>Valeur = dernier dividende × (1 + croissance) ÷ (rendement exigé − croissance). <i>Idée : une action vaut la somme des dividendes qu'elle versera, à ton taux de rendement exigé.</i> Réglage : « Rendement exigé » et « Croissance du dividende » ci-dessous.</p></div>
+    <div class="mcard"><b>3. DCF (flux de trésorerie futurs)</b><p>On projette le flux de trésorerie par action sur plusieurs années, puis on le ramène à aujourd'hui avec le coût du capital. <i>Idée : une entreprise vaut l'argent qu'elle générera.</i> Réglages dans « Hypothèses du DCF ».</p></div>
+    <div class="mcard"><b>4. Valeur comptable × P/B</b><p>Valeur = capitaux propres par action × multiple P/B cible. Utile pour les banques. Cette méthode n'apparaît que si tu saisis la valeur comptable dans la fiche du titre (rapport annuel).</p></div>
+  </div>
+  <p class="st">Les ratios (PER, rendement, dernier dividende) viennent du Bulletin Officiel de la Cote, et les derniers résultats publiés ajustent le bénéfice. Quand une donnée manque, la méthode concernée affiche « — ».</p>
   <div class="acts" style="margin:8px 0 16px"><label class="acts st">Rendement exigé <input id="valR" type="number" step="0.5" value="12" style="width:80px"> %</label><label class="acts st">Croissance du dividende <input id="valG" type="number" step="0.5" value="3" style="width:80px"> %</label><label class="acts st"><input type="checkbox" id="valMine" style="width:auto;min-height:0"> Mes titres seulement</label><label class="acts st"><input type="checkbox" id="valRes" checked style="width:auto;min-height:0"> Intégrer les derniers résultats publiés</label></div>
   <details class="box" style="margin-bottom:16px"><summary style="cursor:pointer;font-weight:700">Hypothèses du DCF (flux de trésorerie futurs)</summary><div class="acts" style="margin-top:12px"><label class="acts st">Coût du capital (WACC) <input id="valW" type="number" step="0.5" value="13" style="width:80px"> %</label><label class="acts st">Croissance des flux <input id="valG1" type="number" step="0.5" value="5" style="width:80px"> % pendant <input id="valN" type="number" step="1" value="5" style="width:60px"> ans</label><label class="acts st">Croissance à l'infini <input id="valGT" type="number" step="0.5" value="3" style="width:80px"> %</label><label class="acts st">Conversion bénéfice → trésorerie <input id="valConv" type="number" step="5" value="80" style="width:80px"> %</label></div><p class="st">Sans donnée de ta part, le flux de trésorerie par action est estimé à partir du bénéfice par action (cours ÷ PER) × taux de conversion. Tu peux saisir le vrai flux de trésorerie disponible par action, tiré du rapport annuel, dans la fiche du titre.</p></details>
   <input id="valQ" type="search" placeholder="Rechercher un titre : SAFCA, SAFC, Sonatel…" aria-label="Rechercher un titre" style="max-width:420px;margin:0 0 12px">
@@ -735,12 +743,19 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-df]');if(b
 
 // ---------- Valorisation ----------
 let FUND=null,valSec='all';const SECT={FIN:'Services financiers',TEL:'Télécommunications',CB:'Consommation de base',CD:'Consommation discrétionnaire',IND:'Industriels',ENE:'Énergie',SPU:'Services publics'};
-async function loadFund(){try{const r=await fetch('data/fundamentals.json',{cache:'no-cache'});if(!r.ok)throw 0;FUND=await r.json()}catch(e){FUND=null;$('valList').innerHTML='<p class="st">Les ratios arrivent après le prochain passage du robot.</p>';return}
+// Secteurs BRVM (le BOC ne les donne pas toujours) et données saisies à la main pour les titres absents des ratios du BOC
+const SECTOR_OF={FIN:'BBGC BICB BICC BOAB BOABF BOAC BOAM BOAN BOAS CBIBF ETIT NSBC ORGT SAFC SGBC SIBC',TEL:'ONTBF ORAC SNTS',CB:'NTLC PALC SPHC SOGC SLBC SCRC SICC UNLC STBC',CD:'ABJC BNBC CFAC LNBB NEIC PRSC UNXC',IND:'CABC FTSC SDSC SEMC SIVC STAC',ENE:'SHEC SMBC TTLC TTLS',SPU:'CIEC SDCC'};
+const MANUAL={BBGC:{eps:544,div:300.5,src:'Résultat net 2025 de 27,2 Mds F pour 50 M d\'actions ; dividende proposé 353,56 F brut (300,5 F net d\'IRVM 15 %)'},
+  ETIT:{eps:10,div:0.9,src:'Estimation : bénéfice avant impôt 2025 de 801 M$, dividende de 0,16 cent $ par action (≈ 0,9 F)'}};
+function enrichFund(){for(const[sec,l]of Object.entries(SECTOR_OF))for(const k of l.split(' '))if(FUND.stocks[k]&&!FUND.stocks[k].sector)FUND.stocks[k].sector=sec;
+  for(const[k,m]of Object.entries(MANUAL)){const f=FUND.stocks[k]||(FUND.stocks[k]={});if(!(f.per>0)&&!(f.div>0)){f.eps=m.eps;f.div=m.div;f.manual=m.src}}}
+async function loadFund(){try{const r=await fetch('data/fundamentals.json',{cache:'no-cache'});if(!r.ok)throw 0;FUND=await r.json();enrichFund()}catch(e){FUND=null;$('valList').innerHTML='<p class="st">Les ratios arrivent après le prochain passage du robot.</p>';return}
   renderSel();$('valSrc').innerHTML=FUND.boc&&/^https:\/\//.test(FUND.boc.url)?`Source : <a href="${esc(FUND.boc.url)}" target="_blank" rel="noopener">${esc(FUND.boc.title)}</a>`:'';renderVal()}
 const median=a=>{const b=[...a].sort((x,y)=>x-y);const n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):null};
 const P=id=>(+$(id).value||0)/100;
 const myFund=sym=>{try{return JSON.parse(localStorage.getItem('fund:'+sym)||'{}')}catch(e){return{}}};
-function valuation(sym){if(!FUND)return null;const f=FUND.stocks[sym],q=Q[sym];if(!f||!q||!q.close)return null;const close=+q.close;
+function valuation(sym){if(!FUND)return null;let f=FUND.stocks[sym];const q=Q[sym];if(!f||!q||!q.close)return null;const close=+q.close;
+  if(f.eps>0||(f.div>0&&!(f.yield>0)))f={...f,per:f.per>0?f.per:f.eps>0?close/f.eps:null,yield:f.yield>0?f.yield:f.div>0?f.div/close*100:null};
   const r=P('valR')||.12,g=P('valG'),w=P('valW')||.13,g1=P('valG1'),gt=P('valGT'),conv=P('valConv')||.8,N=Math.max(1,Math.round(+$('valN').value||5));
   const peers=Object.values(FUND.stocks).filter(x=>(f.sector==null||x.sector===f.sector));
   const sp=median(peers.filter(x=>x.per>0&&x.per<50).map(x=>x.per)),sy=median(peers.filter(x=>x.yield>0&&x.yield<25).map(x=>x.yield));
@@ -754,7 +769,7 @@ function valuation(sym){if(!FUND)return null;const f=FUND.stocks[sym],q=Q[sym];i
   const meth=[['Comparables',fvComp],['Gordon',fvDdm],['DCF',fvDcf],['P/B (mes données)',fvPb]].filter(m=>m[1]!=null);
   const vs=meth.map(m=>m[1]);const fair=vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null;
   return{sym,res:f.results||null,rg,name:q.name,close,per:f.per,yld:f.yield,div:f.div,divDate:f.divDate,sector:f.sector,sp,sy,fvPer,fvYld,fvComp,fvDdm,fvDcf,fvPb,fcfMine:!!(mine.fcf>0),meth,lo:vs.length?Math.min(...vs):null,hi:vs.length?Math.max(...vs):null,fair,gap:fair?fair/close-1:null}}
-function renderVal(){if(!FUND)return;const secs=[...new Set(Object.values(FUND.stocks).map(x=>x.sector))].sort();
+function renderVal(){if(!FUND)return;const secs=[...new Set(Object.values(FUND.stocks).map(x=>x.sector).filter(Boolean))].sort();
   $('valChips').innerHTML=[['all','Tous les secteurs'],...secs.map(k=>[k,SECT[k]||k])].map(([k,l])=>`<button data-vs="${esc(k)}" aria-pressed="${valSec===k}">${esc(l)}</button>`).join('');
   const mine=$('valMine').checked;const nz=x=>String(x||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,'');const qq=nz($('valQ').value);const rows=Object.keys(FUND.stocks).map(valuation).filter(v=>v&&(qq?(nz(v.sym).includes(qq)||nz(v.name).includes(qq)||qq.includes(nz(v.sym))):(valSec==='all'||v.sector===valSec))&&(!mine||heldQty(v.sym)>0)).sort((a,b)=>(b.gap??-9)-(a.gap??-9));
   const n=v=>v==null?'—':nf.format(v);
@@ -766,6 +781,7 @@ function valBlock(sym){const v=valuation(sym);if(!v)return '';const n=x=>x==null
   return `<h2 style="margin-top:20px;font-size:18px">Valorisation indicative</h2><div class="kpis"><span>PER <b>${v.per!=null?nf2.format(v.per):'—'}</b></span><span>Rendement <b>${v.yld!=null?nf2.format(v.yld)+' %':'—'}</b></span><span>Dernier dividende <b>${nf2.format(v.div||0)} F</b> ${esc(v.divDate||'')}</span></div>`+
   (v.res?`<p class="st" style="margin:8px 0">Derniers résultats : <a href="${esc(/^https:\/\//.test(v.res.url)?v.res.url:'#')}" target="_blank" rel="noopener">${esc(v.res.title)}</a>${v.res.growth!=null?` · résultat net <b class="${v.res.growth>=0?'up':'dn'}">${pct(v.res.growth)}</b> sur un an`+(v.rg!=null?' : le bénéfice par action utilisé est ajusté d\'autant.':''):' · variation non lue automatiquement.'}</p>`:'<p class="st">Bénéfice basé sur le dernier exercice annuel (PER du BOC).</p>')+rows.map(([l,x])=>`<div class="row"><span>${esc(l)}</span><span class="num"><b>${n(x)}</b>${x?` <span class="${x/v.close-1>=0?'up':'dn'}">${pct((x/v.close-1)*100)}</span>`:''}</span></div>`).join('')+
   (v.fair?`<p class="acts" style="margin:6px 0"><button class="${valAl(sym)?'':'pri'}" data-valal="${esc(sym)}">${valAl(sym)?'🔔 Alerte active sous '+nf.format(valAl(sym).target)+' F · retirer':'🔔 M\'alerter si le cours passe sous '+nf.format(Math.round(v.fair))+' F'}</button></p>`:'')+
+  (FUND.stocks[sym]?.manual?`<p class="st">Ce titre n'a pas encore de ratios dans le BOC. Données utilisées : ${esc(FUND.stocks[sym].manual)}.</p>`:'')+
   `<div class="row"><span><b>Fourchette · moyenne</b></span><span class="num">${v.lo!=null?n(v.lo)+' – '+n(v.hi):'—'} · <b>${n(v.fair)}</b> <b class="${v.gap>0?'up':'dn'}">${v.gap!=null?pct(v.gap*100):''}</b></span></div>
   <details style="margin-top:10px"><summary style="cursor:pointer">Mes données (rapport annuel)</summary><div class="acts" style="margin-top:8px"><label class="st">Flux de trésorerie disponible / action<input id="mfFcf" type="number" step="any" value="${esc(mf.fcf??'')}"></label><label class="st">Valeur comptable / action<input id="mfBv" type="number" step="any" value="${esc(mf.bv??'')}"></label><label class="st">P/B cible<input id="mfPb" type="number" step="any" value="${esc(mf.pb??'')}"></label><button type="button" id="mfSave" data-mf="${esc(sym)}">Enregistrer</button></div><p class="st">Enregistré sur cet appareil.</p></details>
   `}
