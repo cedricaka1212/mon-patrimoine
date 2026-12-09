@@ -589,7 +589,25 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 
 
 // ---------- Opérations : avis d'opéré, saisie, PRU ----------
+// Format BOA Capital Securities : tableau Valeur | horodatages | Qté initiale | restante | exécutée | Cours | Brut | +Value | commissions… | Net
+function parseBoa(text){const out=[];const dm=text.match(/journ[ée]e du\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);const sd=dm?`${dm[3]}-${dm[2]}-${dm[1]}`:null;
+  const g=(t,first)=>first?/^\d{1,3}$/.test(t):/^\d{3}$/.test(t);let kind='buy';
+  for(const raw of text.split('\n')){const l=raw.replace(/\s+/g,' ').trim();if(/^achats?$/i.test(l)){kind='buy';continue}if(/^ventes?$/i.test(l)){kind='sell';continue}
+    const m=l.match(/^([A-Z]{3,6}(?:\.[A-Z0-9]{1,4})?)\s+(.*)$/);if(!m||/^TOTAL/i.test(l))continue;
+    const toks=m[2].split(' ').filter(t=>!/[\/:]/.test(t));if(toks.length<5||!toks.every(t=>/^-?\d+$/.test(t)))continue;
+    let found=null;
+    // qté initiale, restante, exécutée, cours, brut : on cherche le découpage cohérent (exécutée × cours = brut, initiale = restante + exécutée)
+    const take=(i,max)=>{const r=[];for(let n=1;n<=max&&i+n<=toks.length;n++){const c=toks.slice(i,i+n);if(c.every((t,k)=>g(t,k===0)))r.push({v:+c.join(''),j:i+n})}return r};
+    for(const a of take(0,3))for(const b of take(a.j,3))for(const c of take(b.j,3))for(const d of take(c.j,3))for(const e of take(d.j,4)){
+      if(!found&&c.v>0&&d.v>0&&a.v===b.v+c.v&&Math.abs(c.v*d.v-e.v)<=1)found={qty:c.v,cours:d.v,brut:e.v,rest:toks.slice(e.j)}}
+    if(!found)continue;let best=null;const target=kind==='buy'?found.brut*1.012:found.brut*(1-0.012);
+    for(let k=0;k<found.rest.length;k++){const t=found.rest.slice(k);if(!t.every((x,i)=>g(x,i===0)))continue;const net=+t.join('');const dd=Math.abs(net-target);if(!best||dd<best.d)best={net,d:dd}}
+    if(!best||best.d>found.brut*0.03)continue;
+    const fees=Math.round(Math.abs(best.net-found.brut));
+    out.push({kind,d:sd,qty:found.qty,name:m[1],symbol:m[1],price:found.cours,gross:found.brut,fees,net:best.net,order:`BOA ${sd} ${m[1]} ${kind} ${found.qty}@${found.cours}`,account:'BOA Capital Securities'})}
+  return out}
 function parseAvis(text){
+  if(/BOA CAPITAL|Quantit[ée]\s+ex[ée]cut[ée]e/i.test(text)){const b=parseBoa(text);if(b.length)return b}
   const lines=text.split(/\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
   const dm=text.match(/s[ée]ance de bourse du (\d{2})\/(\d{2})\/(\d{4})/i);
   const sd=dm?`${dm[3]}-${dm[2]}-${dm[1]}`:null;
@@ -645,13 +663,13 @@ async function pdfText(file){const lib=await loadPdfjs();const doc=await lib.get
 $('avisFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;toast('Lecture de l\'avis…');let rows=[];
   try{for(const f of files){const t=await pdfText(f);rows.push(...parseAvis(t))}}catch(err){toast('Impossible de lire ce PDF');return}
   if(!rows.length){toast('Aucune opération reconnue dans ce PDF');return}
-  const done=new Set(TX.map(t=>t.note));rows=rows.map(r=>({...r,symbol:matchSym(r.name),dup:done.has('Ordre '+r.order)}));
+  const done=new Set(TX.map(t=>t.note));rows=rows.map(r=>({...r,symbol:r.symbol&&Q[r.symbol]?r.symbol:matchSym(r.name),dup:done.has('Ordre '+r.order)}));
   const dups=rows.filter(r=>r.dup).length;rows=rows.filter(r=>!r.dup);
   if(!rows.length){toast('Ces opérations sont déjà enregistrées');return}
   openTx(rows,`Avis d'opéré : ${rows.length} opération(s) trouvée(s)`);if(dups)$('txMsg').textContent+=` ${dups} opération(s) déjà importée(s) ont été ignorées.`});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-rmtx]');if(!b)return;b.closest('tr').remove()});
 $('fTx').addEventListener('submit',async e=>{e.preventDefault();const trs=[...$('txRows').querySelectorAll('tr[data-i]')];
-  const rows=trs.map(tr=>{const g=n=>tr.querySelector(`[name=${n}]`).value;const src=txDraft[+tr.dataset.i]||{};return{kind:g('kind'),d:g('d'),symbol:g('symbol'),qty:+g('qty')||0,price:+g('price')||0,fees:+g('fees')||0,amount:g('amount')===''?null:+g('amount'),name:src.name,order:src.order}});
+  const rows=trs.map(tr=>{const g=n=>tr.querySelector(`[name=${n}]`).value;const src=txDraft[+tr.dataset.i]||{};return{kind:g('kind'),d:g('d'),symbol:g('symbol'),qty:+g('qty')||0,price:+g('price')||0,fees:+g('fees')||0,amount:g('amount')===''?null:+g('amount'),name:src.name,order:src.order,account:src.account}});
   if(rows.some(r=>!r.symbol)){$('txMsg').textContent='Choisis le titre de chaque ligne.';return}
   if(rows.some(r=>r.kind!=='div'&&(!r.qty||!r.price))){$('txMsg').textContent='Indique la quantité et le cours de chaque achat ou vente.';return}
   $('dlgTx').close();rows.sort((a,b)=>a.d<b.d?-1:1);
