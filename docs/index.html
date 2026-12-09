@@ -157,7 +157,7 @@ input,select,textarea,button{background:var(--card)}
 <div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
+  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-portefeuille">
@@ -208,6 +208,20 @@ input,select,textarea,button{background:var(--card)}
 
 
 
+
+<div class="view" id="v-analyse"><section class="band"><div class="in">
+  <div class="top"><h2 id="taTitle">Analyse technique</h2><span class="acts"><select id="taSym" style="width:auto;min-width:200px"></select></span></div>
+  <div class="chips" id="taPer"></div>
+  <div class="chips" id="taInd"></div>
+  <div class="box" style="padding:12px">
+    <div class="acts st" style="margin-bottom:8px"><span>Tracés :</span><button type="button" id="drawH">Ligne horizontale</button><button type="button" id="drawT">Ligne de tendance</button><button type="button" class="ghost" id="drawClr">Effacer mes tracés</button><span id="drawMsg"></span></div>
+    <div id="taMain" style="height:340px"></div>
+    <div class="lab" style="margin-top:10px">RSI (14)</div><div id="taRsi" style="height:110px"></div>
+    <div class="lab" style="margin-top:10px">MACD (12, 26, 9)</div><div id="taMacd" style="height:120px"></div>
+  </div>
+  <div class="grid" style="margin-top:20px"><div class="box" id="taSum"></div><div class="box" id="taLv"></div></div>
+  <p class="st">Indicateurs calculés sur les cours de clôture des bulletins officiels. Lecture indicative, pas un conseil en investissement.</p>
+</div></section></div>
 <div class="view" id="v-valorisation"><section class="band"><div class="in">
   <div class="top"><h2>Valorisation des actions BRVM</h2><span class="st" id="valSrc"></span></div>
   <p class="st"><b>Estimations indicatives, pas un conseil en investissement.</b> Deux méthodes simples, calculées à partir des ratios du Bulletin Officiel de la Cote : le <b>PER de référence</b> (bénéfice par action × PER médian des sociétés comparables : même secteur quand le BOC l'indique, sinon toute la cote) et le <b>modèle de Gordon</b> (dernier dividende × (1 + croissance) ÷ (rendement exigé − croissance)). La valeur estimée est la moyenne des deux.</p>
@@ -286,7 +300,7 @@ input,select,textarea,button{background:var(--card)}
   <div class="top"><h2 id="hT"></h2><button class="ghost" id="closeHist">Fermer</button></div>
   <div class="kpis" id="hK"></div>
   <div class="fig" id="hFig" style="margin-top:12px;min-height:280px"><svg id="hSvg"></svg></div>
-  <div class="acts" style="margin-top:12px"><button id="hAlert">Créer une alerte sur ce titre</button></div>
+  <div class="acts" style="margin-top:12px"><button id="hAlert">Créer une alerte sur ce titre</button><button id="hTa">Analyse technique</button></div>
   <div id="hVal"></div>
   <h2 style="margin-top:20px;font-size:18px">Publications de la société</h2><div id="hPubs"><p class="st">…</p></div>
 </div></dialog>
@@ -633,9 +647,77 @@ function renderSessHead(){const s=sessData();if(!s.d)return;
   const tone=s.up>s.dn*1.5?'Séance haussière.':s.dn>s.up*1.5?'Séance baissière.':'Séance équilibrée.';
   $('recap').innerHTML=`${tone}${s.worst?` ${esc(s.worst.name||s.worst.symbol)} cède ${nf2.format(Math.abs(+s.worst.var))} %.`:''}${s.best?` ${esc(s.best.name||s.best.symbol)} gagne ${pct(+s.best.var)}.`:''} Environ <b>${short(s.val)} F CFA</b> ont changé de mains.`}
 
-function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
+
+// ---------- Analyse technique ----------
+let LWC=null,taSym=null,taPer='1A',taData=[],TA={charts:[]},drawMode=null,drawPts=[];const taOn={ma20:true,ma50:true,ma200:true,bb:false,sr:true};
+const loadLwc=()=>LWC||(LWC=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js';sc.onload=()=>ok(window.LightweightCharts);sc.onerror=ko;document.head.appendChild(sc)}));
+const sma=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((x,y)=>x+y,0)/n);
+const ema=(a,n)=>{const k=2/(n+1);let e=null;return a.map((v,i)=>{e=e==null?v:v*k+e*(1-k);return i<n-1?null:e})};
+function rsi(a,n=14){const out=Array(a.length).fill(null);let g=0,l=0;for(let i=1;i<a.length;i++){const d=a[i]-a[i-1];const G=Math.max(d,0),L=Math.max(-d,0);if(i<=n){g+=G;l+=L;if(i===n){g/=n;l/=n;out[i]=l?100-100/(1+g/l):100}}else{g=(g*(n-1)+G)/n;l=(l*(n-1)+L)/n;out[i]=l?100-100/(1+g/l):100}}return out}
+function bands(a,n=20,k=2){const m=sma(a,n);return a.map((_,i)=>{if(m[i]==null)return null;const s=a.slice(i-n+1,i+1);const sd=Math.sqrt(s.reduce((x,y)=>x+(y-m[i])**2,0)/n);return{u:m[i]+k*sd,l:m[i]-k*sd}})}
+function levels(a,w=5){const piv=[];for(let i=w;i<a.length-w;i++){const s=a.slice(i-w,i+w+1);if(a[i]===Math.min(...s))piv.push(a[i]);if(a[i]===Math.max(...s))piv.push(a[i])}
+  const cl=[];for(const p of piv.sort((x,y)=>x-y)){const c=cl.find(c=>Math.abs(c.v-p)/c.v<0.015);if(c){c.v=(c.v*c.n+p)/(c.n+1);c.n++}else cl.push({v:p,n:1})}
+  const last=a[a.length-1];return{sup:cl.filter(c=>c.v<last*0.995).sort((x,y)=>y.v-x.v).slice(0,3),res:cl.filter(c=>c.v>last*1.005).sort((x,y)=>x.v-y.v).slice(0,3)}}
+function taInit(){const syms=Object.values(Q).filter(x=>x.market==='BRVM').sort((a,b)=>a.symbol<b.symbol?-1:1);
+  $('taSym').innerHTML=syms.map(q=>`<option value="${esc(q.symbol)}">${esc(q.symbol)} · ${esc((q.name||'').slice(0,30))}</option>`).join('');
+  if(!taSym)taSym=(S.pos.find(p=>p.symbol&&Q[p.symbol])||{}).symbol||syms[0]?.symbol;if(taSym)$('taSym').value=taSym;
+  $('taPer').innerHTML=['3M','6M','1A','3A','Tout'].map(k=>`<button data-tp="${k}" aria-pressed="${taPer===k}">${k}</button>`).join('');
+  $('taInd').innerHTML=[['ma20','MM 20'],['ma50','MM 50'],['ma200','MM 200'],['bb','Bollinger'],['sr','Supports / résistances']].map(([k,l])=>`<button data-ti="${k}" aria-pressed="${taOn[k]}">${l}</button>`).join('')}
+async function taLoad(){if(!taSym)return;const r=await sb.from('quotes').select('d,close').eq('symbol',taSym).order('d').limit(5000);taData=chk(r).filter(x=>x.close>0).map(x=>({t:x.d,v:+x.close}));taDraw()}
+function taDraw(){loadLwc().then(L=>{for(const c of TA.charts)c.remove();TA.charts=[];
+  const q=Q[taSym]||{};$('taTitle').textContent='Analyse technique · '+taSym+(q.name?' · '+q.name:'');
+  if(taData.length<30){$('taSum').innerHTML='<h2>Pas encore assez d\'historique</h2><p class="st">L\'historique de ce titre est en cours d\'import depuis les bulletins officiels. Reviens dans quelques minutes.</p>';$('taLv').innerHTML='';return}
+  const cs=getComputedStyle(document.documentElement);const ink=cs.getPropertyValue('--ink').trim(),line=cs.getPropertyValue('--line').trim(),acc=cs.getPropertyValue('--acc').trim(),olive=cs.getPropertyValue('--olive').trim(),up=cs.getPropertyValue('--pru').trim(),dn=cs.getPropertyValue('--car').trim();
+  const opt=h=>({height:h,layout:{background:{color:'transparent'},textColor:ink,fontFamily:'Plus Jakarta Sans'},grid:{vertLines:{color:line},horzLines:{color:line}},rightPriceScale:{borderColor:line},timeScale:{borderColor:line},localization:{locale:'fr-FR',priceFormatter:p=>nf.format(p)},handleScroll:true,handleScale:true});
+  const all=taData.map(x=>x.v),times=taData.map(x=>x.t);const ser=(arr)=>arr.map((v,i)=>v==null?null:{time:times[i],value:v}).filter(Boolean);
+  const m=L.createChart($('taMain'),opt(340)),rc=L.createChart($('taRsi'),opt(110)),mc=L.createChart($('taMacd'),opt(120));TA.charts=[m,rc,mc];
+  const price=m.addLineSeries({color:acc,lineWidth:2,title:taSym});price.setData(ser(all));TA.price=price;TA.main=m;
+  const ma={20:sma(all,20),50:sma(all,50),200:sma(all,200)};
+  if(taOn.ma20)m.addLineSeries({color:'#D4A017',lineWidth:1,priceLineVisible:false,lastValueVisible:false}).setData(ser(ma[20]));
+  if(taOn.ma50)m.addLineSeries({color:olive,lineWidth:1,priceLineVisible:false,lastValueVisible:false}).setData(ser(ma[50]));
+  if(taOn.ma200)m.addLineSeries({color:'#8E4A22',lineWidth:2,priceLineVisible:false,lastValueVisible:false}).setData(ser(ma[200]));
+  const bb=bands(all);if(taOn.bb){for(const k of['u','l'])m.addLineSeries({color:'#9a8a70',lineWidth:1,lineStyle:2,priceLineVisible:false,lastValueVisible:false}).setData(ser(bb.map(b=>b&&b[k])))}
+  const lv=levels(all.slice(-250));if(taOn.sr){for(const c of lv.sup)price.createPriceLine({price:c.v,color:up,lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'S'});for(const c of lv.res)price.createPriceLine({price:c.v,color:dn,lineStyle:2,lineWidth:1,axisLabelVisible:true,title:'R'})}
+  const R=rsi(all);const rs=rc.addLineSeries({color:acc,lineWidth:1});rs.setData(ser(R));rs.createPriceLine({price:70,color:dn,lineStyle:2,title:'70'});rs.createPriceLine({price:30,color:up,lineStyle:2,title:'30'});
+  const e12=ema(all,12),e26=ema(all,26);const macd=all.map((_,i)=>e12[i]!=null&&e26[i]!=null?e12[i]-e26[i]:null);const sigRaw=ema(macd.filter(v=>v!=null),9);let j=0;const sig=macd.map(v=>v==null?null:sigRaw[j++]);
+  mc.addHistogramSeries({priceLineVisible:false}).setData(macd.map((v,i)=>v==null||sig[i]==null?null:{time:times[i],value:v-sig[i],color:v-sig[i]>=0?up:dn}).filter(Boolean));
+  mc.addLineSeries({color:acc,lineWidth:1,priceLineVisible:false}).setData(ser(macd));mc.addLineSeries({color:olive,lineWidth:1,priceLineVisible:false}).setData(ser(sig));
+  // période et synchronisation
+  const n={'3M':63,'6M':126,'1A':250,'3A':750}[taPer];const from=n&&times.length>n?times[times.length-n]:times[0];
+  for(const c of TA.charts)c.timeScale().setVisibleRange({from,to:times[times.length-1]});
+  let sync=false;for(const c of TA.charts)c.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(sync||!r)return;sync=true;for(const o of TA.charts)if(o!==c)o.timeScale().setVisibleLogicalRange(r);sync=false});
+  m.subscribeClick(onTaClick);drawSaved();
+  // synthèse
+  const last=all[all.length-1],i=all.length-1,lr=R[i],md=macd[i]-sig[i],pmd=macd[i-1]-sig[i-1];
+  const tr=(a,b)=>a==null?'—':last>a?`<b class="up">au-dessus</b>`:`<b class="dn">en dessous</b>`;
+  const slope=ma[50][i]!=null&&ma[50][i-10]!=null?ma[50][i]-ma[50][i-10]:0;
+  const trend=ma[200][i]==null?'Historique insuffisant pour la tendance longue':last>ma[200][i]&&slope>0?'<b class="up">Tendance haussière</b>':last<ma[200][i]&&slope<0?'<b class="dn">Tendance baissière</b>':'<b>Tendance neutre</b>';
+  const rsiTxt=lr==null?'—':lr>70?`<b class="dn">${nf.format(lr)}</b> : zone de surachat`:lr<30?`<b class="up">${nf.format(lr)}</b> : zone de survente`:`<b>${nf.format(lr)}</b> : zone neutre`;
+  const macdTxt=isNaN(md)?'—':md>0&&pmd<=0?'<b class="up">croisement haussier</b> (le MACD passe au-dessus de son signal)':md<0&&pmd>=0?'<b class="dn">croisement baissier</b>':md>0?'<b class="up">au-dessus</b> du signal':'<b class="dn">en dessous</b> du signal';
+  const b=bb[i];const bbTxt=b?last>b.u?'au-dessus de la bande haute (tension)':last<b.l?'sous la bande basse (excès de baisse)':'à l\'intérieur des bandes':'—';
+  $('taSum').innerHTML=`<h2>Synthèse</h2><p style="font-size:18px">${trend}</p><div class="row"><span>Cours vs MM 20</span><span>${tr(ma[20][i])}</span></div><div class="row"><span>Cours vs MM 50</span><span>${tr(ma[50][i])}</span></div><div class="row"><span>Cours vs MM 200</span><span>${tr(ma[200][i])}</span></div><div class="row"><span>RSI 14</span><span>${rsiTxt}</span></div><div class="row"><span>MACD</span><span>${macdTxt}</span></div><div class="row"><span>Bollinger</span><span>${bbTxt}</span></div>`;
+  const lvRow=(c,cls)=>`<div class="row"><span class="${cls}"><b>${nf.format(c.v)} F</b></span><span class="st">${pct((c.v/last-1)*100)} · ${c.n} contact${c.n>1?'s':''}</span></div>`;
+  $('taLv').innerHTML=`<h2>Supports et résistances</h2><p class="st">Niveaux où le cours a souvent rebondi ou buté sur les 12 derniers mois. Dernier cours : <b>${nf.format(last)} F</b>.</p><div class="lab">Résistances</div>${lv.res.map(c=>lvRow(c,'dn')).join('')||'<p class="st">Aucune au-dessus du cours.</p>'}<div class="lab" style="margin-top:10px">Supports</div>${lv.sup.map(c=>lvRow(c,'up')).join('')||'<p class="st">Aucun sous le cours.</p>'}`})
+  .catch(()=>{$('taSum').innerHTML='<p class="st">Le module de graphiques n\'a pas pu se charger.</p>'})}
+const trKey=()=>'trace:'+taSym;const getTr=()=>{try{return JSON.parse(localStorage.getItem(trKey())||'[]')}catch(e){return[]}};const setTr=a=>{try{localStorage.setItem(trKey(),JSON.stringify(a))}catch(e){}};
+function drawSaved(){for(const t of getTr()){if(t.type==='h')TA.price.createPriceLine({price:t.p,color:'#7A5C99',lineWidth:2,title:'Ma ligne'});else TA.main.addLineSeries({color:'#7A5C99',lineWidth:2,priceLineVisible:false,lastValueVisible:false}).setData([{time:t.a.t,value:t.a.p},{time:t.b.t,value:t.b.p}].sort((x,y)=>x.time<y.time?-1:1))}}
+function onTaClick(pr){if(!drawMode||!pr.point||!pr.time)return;const p=TA.price.coordinateToPrice(pr.point.y);const t=typeof pr.time==='string'?pr.time:`${pr.time.year}-${String(pr.time.month).padStart(2,'0')}-${String(pr.time.day).padStart(2,'0')}`;
+  if(drawMode==='h'){setTr([...getTr(),{type:'h',p}]);drawMode=null;$('drawMsg').textContent='';taDraw();return}
+  drawPts.push({t,p});if(drawPts.length===1){$('drawMsg').textContent='Touche le second point de la ligne.';return}
+  if(drawPts[0].t===drawPts[1].t){drawPts.pop();return}
+  setTr([...getTr(),{type:'t',a:drawPts[0],b:drawPts[1]}]);drawPts=[];drawMode=null;$('drawMsg').textContent='';taDraw()}
+$('drawH').onclick=()=>{drawMode='h';drawPts=[];$('drawMsg').textContent='Touche le graphique au niveau de prix voulu.'};
+$('drawT').onclick=()=>{drawMode='t';drawPts=[];$('drawMsg').textContent='Touche le premier point de la ligne.'};
+$('drawClr').onclick=()=>{setTr([]);taDraw()};
+$('taSym').addEventListener('change',e=>{taSym=e.target.value;taLoad()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tp],[data-ti]');if(!b)return;if(b.dataset.tp){taPer=b.dataset.tp}else{taOn[b.dataset.ti]=!taOn[b.dataset.ti]}taInit();taDraw()});
+$('hTa').onclick=()=>{taSym=histSym;$('dlgHist').close();histSym=null;location.hash='#analyse';taInit();taLoad()};
+let taReady=false;function taEnter(){if(!Object.keys(Q).length)return;if(!taReady){taReady=true;taInit();taLoad()}else taDraw()}
+
+function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
+  if(ok==='analyse')setTimeout(taEnter,50);
   if(ok==='portefeuille')requestAnimationFrame(()=>line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.'))}
 addEventListener('hashchange',route);
 
@@ -647,7 +729,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund()])).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund()])).then(()=>{if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 }
 </script>
 </body>
