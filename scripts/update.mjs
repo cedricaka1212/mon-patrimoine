@@ -216,7 +216,16 @@ async function dividendReminders(positions) {
 async function fundamentals(bq) {
   const list = pdfRows(await get(BASE + '/fr/bulletins-officiels-de-la-cote'));
   if (!list.length) throw new Error('liste des BOC vide');
-  const boc = list.sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
+  let boc = list.sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
+  // La liste du site est parfois en retard sur les PDF déjà en ligne : on essaie l'adresse habituelle des jours suivants.
+  const MOISF = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+  for (let k = 0; k <= 6; k++) {
+    const dt = new Date(now.getTime() - k * 864e5); if ([0, 6].includes(dt.getUTCDay())) continue;
+    const iso = dt.toISOString().slice(0, 10); if (boc.d && iso <= boc.d) break;
+    const url = `${BASE}/sites/default/files/boc_${iso.replace(/-/g, '')}.pdf`;
+    try { const r = await fetch(url, { method: 'HEAD', headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } });
+      if (r.ok && /pdf/i.test(r.headers.get('content-type') || '')) { boc = { url, d: iso, title: `Bulletin Officiel de la Cote du ${dt.getUTCDate()} ${MOISF[dt.getUTCMonth()]} ${dt.getUTCFullYear()}` }; console.log('BOC trouvé hors liste : ' + url); break; } } catch (e) {}
+  }
   { const f = 'docs/data/fundamentals.json'; if (existsSync(f) && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && !(now.getUTCHours() >= 15 && now.getUTCHours() < 18)) { try { if (JSON.parse(readFileSync(f, 'utf8')).boc?.url === boc.url) { console.log('BOC déjà à jour : ' + boc.title); return; } } catch (e) {} } }
   const buf = Buffer.from(await (await fetch(boc.url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
   writeFileSync('/tmp/boc.pdf', buf);
