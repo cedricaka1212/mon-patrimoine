@@ -100,7 +100,8 @@ dialog#dlgTx{width:min(1000px,96vw)}
 .ov{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
 @media(max-width:860px){.ov{grid-template-columns:minmax(0,1fr)}}
 .dots{font-size:17px;display:flex;align-items:center;gap:6px}.dots i{width:11px;height:11px;border-radius:50%;background:var(--car)}.dots i:nth-child(2){background:#D4A017}.dots i:nth-child(3){background:var(--pru);margin-right:8px}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tile{background:var(--soft);border-radius:14px;padding:12px;text-align:center}
 .tile span{display:block;font-size:13px;color:var(--mut)}.tile b{display:block;font-size:clamp(16px,2.6vw,22px);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:420px){.tiles{grid-template-columns:minmax(0,1fr)}}
@@ -172,7 +173,7 @@ input,select,textarea,button{background:var(--card)}
 <section class="band" style="padding-top:20px;padding-bottom:0"><div class="in ov">
   <div class="box">
     <h2 class="dots"><i></i><i></i><i></i>Mon portefeuille, vue d'ensemble</h2>
-    <div class="tiles"><div class="tile"><span>Valeur totale</span><b id="total">…</b></div><div class="tile"><span>Performance</span><b id="tPerf">—</b></div><div class="tile"><span>Dividendes nets</span><b id="tDiv">—</b></div></div>
+    <div class="tiles"><div class="tile"><span>Valeur totale</span><b id="total">…</b></div><div class="tile"><span>Performance</span><b id="tPerf">—</b></div><div class="tile"><span>Dividendes nets</span><b id="tDiv">—</b></div><div class="tile click" id="tCashT" title="Gérer le compte espèces"><span>Liquidités</span><b id="tCash">—</b></div></div>
     <div class="fig" id="histFig" style="margin-top:14px;min-height:200px"><svg id="hist" role="img" aria-label="Évolution du patrimoine"></svg></div>
     <div id="topPos"></div>
     <div class="kpis" id="kpis" style="margin-top:10px;font-size:14px"></div>
@@ -191,7 +192,7 @@ input,select,textarea,button{background:var(--card)}
   </div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="in"><div class="box">
-  <div class="top"><h2>Positions</h2><span class="acts"><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
+  <div class="top"><h2>Positions</h2><span class="acts"><button id="cashBtn">Compte espèces</button><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
   <div class="chips" id="chips"></div><div id="posWrap"></div>
 </div></div></section>
 </div>
@@ -317,8 +318,17 @@ input,select,textarea,button{background:var(--card)}
 <dialog id="dlgTx"><form class="f" id="fTx">
   <h2 class="full" id="txT">Opérations</h2>
   <div class="full scroll" id="txRows"></div>
+  <label class="full acts st"><input type="checkbox" id="txCash" checked style="width:auto;min-height:0"> Mettre à jour mon compte espèces (achats débités, ventes et dividendes crédités)</label>
   <p class="full st" id="txMsg"></p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelTx">Annuler</button><button class="pri">Enregistrer dans mon portefeuille</button></div>
+</form></dialog>
+<dialog id="dlgCash"><form class="f" id="fCash">
+  <h2 class="full">Compte espèces</h2>
+  <p class="full">Solde actuel : <b id="cashBal">—</b></p>
+  <label>Opération<select name="op"><option value="dep">Dépôt (versement)</option><option value="wd">Retrait</option><option value="set">Corriger le solde</option></select></label>
+  <label>Montant (F CFA)<input name="amt" type="number" step="any" required></label>
+  <p class="full st">Le compte espèces est aussi mis à jour automatiquement quand tu enregistres une opération : achat, vente ou dividende.</p>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelCash">Annuler</button><button class="pri">Valider</button></div>
 </form></dialog>
 <dialog id="dlgHist"><div style="padding:22px">
   <div class="top"><h2 id="hT"></h2><button class="ghost" id="closeHist">Fermer</button></div>
@@ -365,7 +375,8 @@ async function loadAll(){
   render()}
 async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=today();chk(await sb.from('snapshots').upsert({user_id:uid,d,v},{onConflict:'user_id,d'}));const s=S.snap.find(x=>x.d===d);s?s.v=v:S.snap.push({d,v})}
 
-function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;c+=cost(p);g+=gain(p);by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
+const isCash=p=>(p.symbol||'')==='CASH';
+function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;if(!isCash(p)){c+=cost(p);g+=gain(p)}by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
 
 function render(){renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead()}
 function renderPf(){const t=totals(),pos=S.pos;
@@ -400,7 +411,7 @@ function renderPos(t){const used=[...new Set(S.pos.map(p=>p.cls))];
   if(!S.pos.length){$('posWrap').innerHTML='<div class="empty"><p>Votre portefeuille est vide.</p><button class="pri" data-act="add">Ajouter ma première position</button></div>';return}
   const list=S.pos.filter(p=>filter==='all'||p.cls===filter).sort((a,b)=>val(b)-val(a));
   $('posWrap').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Actif</th><th class="num">Quantité</th><th class="num">PRU</th><th class="num">Cours</th><th class="num">Valeur</th><th class="num">+/- value</th><th class="num">Poids</th><th></th></tr></thead><tbody>`+
-  list.map(p=>{const x=pxOf(p),v=val(p),g=gain(p),c=cost(p),gp=c?g/c*100:0,u=x.cur==='XOF'?'':' '+x.cur;
+  list.map(p=>{if(isCash(p))return `<tr><td><b>${esc(p.name)}</b><small>Liquidités</small></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"><b>${F(val(p))}</b></td><td class="num"></td><td class="num">${t.v?nf2.format(val(p)/t.v*100):0}&nbsp;%</td><td><button class="ghost" onclick="document.getElementById('cashBtn').click()">Gérer</button></td></tr>`;const x=pxOf(p),v=val(p),g=gain(p),c=cost(p),gp=c?g/c*100:0,u=x.cur==='XOF'?'':' '+x.cur;
     const cours=x.auto?`${nf2.format(x.px)}${esc(u)}<small class="${x.var>=0?'up':'dn'}">${x.var!=null?pct(+x.var):''} auto</small>`:`<input class="px" type="number" step="any" aria-label="Cours de ${esc(p.name)}" data-px="${esc(p.id)}" value="${esc(p.px??'')}">`;
     return `<tr><td><b>${esc(p.name)}</b><small>${esc(p.symbol||'')}${p.symbol?' · ':''}${esc((CLS[p.cls]||CLS.aut).l)}</small></td><td class="num">${nf2.format(p.qty)}</td><td class="num">${nf2.format(p.pru)}${esc(u)}</td><td class="num">${cours}</td><td class="num"><b>${F(v)}</b></td><td class="num ${g>=0?'up':'dn'}">${sgn(g)}<small>${pct(gp)}</small></td><td class="num">${t.v?nf2.format(v/t.v*100):0}&nbsp;%</td><td><button class="ghost" data-edit="${esc(p.id)}">Modifier</button></td></tr>`}).join('')+'</tbody></table></div>'}
 
@@ -578,6 +589,7 @@ async function applyTx(r){const q=Q[r.symbol]||{};let p=S.pos.find(x=>(x.symbol|
   else if(r.kind==='sell'){const sq=Math.min(r.qty,qty);upd.qty=qty-sq;upd.realized=(+p.realized||0)+sq*r.price-r.fees-sq*pru;amount=r.qty*r.price-r.fees}
   else{amount=r.amount??(r.qty*r.price-r.fees);upd.div=(+p.div||0)+amount}
   const row=chk(await sb.from('positions').update(upd).eq('id',p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);
+  if($('txCash').checked&&amount)await cashAdd(amount);
   const t=chk(await sb.from('transactions').insert({position_id:p.id,kind:r.kind,d:r.d,symbol:r.symbol,name:p.name,qty:r.qty,price:r.price,fees:r.fees,amount,note:r.order?'Ordre '+r.order:null}).select().single());TX.unshift(t)}
 
 // ---------- Benchmark BRVM Composite ----------
@@ -670,8 +682,8 @@ function renderTicker(){const b=Object.values(Q).filter(x=>x.market==='BRVM').so
   const one=b.map(x=>`<span><b style="color:var(--acc)">${esc(x.symbol)}</b> ${nf.format(x.close)} F <b class="${+x.var>0?'up':+x.var<0?'dn':''}">${+x.var>0?'▲':+x.var<0?'▼':''}${nf2.format(Math.abs(+x.var||0))}%</b></span>`).join('');$('ticker').innerHTML=one+one}
 function renderOverview(){const t=totals();const gp=t.c?t.g/t.c*100:0;
   $('tPerf').textContent=S.pos.length?pct(gp):'—';$('tPerf').className=gp>=0?'up':'dn';
-  $('tDiv').textContent=S.pos.length?F(S.pos.reduce((a,p)=>a+(+p.div||0)*rate(pxOf(p).cur),0)):'—';
-  const list=[...S.pos].sort((a,b)=>val(b)-val(a)).slice(0,6);
+  $('tCash').textContent=cashPos()?F(+cashPos().qty):'—';$('tDiv').textContent=S.pos.length?F(S.pos.filter(p=>!isCash(p)).reduce((a,p)=>a+(+p.div||0)*rate(pxOf(p).cur),0)):'—';
+  const list=S.pos.filter(p=>!isCash(p)).sort((a,b)=>val(b)-val(a)).slice(0,6);
   $('topPos').innerHTML=list.map(p=>{const c=cost(p),g=gain(p),gpp=c?g/c*100:0;return `<div class="prow"><span><b>${esc(p.symbol||'')}</b><span class="st">${esc(p.name)}</span></span><b class="${gpp>=0?'up':'dn'}">${pct(gpp)}</b></div>`}).join('')+(S.pos.length>6?`<p class="st" style="margin:6px 0 0"><a href="#positions" onclick="document.getElementById('posWrap').scrollIntoView({behavior:'smooth'});return false">Voir les ${S.pos.length} positions</a></p>`:'');
   const s=sessData();if(!s.d){$('sessCard').innerHTML='<p class="st">La séance du jour apparaîtra après le passage du robot.</p>';return}
   const i=Q.BRVMC;
@@ -805,6 +817,17 @@ function renderEm(){const A=(EM&&EM.auctions)||[];$('emUpd').textContent=EM&&EM.
   const t=today();const list=A.filter(a=>emC==='all'||(emC==='oat'?a.oat:a.country===emC));
   $('emList').innerHTML=list.length?`<table class="stack"><thead><tr><th>Date</th><th>Pays</th><th>Titres</th><th>Montant</th><th>Statut</th><th></th></tr></thead><tbody>`+list.map(a=>`<tr><td><b>${a.d?esc(new Date(a.d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:'numeric'})):'—'}</b></td><td>${esc(a.country||'UEMOA')}</td><td>${[a.bat?'BAT':'',a.oat?'OAT'+(a.maturities&&a.maturities.length?' '+a.maturities.join(', ')+' ans':''):''].filter(Boolean).join(' + ')}</td><td>${esc(a.amount||'—')}</td><td class="${a.d>=t?'up':'st'}">${a.d>=t?'À venir':'Passée'}</td><td>${/^https:\/\//.test(a.url||'')?`<a href="${esc(a.url)}" target="_blank" rel="noopener">Avis</a>`:''}</td></tr>`).join('')+'</tbody></table>':'<p class="st">Les émissions apparaîtront après le prochain passage du robot.</p>'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(b){emC=b.dataset.em;renderEm()}});
+
+
+// ---------- Compte espèces ----------
+const cashPos=()=>S.pos.find(isCash);
+async function cashAdd(delta,setTo){let c=cashPos();
+  if(!c){c=chk(await sb.from('positions').insert({name:'Compte espèces SGI',symbol:'CASH',cls:'liq',qty:0,pru:1,px:1,cur:'XOF',div:0}).select().single());S.pos.push(c)}
+  const q=setTo!=null?setTo:(+c.qty||0)+delta;const row=chk(await sb.from('positions').update({qty:q,pru:1,px:1}).eq('id',c.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
+$('cashBtn').onclick=$('tCashT').onclick=()=>{const c=cashPos();$('cashBal').textContent=F(c?+c.qty:0);$('fCash').amt.value='';$('dlgCash').showModal()};
+$('cancelCash').onclick=()=>$('dlgCash').close();
+$('fCash').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,a=+f.amt.value||0;$('dlgCash').close();
+  await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a:null);await snapshot();render();toast('Compte espèces : '+F(+cashPos().qty))});
 
 function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
