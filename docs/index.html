@@ -181,6 +181,8 @@ input,select,textarea,button{background:var(--card)}
   <div class="box sesscard" id="sessCard"></div>
 </div></section>
 <section class="band"><div class="in grid">
+  <div class="box"><div class="top"><h2>Mes comptes</h2><button id="addAcc">Ajouter un compte</button></div><div id="accList2"></div></div>
+  <div class="box" id="goalBox"></div>
   <div class="box"><h2>Répartition par classe d'actifs</h2><div class="alloc"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Répartition"></svg><div id="legend"></div></div></div>
   <div class="box" style="grid-column:1/-1"><div class="top"><h2>Ma performance face au BRVM Composite</h2><span class="st" id="benchD"></span></div><div class="kpis" id="benchK" style="margin-bottom:8px"></div><div class="fig" id="benchFig" style="min-height:260px"><svg id="benchSvg" role="img" aria-label="Performance comparée"></svg></div><p class="st">Rendement quotidien de tes actions BRVM (hors apports et retraits), comparé à l'indice, base 100 au premier jour commun.</p></div>
   <div class="box" style="grid-column:1/-1"><div class="top"><h2>Journal des opérations</h2></div><div id="txList"></div></div>
@@ -285,10 +287,11 @@ input,select,textarea,button{background:var(--card)}
   <label>Prix de revient unitaire<input name="pru" type="number" step="any" required></label>
   <label>Cours manuel (si pas de code)<input name="px" type="number" step="any"></label>
   <label>Devise<select name="cur"><option value="XOF">F CFA</option><option value="EUR">EUR</option><option value="USD">USD</option></select></label>
+  <label class="full">Compte<input name="account" list="accList" placeholder="FGI, Daba Finance, Djamo…"></label>
   <label class="full">Dividendes / coupons reçus (total)<input name="div" type="number" step="any" value="0"></label>
   <div class="full acts" style="justify-content:space-between"><button type="button" class="ghost" id="delPos" style="color:var(--car)">Supprimer</button><span class="acts"><button type="button" id="cancelPos">Annuler</button><button class="pri">Enregistrer</button></span></div>
 </form></dialog>
-<datalist id="symList"></datalist>
+<datalist id="symList"></datalist><datalist id="accList"></datalist>
 
 <dialog id="dlgAl"><form class="f" id="fAl">
   <h2 class="full">Nouvelle alerte de prix</h2>
@@ -325,6 +328,7 @@ input,select,textarea,button{background:var(--card)}
 <dialog id="dlgCash"><form class="f" id="fCash">
   <h2 class="full">Compte espèces</h2>
   <p class="full">Solde actuel : <b id="cashBal">—</b></p>
+  <label class="full">Compte<input name="acc" list="accList" value="FGI"></label>
   <label>Opération<select name="op"><option value="dep">Dépôt (versement)</option><option value="wd">Retrait</option><option value="set">Corriger le solde</option></select></label>
   <label>Montant (F CFA)<input name="amt" type="number" step="any" required></label>
   <p class="full st">Le compte espèces est aussi mis à jour automatiquement quand tu enregistres une opération : achat, vente ou dividende.</p>
@@ -378,12 +382,12 @@ async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=tod
 const isCash=p=>(p.symbol||'')==='CASH';
 function totals(){let v=0,c=0,g=0;const by={};for(const p of S.pos){const x=val(p);v+=x;if(!isCash(p)){c+=cost(p);g+=gain(p)}by[p.cls]=(by[p.cls]||0)+x}return{v,c,g,by}}
 
-function render(){renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead()}
+function render(){renderPf();renderMySess();renderMkt();renderAlerts();renderTicker();renderOverview();renderSessHead();renderAcc()}
 function renderPf(){const t=totals(),pos=S.pos;
   $('total').textContent=F(t.v);
   const prev=[...S.snap].reverse().find(s=>s.d<today());const ch=prev?t.v-prev.v:null;const gp=t.c?t.g/t.c*100:0;
   $('kpis').innerHTML=pos.length?`<span>Plus-value latente et revenus <b class="${t.g>=0?'up':'dn'}">${sgn(t.g)} (${pct(gp)})</b></span><span>Montant investi <b>${F(t.c)}</b></span>`+(()=>{if(typeof nextDiv!=='function'||!DIVS.length)return '';const x=nextDiv(true);return x?`<span>Prochain dividende <b>${esc(x.symbol||x.name)} le ${esc(new Date(x.ex_date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))}</b></span>`:''})()+(ch!=null?`<span>Depuis le ${esc(new Date(prev.d+'T12:00').toLocaleDateString('fr-FR'))} <b class="${ch>=0?'up':'dn'}">${sgn(ch)}</b></span>`:''):'<span>Ajoutez vos positions pour voir votre patrimoine.</span>';
-  line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.');drawDonut(t);renderPos(t);if(typeof renderOverview==='function')renderOverview();$('usd').value=S.cfg.usd}
+  line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.');drawDonut(t);renderPos(t);if(typeof renderOverview==='function')renderOverview();if(typeof renderAcc==='function')renderAcc();$('usd').value=S.cfg.usd}
 
 function line(s,sn,emptyMsg){const W=s.clientWidth,H=s.clientHeight;if(!W)return;
   if(sn.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="${W<520?13:15}">${esc(emptyMsg)}</text>`;return}
@@ -411,9 +415,9 @@ function renderPos(t){const used=[...new Set(S.pos.map(p=>p.cls))];
   if(!S.pos.length){$('posWrap').innerHTML='<div class="empty"><p>Votre portefeuille est vide.</p><button class="pri" data-act="add">Ajouter ma première position</button></div>';return}
   const list=S.pos.filter(p=>filter==='all'||p.cls===filter).sort((a,b)=>val(b)-val(a));
   $('posWrap').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Actif</th><th class="num">Quantité</th><th class="num">PRU</th><th class="num">Cours</th><th class="num">Valeur</th><th class="num">+/- value</th><th class="num">Poids</th><th></th></tr></thead><tbody>`+
-  list.map(p=>{if(isCash(p))return `<tr><td><b>${esc(p.name)}</b><small>Liquidités</small></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"><b>${F(val(p))}</b></td><td class="num"></td><td class="num">${t.v?nf2.format(val(p)/t.v*100):0}&nbsp;%</td><td><button class="ghost" onclick="document.getElementById('cashBtn').click()">Gérer</button></td></tr>`;const x=pxOf(p),v=val(p),g=gain(p),c=cost(p),gp=c?g/c*100:0,u=x.cur==='XOF'?'':' '+x.cur;
+  list.map(p=>{if(isCash(p))return `<tr><td><b>${esc(p.name)}</b><small>Liquidités · ${esc(accOf(p))}</small></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"><b>${F(val(p))}</b></td><td class="num"></td><td class="num">${t.v?nf2.format(val(p)/t.v*100):0}&nbsp;%</td><td><button class="ghost" onclick="document.getElementById('cashBtn').click()">Gérer</button></td></tr>`;const x=pxOf(p),v=val(p),g=gain(p),c=cost(p),gp=c?g/c*100:0,u=x.cur==='XOF'?'':' '+x.cur;
     const cours=x.auto?`${nf2.format(x.px)}${esc(u)}<small class="${x.var>=0?'up':'dn'}">${x.var!=null?pct(+x.var):''} auto</small>`:`<input class="px" type="number" step="any" aria-label="Cours de ${esc(p.name)}" data-px="${esc(p.id)}" value="${esc(p.px??'')}">`;
-    return `<tr><td><b>${esc(p.name)}</b><small>${esc(p.symbol||'')}${p.symbol?' · ':''}${esc((CLS[p.cls]||CLS.aut).l)}</small></td><td class="num">${nf2.format(p.qty)}</td><td class="num">${nf2.format(p.pru)}${esc(u)}</td><td class="num">${cours}</td><td class="num"><b>${F(v)}</b></td><td class="num ${g>=0?'up':'dn'}">${sgn(g)}<small>${pct(gp)}</small></td><td class="num">${t.v?nf2.format(v/t.v*100):0}&nbsp;%</td><td><button class="ghost" data-edit="${esc(p.id)}">Modifier</button></td></tr>`}).join('')+'</tbody></table></div>'}
+    return `<tr><td><b>${esc(p.name)}</b><small>${esc(p.symbol||'')}${p.symbol?' · ':''}${esc((CLS[p.cls]||CLS.aut).l)} · ${esc(accOf(p))}</small></td><td class="num">${nf2.format(p.qty)}</td><td class="num">${nf2.format(p.pru)}${esc(u)}</td><td class="num">${cours}</td><td class="num"><b>${F(v)}</b></td><td class="num ${g>=0?'up':'dn'}">${sgn(g)}<small>${pct(gp)}</small></td><td class="num">${t.v?nf2.format(v/t.v*100):0}&nbsp;%</td><td><button class="ghost" data-edit="${esc(p.id)}">Modifier</button></td></tr>`}).join('')+'</tbody></table></div>'}
 
 let SESS=null,sessDates=[];
 function topBox(arr,lab,f){return `<div class="box"><h2>${lab}</h2>${arr.map(x=>`<div class="row click" data-sym="${esc(x.symbol)}" style="cursor:pointer"><span><b>${esc(x.symbol)}</b> <span class="st">${esc((x.name||'').slice(0,26))}</span></span><span class="num ${f(x).cls}">${f(x).t}</span></div>`).join('')||'<p class="st">Aucun</p>'}</div>`}
@@ -452,9 +456,9 @@ function renderAlerts(){const w=$('alerts');if(!S.al.length){w.innerHTML='<p cla
 
 const fPos=$('fPos');fPos.cls.innerHTML=Object.entries(CLS).map(([k,c])=>`<option value="${k}">${c.l}</option>`).join('');
 function openPos(id){editId=id;const p=S.pos.find(x=>x.id===id)||{name:'',symbol:'',cls:'act',qty:'',pru:'',px:'',cur:'XOF',div:0};
-  for(const k of['name','symbol','cls','qty','pru','px','cur','div'])fPos[k].value=p[k]??'';$('dlgPosT').textContent=id?'Modifier la position':'Nouvelle position';$('delPos').hidden=!id;$('dlgPos').showModal()}
+  for(const k of['name','symbol','cls','qty','pru','px','cur','div','account'])fPos[k].value=p[k]??'';$('dlgPosT').textContent=id?'Modifier la position':'Nouvelle position';$('delPos').hidden=!id;$('dlgPos').showModal()}
 fPos.symbol.addEventListener('change',()=>{const q=Q[fPos.symbol.value.trim().toUpperCase()];if(q){if(!fPos.name.value)fPos.name.value=q.name||q.symbol;fPos.cur.value=q.cur;fPos.cls.value=q.market==='CRYPTO'?'cry':'act'}});
-fPos.addEventListener('submit',async e=>{e.preventDefault();const o={name:fPos.name.value.trim(),symbol:fPos.symbol.value.trim().toUpperCase()||null,cls:fPos.cls.value,qty:+fPos.qty.value,pru:+fPos.pru.value,px:fPos.px.value===''?null:+fPos.px.value,cur:fPos.cur.value,div:+fPos.div.value||0};
+fPos.addEventListener('submit',async e=>{e.preventDefault();const o={name:fPos.name.value.trim(),symbol:fPos.symbol.value.trim().toUpperCase()||null,cls:fPos.cls.value,qty:+fPos.qty.value,pru:+fPos.pru.value,px:fPos.px.value===''?null:+fPos.px.value,cur:fPos.cur.value,div:+fPos.div.value||0,account:fPos.account.value.trim()||null};if(!o.account&&!S.pos.some(p=>'account' in p))delete o.account;
   $('dlgPos').close();const r=editId?await sb.from('positions').update(o).eq('id',editId).select().single():await sb.from('positions').insert(o).select().single();const row=chk(r);
   const i=S.pos.findIndex(x=>x.id===row.id);i<0?S.pos.push(row):S.pos[i]=row;await snapshot();render();toast('Position enregistrée')});
 $('cancelPos').onclick=()=>$('dlgPos').close();
@@ -589,7 +593,7 @@ async function applyTx(r){const q=Q[r.symbol]||{};let p=S.pos.find(x=>(x.symbol|
   else if(r.kind==='sell'){const sq=Math.min(r.qty,qty);upd.qty=qty-sq;upd.realized=(+p.realized||0)+sq*r.price-r.fees-sq*pru;amount=r.qty*r.price-r.fees}
   else{amount=r.amount??(r.qty*r.price-r.fees);upd.div=(+p.div||0)+amount}
   const row=chk(await sb.from('positions').update(upd).eq('id',p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);
-  if($('txCash').checked&&amount)await cashAdd(amount);
+  if($('txCash').checked&&amount)await cashAdd(amount,null,accOf(p));
   const t=chk(await sb.from('transactions').insert({position_id:p.id,kind:r.kind,d:r.d,symbol:r.symbol,name:p.name,qty:r.qty,price:r.price,fees:r.fees,amount,note:r.order?'Ordre '+r.order:null}).select().single());TX.unshift(t)}
 
 // ---------- Benchmark BRVM Composite ----------
@@ -682,7 +686,7 @@ function renderTicker(){const b=Object.values(Q).filter(x=>x.market==='BRVM').so
   const one=b.map(x=>`<span><b style="color:var(--acc)">${esc(x.symbol)}</b> ${nf.format(x.close)} F <b class="${+x.var>0?'up':+x.var<0?'dn':''}">${+x.var>0?'▲':+x.var<0?'▼':''}${nf2.format(Math.abs(+x.var||0))}%</b></span>`).join('');$('ticker').innerHTML=one+one}
 function renderOverview(){const t=totals();const gp=t.c?t.g/t.c*100:0;
   $('tPerf').textContent=S.pos.length?pct(gp):'—';$('tPerf').className=gp>=0?'up':'dn';
-  $('tCash').textContent=cashPos()?F(+cashPos().qty):'—';$('tDiv').textContent=S.pos.length?F(S.pos.filter(p=>!isCash(p)).reduce((a,p)=>a+(+p.div||0)*rate(pxOf(p).cur),0)):'—';
+  $('tCash').textContent=S.pos.some(isCash)?F(S.pos.filter(isCash).reduce((a,p)=>a+val(p),0)):'—';$('tDiv').textContent=S.pos.length?F(S.pos.filter(p=>!isCash(p)).reduce((a,p)=>a+(+p.div||0)*rate(pxOf(p).cur),0)):'—';
   const list=S.pos.filter(p=>!isCash(p)).sort((a,b)=>val(b)-val(a)).slice(0,6);
   $('topPos').innerHTML=list.map(p=>{const c=cost(p),g=gain(p),gpp=c?g/c*100:0;return `<div class="prow"><span><b>${esc(p.symbol||'')}</b><span class="st">${esc(p.name)}</span></span><b class="${gpp>=0?'up':'dn'}">${pct(gpp)}</b></div>`}).join('')+(S.pos.length>6?`<p class="st" style="margin:6px 0 0"><a href="#positions" onclick="document.getElementById('posWrap').scrollIntoView({behavior:'smooth'});return false">Voir les ${S.pos.length} positions</a></p>`:'');
   const s=sessData();if(!s.d){$('sessCard').innerHTML='<p class="st">La séance du jour apparaîtra après le passage du robot.</p>';return}
@@ -820,14 +824,32 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(b
 
 
 // ---------- Compte espèces ----------
-const cashPos=()=>S.pos.find(isCash);
-async function cashAdd(delta,setTo){let c=cashPos();
-  if(!c){c=chk(await sb.from('positions').insert({name:'Compte espèces SGI',symbol:'CASH',cls:'liq',qty:0,pru:1,px:1,cur:'XOF',div:0}).select().single());S.pos.push(c)}
+const cashPos=(acc='FGI')=>S.pos.find(p=>isCash(p)&&accOf(p)===acc);
+async function cashAdd(delta,setTo,acc='FGI'){let c=cashPos(acc);
+  if(!c){c=chk(await sb.from('positions').insert({name:acc==='FGI'?'Compte espèces FGI':acc,symbol:'CASH',cls:'liq',qty:0,pru:1,px:1,cur:'XOF',div:0,...(S.pos.some(p=>'account' in p)?{account:acc}:{})}).select().single());S.pos.push(c)}
   const q=setTo!=null?setTo:(+c.qty||0)+delta;const row=chk(await sb.from('positions').update({qty:q,pru:1,px:1}).eq('id',c.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
-$('cashBtn').onclick=$('tCashT').onclick=()=>{const c=cashPos();$('cashBal').textContent=F(c?+c.qty:0);$('fCash').amt.value='';$('dlgCash').showModal()};
+$('cashBtn').onclick=$('tCashT').onclick=()=>{$('fCash').acc.value='FGI';const c=cashPos();$('cashBal').textContent=F(c?+c.qty:0);$('fCash').amt.value='';$('dlgCash').showModal()};
 $('cancelCash').onclick=()=>$('dlgCash').close();
 $('fCash').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,a=+f.amt.value||0;$('dlgCash').close();
-  await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a:null);await snapshot();render();toast('Compte espèces : '+F(+cashPos().qty))});
+  const acc=f.acc.value.trim()||'FGI';if(acc!=='FGI'&&!S.pos.some(p=>'account' in p)){toast('Exécute d\'abord le fichier SQL v5 dans Supabase');return}await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a:null,acc);await snapshot();render();toast(acc+' : '+F(+cashPos(acc).qty))});
+
+
+// ---------- Comptes et épargne de sécurité ----------
+const ACC_PRESET=['FGI','Daba Finance','Djamo','Wave','Orange Money','MTN MoMo'];
+const accOf=p=>p.account||(isCash(p)||['act','obl'].includes(p.cls)?'FGI':'Autres');
+function accounts(){const m={};for(const p of S.pos){const a=accOf(p);(m[a]||={name:a,v:0,cash:0,n:0});m[a].v+=val(p);if(isCash(p))m[a].cash+=val(p);else m[a].n++}return Object.values(m).sort((a,b)=>b.v-a.v)}
+function renderAcc(){const A=accounts(),t=totals().v||1;
+  $('accList').innerHTML=[...new Set([...ACC_PRESET,...A.map(a=>a.name)])].map(a=>`<option value="${esc(a)}">`).join('');
+  $('accList2').innerHTML=A.length?A.map((a,i)=>{const c=['#E07B2E','#6B6B2A','#2E7D6B','#D4A017','#8E4A22','#A47148'][i%6];return `<div class="row"><span><span class="sw" style="background:${c}"></span><b>${esc(a.name)}</b> <span class="st">${a.n?a.n+' placement'+(a.n>1?'s':''):''}${a.n&&a.cash?' · ':''}${a.cash?'espèces '+short(a.cash):''}</span></span><span class="num"><b>${F(a.v)}</b> · ${nf.format(a.v/t*100)}&nbsp;%</span><div class="bar"><i style="width:${a.v/t*100}%;background:${c}"></i></div></div>`}).join(''):'<p class="st">Ajoute tes comptes : FGI, Daba Finance, Djamo…</p>';
+  const sa=S.cfg.safety_account||'Djamo',me=+S.cfg.monthly_expenses||0,gm=+S.cfg.goal_months||6;const have=(A.find(a=>a.name===sa)||{v:0}).v;
+  const target=me*gm,months=me?have/me:null,pc=target?Math.min(100,have/target*100):0;
+  $('goalBox').innerHTML=`<div class="top"><h2>Épargne de sécurité</h2><button class="ghost" id="goalEdit">Régler</button></div>`+(me?`<div class="big2">${nf2.format(months)} mois <span class="st" style="font-size:16px;font-weight:400">de dépenses couverts</span></div><div class="breadth"><i style="width:${pc}%;background:${pc>=100?'var(--pru)':'var(--acc)'}"></i></div><p class="st">${F(have)} sur ${esc(sa)} · objectif ${gm} mois soit ${F(target)}${pc>=100?' · objectif atteint ✓':' · il manque '+F(target-have)}</p>`:`<p class="st">Indique tes dépenses mensuelles et ton compte d'épargne de sécurité (${esc(sa)}) pour suivre combien de mois tu es couvert.</p>`)+
+  `<form id="fGoal" hidden class="acts" style="margin-top:10px"><label class="st">Dépenses / mois<input name="me" type="number" step="any" value="${esc(me||'')}"></label><label class="st">Objectif (mois)<input name="gm" type="number" step="1" value="${esc(gm)}"></label><label class="st">Compte<input name="sa" list="accList" value="${esc(sa)}"></label><button class="pri">Enregistrer</button></form>`}
+document.addEventListener('click',e=>{if(e.target.id==='goalEdit'){$('fGoal').hidden=!$('fGoal').hidden}
+  if(e.target.id==='addAcc'){$('fCash').acc.value='';$('fCash').op.value='set';$('cashBal').textContent='nouveau compte : indique son nom et son solde';$('fCash').amt.value='';$('dlgCash').showModal()}});
+document.addEventListener('submit',async e=>{if(e.target.id!=='fGoal')return;e.preventDefault();const f=e.target;
+  const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,monthly_expenses:+f.me.value||null,goal_months:+f.gm.value||6,safety_account:f.sa.value.trim()||'Djamo'},{onConflict:'user_id'}).select().single();
+  if(r.error){toast('Exécute d\'abord le fichier SQL v5 dans Supabase');return}S.cfg=r.data;renderAcc();toast('Objectif enregistré')});
 
 function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
