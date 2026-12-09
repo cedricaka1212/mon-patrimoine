@@ -331,6 +331,9 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
 .dscore ul{list-style:none;margin:6px 0 0;padding:0;font-size:12.5px}.dscore li{display:grid;grid-template-columns:auto 1fr auto;gap:8px;padding:2px 0;color:var(--mut)}.dscore li span:first-child{color:var(--ink)}.dscore li span:nth-child(2){text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dscore li i{font-style:normal;color:var(--acc);font-weight:700}
 .pj-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}.pj-f label{font-size:12px;color:var(--mut)}.pj-f input{min-height:38px;margin-top:3px}
 .pj-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}.pj-k div{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}.pj-k small{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.pj-k b{font-size:19px;font-weight:800}
+.obj{display:flex;gap:14px;align-items:center}.obj-g{width:170px;flex:none}.obj-t{display:flex;flex-direction:column;gap:3px}.obj-t>b{font-size:20px;font-weight:800}
+.obj-k div:nth-child(3){grid-column:1/-1}.obj-k div:nth-child(3) input{flex:1;width:70%}.obj-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0 4px}.obj-k div{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:9px 12px}.obj-k small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.obj-k b{font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}.obj-k input[type=range]{min-height:0;padding:0;accent-color:var(--acc);flex:1;background:transparent;border:0}
+@media(max-width:480px){.obj{flex-direction:column;align-items:stretch}.obj-g{width:200px;align-self:center}}
 </style>
 </head>
 <body>
@@ -362,6 +365,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
     <div class="chips hm-rng" id="hmRng"></div>
     <p class="st" id="hmSplit" style="margin:0 0 4px"></p><p class="st" style="margin:0 0 6px"><span class="sw" style="background:var(--acc)"></span>Patrimoine <span class="sw" style="background:var(--olive);margin-left:10px"></span>Apports cumulés (versements − retraits)</p><div class="fig" id="hmFig" style="min-height:230px"><svg id="hmSvg" role="img" aria-label="Évolution du patrimoine net"></svg><div class="hm-tip" id="hmTip" hidden></div></div>
   </div>
+  <div class="hcard" id="objCard"><div class="top"><h2>Mon objectif</h2></div><div id="objBody" style="margin-top:10px"></div></div>
   <div class="hm-kpis" id="hmKpis"></div>
   <div class="hcard" id="perfCard"><div class="top"><h2>Performance réelle</h2><div class="seg" id="pfSeg"><button data-pf="1m" aria-pressed="false">1M</button><button data-pf="ytd" aria-pressed="true">YTD</button><button data-pf="1a" aria-pressed="false">1A</button><button data-pf="all" aria-pressed="false">Origine</button></div></div>
     <div id="perfBody" style="margin-top:12px"></div>
@@ -652,6 +656,11 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <label class="full">Pourquoi ce titre ? (facultatif)<input name="note" placeholder="ex. rendement 8 %, décote sur valorisation"></label>
   <p class="full st" id="watchHint"></p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelWatch">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
+<dialog id="dlgObj"><form class="f" id="fObj"><h2 class="full">Mon objectif de patrimoine</h2>
+  <label>Objectif bas (F CFA)<input name="low" type="number" step="500000" required></label><label>Objectif haut (F CFA)<input name="high" type="number" step="500000"></label>
+  <label>Échéance<input name="due" type="date" required></label><label>Rendement annuel supposé (%)<input name="rate" type="number" step="1" min="0" max="30"></label>
+  <p class="full st">La trajectoire part de ton patrimoine du jour où tu fixes l'objectif. Les montants restent dans ta base privée.</p>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" class="ghost" id="objDel">Retirer</button><button type="button" id="cancelObj">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
 <dialog id="dlgPaste"><form class="f" id="fPaste"><h2 class="full">Coller une liste</h2>
   <p class="full st">Une ligne par opération : la date, le type (Versement, Retrait ou Dividendes) puis le montant. Exemple : <b>28/03/2025 Versement 99 000</b></p>
   <label class="full">Liste<textarea id="pasteTxt" rows="8" style="width:100%;font:inherit" required></textarea></label>
@@ -839,6 +848,32 @@ function renderProj(){const f=$('fPj');if(!f)return;pjDefaults();for(const b of 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pjh]');if(b){pjH=+b.dataset.pjh;renderProj()}});
 $('fPj').addEventListener('input',renderProj);
 new ResizeObserver(()=>renderProj()).observe($('pjSvg').parentElement);
+// ---------- Objectif de patrimoine (jauge) ----------
+function objCalc(o,V){const now=new Date(),due=new Date(o.due+'T12:00'),n=Math.max(0,(due.getFullYear()-now.getFullYear())*12+due.getMonth()-now.getMonth()+(due.getDate()>=now.getDate()?0:-1)),i=Math.pow(1+(o.rate||10)/100,1/12)-1,g=Math.pow(1+i,n);
+  const need=T=>n<=0?Math.max(0,T-V):Math.max(0,(T-V*g)*i/(g-1||1e-9));
+  const s0=new Date((o.start_d||today())+'T12:00'),tot=Math.max(1,due-s0),el=Math.min(1,Math.max(0,(now-s0)/tot)),exp=(+o.start_v||V)+(o.low-(+o.start_v||V))*el;
+  return{n,needL:need(o.low),needH:need(o.high),exp,gap:V-exp,pL:V/o.low,pH:V/o.high}}
+function renderObj(){const box=$('objBody');if(!box)return;const o=(S.cfg.targets||{}).obj,V=totals().v||0;
+  if(!o){box.innerHTML=`<p class="st">Fixe ton objectif de patrimoine : l'app suit ta progression, calcule l'apport mensuel nécessaire et te dit si tu es en avance ou en retard.</p><button class="pri" id="objEdit">Définir mon objectif</button>`;return}
+  const c=objCalc(o,V),R=64,A=Math.PI*R,pc=Math.min(1,c.pH),pl=Math.min(1,o.low/o.high),pt=(a)=>[80-R*Math.cos(Math.PI*a),80-R*Math.sin(Math.PI*a)];const [ex,ey]=pt(pc),[lx,ly]=pt(pl);
+  const dueTxt=new Date(o.due+'T12:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  box.innerHTML=`<div class="obj">
+   <svg viewBox="0 0 160 92" class="obj-g" aria-label="Progression vers l'objectif"><path d="M16 80 A64 64 0 0 1 144 80" fill="none" stroke="var(--line)" stroke-width="11" stroke-linecap="round"/>
+    <path d="M16 80 A64 64 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="var(--acc)" stroke-width="11" stroke-linecap="round"/>
+    <line x1="${lx.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${(80+(lx-80)*0.72).toFixed(1)}" y2="${(80+(ly-80)*0.72).toFixed(1)}" stroke="var(--ink)" stroke-width="2"/>
+    <text x="80" y="66" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">${Math.round(c.pL*100)} %</text><text x="80" y="82" text-anchor="middle" font-size="8.5" fill="currentColor" opacity=".65">de ${short(o.low)} F</text></svg>
+   <div class="obj-t"><b>${short(V)} F <span class="st">/ ${short(o.low)} – ${short(o.high)} F</span></b><span class="st">Échéance ${esc(dueTxt)} · ${c.n} mois</span>
+    <span class="${c.gap>=0?'up':'dn'}"><b>${c.gap>=0?'En avance':'En retard'} de ${short(Math.abs(c.gap))} F</b> sur la trajectoire</span></div></div>
+   <div class="obj-k"><div><small>Apport / mois pour ${short(o.low)}</small><b>${c.needL?short(c.needL)+' F':'atteint ✓'}</b></div><div><small>Apport / mois pour ${short(o.high)}</small><b>${c.needH?short(c.needH)+' F':'atteint ✓'}</b></div>
+    <div><small>Rendement supposé</small><b><input id="objRate" type="range" min="4" max="16" step="1" value="${o.rate||10}" aria-label="Rendement annuel"> <span id="objRateV">${o.rate||10} %</span></b></div></div>
+   <p class="st">Apports, trading et dividendes : tout compte, puisque l'objectif porte sur le patrimoine total. L'apport nécessaire suppose ce rendement chaque année sur ce qui est déjà investi. <button class="ghost" id="objEdit">Modifier l'objectif</button></p>`;
+  $('objRate').oninput=e=>{$('objRateV').textContent=e.target.value+' %';const c2=objCalc({...o,rate:+e.target.value},V);const k=box.querySelectorAll('.obj-k b');k[0].textContent=c2.needL?short(c2.needL)+' F':'atteint ✓';k[1].textContent=c2.needH?short(c2.needH)+' F':'atteint ✓'};
+  $('objRate').onchange=e=>saveObj({...o,rate:+e.target.value},true)}
+async function saveObj(o,quiet){const T={...(S.cfg.targets||{})};if(o)T.obj=o;else delete T.obj;const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast('Erreur : '+r.error.message);return}S.cfg=r.data;renderObj();if(!quiet)toast(o?'Objectif enregistré':'Objectif retiré')}
+document.addEventListener('click',e=>{if(e.target.id!=='objEdit')return;const o=(S.cfg.targets||{}).obj||{low:25e6,high:30e6,due:'2027-12-31',rate:10};const f=$('fObj');f.low.value=o.low;f.high.value=o.high;f.due.value=o.due;f.rate.value=o.rate||10;$('objDel').hidden=!(S.cfg.targets||{}).obj;$('dlgObj').showModal()});
+$('fObj').addEventListener('submit',e=>{e.preventDefault();const f=e.target,lo=+f.low.value,hi=Math.max(lo,+f.high.value||lo);if(!lo||!f.due.value)return;$('dlgObj').close();const old=(S.cfg.targets||{}).obj;
+  saveObj({low:lo,high:hi,due:f.due.value,rate:+f.rate.value||10,start_v:old?.start_v??Math.round(totals().v),start_d:old?.start_d??today()})});
+$('cancelObj').onclick=()=>$('dlgObj').close();$('objDel').onclick=()=>{$('dlgObj').close();saveObj(null)};
 function drawLine(ser){const s=$('lnSvg');if(!s)return;if(ser.length<2){s.innerHTML='';s.style.display='none';$('lnLeg').textContent='';return}s.style.display='';
   const W=340,H=110,v=ser.map(x=>x.v),mn=Math.min(...v),mx=Math.max(...v),rg=mx-mn||1,pt=v.map((y,i)=>[i/(v.length-1)*W,H-6-(y-mn)/rg*(H-14)]);
   s.innerHTML=`<defs><linearGradient id="lnG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc)" stop-opacity=".28"/><stop offset="1" stop-color="var(--acc)" stop-opacity="0"/></linearGradient></defs><polygon points="0,${H} ${pt.map(p=>p.join(',')).join(' ')} ${W},${H}" fill="url(#lnG)"/><polyline points="${pt.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
@@ -1425,7 +1460,7 @@ function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
     kp('Liquidités libres',F(cash).replace(' F CFA',' F'),'bloquées : '+short(S.pos.filter(p=>p.cls==='eng').reduce((a,p)=>a+val(p),0))+' F (souscriptions, ordres)',cash<0?'dn':'')+
     kp('Exposition banques',nf.format(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0)/(v||1)*100)+' %',short(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0))+' F en direct, hors FCP','','#accueil')+
     (bp?kp('Face au BRVM Composite',(bp.p-bp.i>=0?'+':'')+nf2.format(bp.p-bp.i)+' pts',`moi ${pct(bp.p)} · indice ${pct(bp.i)}`,bp.p-bp.i>=0?'up':'dn'):kp('Positions suivies',String(S.pos.filter(p=>!isCash(p)).length),'hors liquidités'));
-  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}
+  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}try{renderObj()}catch(e){}
   const neg=S.pos.filter(p=>isCash(p)&&+p.qty<0);$('hmWarn').innerHTML=neg.map(p=>`<p class="hit" style="margin:0 0 10px">⚠️ Solde espèces négatif sur <b>${esc(accOf(p))}</b> (${F(+p.qty)}) : un achat a sans doute été enregistré sans le versement correspondant. Corrige le solde avec le bouton « Solde » dans Mes comptes.</p>`).join('');
   // répartition
   const ent=hmSeg==='acc'?accounts().map((a,i)=>[a.name,a.v,PAL[i%PAL.length]]):Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,x])=>[(CLS[k]||CLS.aut).l,x,(CLS[k]||CLS.aut).c]);

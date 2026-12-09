@@ -461,6 +461,15 @@ async function monthlyReport(tot, settings = {}, det = {}) {
       for (const [dim, lab] of [['poc', 'Poche'], ['cls', 'Classe']]) for (const [n, tg] of Object.entries(T[dim] || {})) { if (tg == null || tg === '') continue;
         const a = (dd[dim]?.[n] || 0) / tot[uid] * 100, g = a - tg; ls.push(`${Math.abs(g) > band ? (g > 0 ? '🔺' : '🔻') : '✅'} ${lab} ${esc(dim === 'cls' ? (CLS_NM[n] || n) : n)} : ${fmt(Math.round(a * 10) / 10)} % / ${fmt(tg)} %` + (Math.abs(g) > band ? ` → ${g > 0 ? 'alléger' : 'renforcer'} ~${fmt(Math.round(Math.abs(g) / 100 * tot[uid] / 1000) * 1000)} F` : '')); }
       if (ls.length) m += `\n\n⚖️ <b>Allocations (bande ± ${fmt(band)} pts)</b>\n` + ls.join('\n'); }
+    const O = T?.obj; if (O && O.low && O.due && tot[uid]) { const V = tot[uid], due = new Date(O.due + 'T12:00:00Z'), r = (+O.rate || 10) / 100;
+      const n = Math.max(0, (due.getUTCFullYear() - now.getUTCFullYear()) * 12 + due.getUTCMonth() - now.getUTCMonth() - (due.getUTCDate() >= now.getUTCDate() ? 0 : 1));
+      const i = Math.pow(1 + r, 1 / 12) - 1, g = Math.pow(1 + i, n), need = Tg => n <= 0 ? Math.max(0, Tg - V) : Math.max(0, (Tg - V * g) * i / ((g - 1) || 1e-9));
+      const s0 = new Date((O.start_d || now.toISOString().slice(0, 10)) + 'T12:00:00Z'), el = Math.min(1, Math.max(0, (now - s0) / Math.max(1, due - s0))), sv = +O.start_v || V, exp = sv + (O.low - sv) * el, gap = V - exp;
+      const hi = +O.high || O.low, nl = need(O.low), nh = need(hi), k = v => fmt(Math.round(v / 1000) * 1000) + ' F';
+      m += `\n\n🎯 <b>Objectif ${fmt(Math.round(O.low / 1e6))}–${fmt(Math.round(hi / 1e6))} M F</b> (${esc(due.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }))})\n`
+        + `Atteint : <b>${fmt(Math.round(V / O.low * 100))} %</b> du bas (${fmt(Math.round(V / hi * 100))} % du haut) · ${n} mois restants\n`
+        + `${gap >= 0 ? '🟢 En avance' : '🔴 En retard'} de <b>${k(Math.abs(gap))}</b> sur la trajectoire\n`
+        + `Apport mensuel nécessaire à ${fmt(Math.round(r * 100))} %/an : ${nl ? k(nl) : 'atteint ✓'} (bas) · ${nh ? k(nh) : 'atteint ✓'} (haut)`; }
     m += `\n\nDétail : https://cedricaka1212.github.io/mon-patrimoine/#accueil`;
     sent = (await telegram(m)) || sent;
   }
