@@ -201,6 +201,39 @@ input,select,textarea,button{background:var(--card)}
 </style>
 <style>.mcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0}.mcard{background:var(--card);border-radius:14px;padding:12px 14px;border-left:5px solid var(--acc);font-size:14px}.mcard:nth-child(2){border-left-color:var(--olive)}.mcard:nth-child(3){border-left-color:#2E7D6B}.mcard:nth-child(4){border-left-color:#D4A017}.mcard p{margin:6px 0 0;color:var(--mut)}.mcard i{color:var(--ink);font-style:normal}</style>
 <style>.why{background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}.why p{margin:4px 0 0;color:var(--mut)}</style>
+<style>
+/* Story de la séance */
+.st-btn{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:#fff;border:0;border-radius:999px;font-weight:800;padding:0 18px;min-height:44px}
+.story{position:fixed;inset:0;z-index:50;background:#120d08;display:flex;align-items:center;justify-content:center}
+.story[hidden]{display:none}
+.sto{position:relative;width:min(100vw,460px);height:min(100dvh,860px);overflow:hidden;color:#FFF7EA;border-radius:clamp(0px,(100vw - 460px)*99,22px)}
+.sto .sl{position:absolute;inset:0;padding:64px 24px 40px;display:flex;flex-direction:column;gap:14px;opacity:0;transition:opacity .35s;background-size:cover}
+.sto .sl.on{opacity:1}
+.sto .sl::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.14;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cg fill='none' stroke='%23FFF7EA' stroke-width='2'%3E%3Ccircle cx='45' cy='45' r='10'/%3E%3Ccircle cx='45' cy='45' r='22'/%3E%3Ccircle cx='45' cy='45' r='34'/%3E%3C/g%3E%3C/svg%3E")}
+.sl.s0{background:linear-gradient(160deg,#E07B2E,#A9501A)}.sl.s1{background:linear-gradient(160deg,#3F7D20,#6B6B2A)}.sl.s2{background:linear-gradient(160deg,#B3261E,#8E4A22)}.sl.s3{background:linear-gradient(160deg,#6B6B2A,#2B2116)}.sl.s4{background:linear-gradient(160deg,#2E7D6B,#2B2116)}
+.sto .bars{position:absolute;top:14px;left:12px;right:12px;display:flex;gap:4px;z-index:3}
+.sto .bars i{flex:1;height:3px;border-radius:3px;background:rgba(255,247,234,.35);overflow:hidden}
+.sto .bars i b{display:block;height:100%;width:0;background:#FFF7EA}
+.sto .x{position:absolute;top:24px;right:10px;z-index:4;background:transparent;border:0;color:#FFF7EA;font-size:26px;min-height:44px}
+.sto .nav{position:absolute;inset:60px 0 0;display:flex;z-index:2}.sto .nav button{flex:1;background:transparent;border:0;min-height:0}
+.sto .k{font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.85;font-weight:700}
+.sto h3{font-size:clamp(30px,8vw,40px);line-height:1.05;margin:0;font-weight:800}
+.sto .huge{font-size:clamp(44px,13vw,64px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.sto .pill2{display:inline-block;background:rgba(0,0,0,.22);border-radius:999px;padding:6px 14px;font-weight:800;font-size:18px}
+.sto .rk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;margin-top:6px}
+.sto .rk .sy{font-weight:800;font-size:20px}.sto .rk .nm{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sto .rk .v{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+.sto .gb{grid-column:1/-1;height:8px;border-radius:8px;background:rgba(0,0,0,.2);overflow:hidden;margin-bottom:8px}.sto .gb i{display:block;height:100%;background:#FFF7EA;border-radius:8px;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.sto .sl.on .gb i{width:var(--w)}
+.sto .rise{opacity:0;transform:translateY(16px)}.sto .sl.on .rise{animation:rise .6s forwards}
+.sto .sl.on .rise:nth-child(2){animation-delay:.1s}.sto .sl.on .rise:nth-child(3){animation-delay:.2s}.sto .sl.on .rise:nth-child(4){animation-delay:.3s}.sto .sl.on .rise:nth-child(5){animation-delay:.4s}.sto .sl.on .rise:nth-child(6){animation-delay:.5s}
+@keyframes rise{to{opacity:1;transform:none}}
+.sto .brd{display:flex;height:14px;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.2)}.sto .brd i{display:block}
+.sto svg.sp path{stroke-dasharray:1000;stroke-dashoffset:1000}.sto .sl.on svg.sp path{animation:draw 1.6s .2s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.sto .foot{margin-top:auto;font-size:12px;opacity:.75}
+@media(prefers-reduced-motion:reduce){.sto .sl.on .rise{animation:none;opacity:1;transform:none}.sto .sl.on svg.sp path{animation:none;stroke-dashoffset:0}.sto .gb i{transition:none}}
+</style>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -225,7 +258,7 @@ input,select,textarea,button{background:var(--card)}
 <div class="view" id="v-accueil">
 <section class="band" style="padding-top:20px"><div class="in hm">
   <div class="hcard hm-net">
-    <div class="lab">Patrimoine net</div>
+    <div class="top" style="align-items:center"><div class="lab">Patrimoine net</div><button class="st-btn" data-story>▶ Résumé de la séance</button></div>
     <div class="hm-total" id="hmTotal">…</div>
     <div class="hm-chg" id="hmChg"></div>
     <div class="chips hm-rng" id="hmRng"></div>
@@ -274,7 +307,7 @@ input,select,textarea,button{background:var(--card)}
 </div>
 
 <div class="view" id="v-marche"><section class="band"><div class="in">
-  <div class="top"><span class="pill" id="seance">Séance</span><label class="acts st">Autre séance <select id="sessSel" style="width:auto"></select></label></div>
+  <div class="top"><span class="acts"><span class="pill" id="seance">Séance</span><button class="st-btn" data-story>▶ Résumé en story</button></span><label class="acts st">Autre séance <select id="sessSel" style="width:auto"></select></label></div>
   <div id="breadth"></div>
   <div class="box idxcard" id="idxCard" style="margin:18px 0"></div>
   <p class="recap" id="recap"></p>
@@ -424,6 +457,7 @@ input,select,textarea,button{background:var(--card)}
   <div id="hVal"></div>
   <h2 style="margin-top:20px;font-size:18px">Publications de la société</h2><div id="hPubs"><p class="st">…</p></div>
 </div></dialog>
+<div class="story" id="story" hidden></div>
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
@@ -1065,6 +1099,36 @@ async function toggleValAl(sym){const ex=valAl(sym);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-valal]');if(!b)return;e.stopPropagation();e.preventDefault();toggleValAl(b.dataset.valal)},true);
 // la valorisation évolue avec les publications : on met à jour le seuil des alertes actives
 async function syncValAl(){if(!FUND)return;for(const a of S.al.filter(a=>a.kind==='val'&&!a.triggered_at)){const v=valuation(a.symbol);if(!v||!v.fair)continue;const t=Math.round(v.fair);if(Math.abs(t-a.target)>=1){const r=await sb.from('alerts').update({target:t}).eq('id',a.id).select().single();if(!r.error)Object.assign(a,r.data)}}renderAlerts()}
+
+// ---------- Story : résumé animé de la séance ----------
+let stI=0,stT=null,stN=0,stStart=0;const ST_MS=6000;
+function storySlides(){const all=Object.values(Q).filter(x=>x.market==='BRVM');const ld=all.map(x=>x.d).sort().pop();const cur=all.filter(x=>x.d===ld&&x.symbol!=='BRVMC'&&x.var!=null);
+  if(!cur.length)return null;const i=Q.BRVMC,up=cur.filter(x=>+x.var>0),dn=cur.filter(x=>+x.var<0),eq=cur.length-up.length-dn.length,n=cur.length;
+  const fd=new Date(ld+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});const sg=v=>(v>=0?'+':'')+nf2.format(v)+' %';
+  const rank=(arr,mx)=>arr.map(x=>`<div class="sy rise">${esc(x.symbol)}</div><div class="nm rise">${esc(x.name||'')}</div><div class="v rise">${sg(+x.var)}</div><div class="gb"><i style="--w:${Math.min(100,Math.abs(+x.var)/mx*100)}%"></i></div>`).join('');
+  const tops=[...up].sort((a,b)=>b.var-a.var).slice(0,5),flops=[...dn].sort((a,b)=>a.var-b.var).slice(0,5);const mx=Math.max(...cur.map(x=>Math.abs(+x.var)),1);
+  const sl=[];
+  sl.push(`<div class="sl s0"><div class="k rise">Séance BRVM</div><h3 class="rise">${esc(fd.charAt(0).toUpperCase()+fd.slice(1))}</h3>${i?`<div class="rise" style="margin-top:18px"><div class="k">BRVM Composite</div><div class="huge">${nf2.format(+i.close)}</div><span class="pill2">${sg(+i.var||0)}</span></div>`:''}
+    <div class="rise" style="margin-top:18px"><div class="brd"><i style="width:${up.length/n*100}%;background:#CDEB9A"></i><i style="width:${eq/n*100}%;background:rgba(255,247,234,.45)"></i><i style="width:${dn.length/n*100}%;background:#FFB4A8"></i></div>
+    <p style="font-size:20px;font-weight:700">${up.length} hausse${up.length>1?'s':''} · ${eq} stable${eq>1?'s':''} · ${dn.length} baisse${dn.length>1?'s':''}</p></div><div class="foot">Touchez à droite pour avancer, à gauche pour revenir.</div></div>`);
+  sl.push(`<div class="sl s1"><div class="k rise">Top hausses</div><h3 class="rise">Ils ont brillé 📈</h3><div class="rk">${rank(tops,mx)||'<p>Aucune hausse aujourd\'hui.</p>'}</div></div>`);
+  sl.push(`<div class="sl s2"><div class="k rise">Top baisses</div><h3 class="rise">Ils ont reculé 📉</h3><div class="rk">${rank(flops,mx)||'<p>Aucune baisse aujourd\'hui.</p>'}</div></div>`);
+  const mine=S.pos.filter(p=>!isCash(p)).map(p=>({p,q:quote(p)})).filter(x=>x.q&&x.q.market==='BRVM'&&x.q.var!=null&&x.q.d===ld);
+  if(mine.length){const rows=mine.map(({p,q})=>{const v=+q.var,c=+q.close,g=(+p.qty)*c*(v/(100+v));return{s:q.symbol,v,g}}).sort((a,b)=>b.v-a.v);const tot=rows.reduce((a,r)=>a+r.g,0);const m2=Math.max(...rows.map(r=>Math.abs(r.v)),1);
+    sl.push(`<div class="sl s3"><div class="k rise">Mes titres</div><h3 class="rise">${tot>=0?'Belle séance pour toi':'Séance difficile'}</h3><div class="rise"><span class="pill2">${tot>=0?'+':''}${nf.format(Math.round(tot))} F aujourd'hui</span></div><div class="rk">${rows.slice(0,6).map(r=>`<div class="sy rise">${esc(r.s)}</div><div class="nm rise">${r.g>=0?'+':''}${nf.format(Math.round(r.g))} F</div><div class="v rise">${sg(r.v)}</div><div class="gb"><i style="--w:${Math.abs(r.v)/m2*100}%;background:${r.v>=0?'#CDEB9A':'#FFB4A8'}"></i></div>`).join('')}</div></div>`)}
+  const t=totals().v,td=today(),prev=[...S.snap].filter(s=>s.d<td).pop(),m1=snapAt(daysAgo(30));const ch=prev?t-(+prev.v):null;
+  const arr=[...S.snap.filter(s=>s.d>=daysAgo(31)&&s.d<td).map(s=>+s.v),t];let sp='';if(arr.length>1){const W=400,H=120,y0=Math.min(...arr),y1=Math.max(...arr)||1;const pts=arr.map((v,k)=>`${(k/(arr.length-1)*W).toFixed(1)},${(8+(1-(v-y0)/((y1-y0)||1))*(H-16)).toFixed(1)}`);sp=`<svg class="sp rise" viewBox="0 0 ${W} ${H}" style="width:100%;height:130px"><path d="M${pts.join('L')}" fill="none" stroke="#FFF7EA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`}
+  sl.push(`<div class="sl s4"><div class="k rise">Mon patrimoine</div><div class="huge rise" style="font-size:clamp(36px,11vw,54px)">${nf.format(Math.round(t))} F</div>${ch!=null?`<div class="rise"><span class="pill2">${ch>=0?'+':''}${nf.format(Math.round(ch))} F (${sg(prev.v?ch/prev.v*100:0)}) depuis hier</span></div>`:''}${m1?`<p class="rise" style="font-size:17px">Sur un mois : <b>${t-m1.v>=0?'+':''}${nf.format(Math.round(t-m1.v))} F</b></p>`:''}${sp}<div class="foot">Mon patrimoine · ${esc(fd)}</div></div>`);
+  return sl}
+function storyGo(k){const s=$('stoS');if(!s)return;const sls=s.querySelectorAll('.sl');if(k<0)k=0;if(k>=sls.length){storyClose();return}stI=k;sls.forEach((x,j)=>x.classList.toggle('on',j===k));
+  $('stoBars').querySelectorAll('i b').forEach((b,j)=>{b.style.transition='none';b.style.width=j<k?'100%':'0';if(j===k){void b.offsetWidth;b.style.transition=`width ${ST_MS}ms linear`;b.style.width='100%'}});
+  clearTimeout(stT);stT=setTimeout(()=>storyGo(stI+1),ST_MS)}
+function storyOpen(){const sl=storySlides();if(!sl){toast('Le résumé sera disponible après la prochaine séance');return}
+  $('story').innerHTML=`<div class="sto" role="dialog" aria-label="Résumé de la séance"><div class="bars" id="stoBars">${sl.map(()=>'<i><b></b></i>').join('')}</div><button class="x" id="stoX" aria-label="Fermer">✕</button><div id="stoS">${sl.join('')}</div><div class="nav"><button aria-label="Précédent" id="stoP"></button><button aria-label="Suivant" id="stoN"></button></div></div>`;
+  $('story').hidden=false;$('stoX').onclick=storyClose;$('stoP').onclick=()=>storyGo(stI-1);$('stoN').onclick=()=>storyGo(stI+1);storyGo(0)}
+function storyClose(){clearTimeout(stT);$('story').hidden=true;$('story').innerHTML=''}
+document.addEventListener('keydown',e=>{if($('story').hidden)return;if(e.key==='Escape')storyClose();if(e.key==='ArrowRight')storyGo(stI+1);if(e.key==='ArrowLeft')storyGo(stI-1)});
+document.addEventListener('click',e=>{if(e.target.closest('[data-story]'))storyOpen()});
 
 function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
