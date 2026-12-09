@@ -17,6 +17,8 @@ try {
   // Règlement J+2 ouvrés
   ok(await E(() => addBiz('2026-12-11', 2)) === '2026-12-15', 'J+2 : une vente du vendredi est réglée le mardi');
   ok(await E(() => addBiz('2026-12-09', 2)) === '2026-12-11', 'J+2 : une vente du mercredi est réglée le vendredi');
+  ok(await E(() => addBiz('2026-12-24', 2)) === '2026-12-29', 'J+2 : Noël et le week-end sautés (vente du 24/12 réglée le 29/12)');
+  ok(await E(() => holidays(2026).has('2026-04-06') && holidays(2027).has('2027-01-01')), 'jours fériés : lundi de Pâques calculé, 1er janvier');
   // Vente supérieure à la quantité détenue
   ok(!!(await E(() => sellOverflow([{ kind: 'sell', symbol: 'AAAC', qty: 150, d: today(), account: 'FGI' }]))), 'vente > quantité détenue refusée');
   ok(!(await E(() => sellOverflow([{ kind: 'buy', symbol: 'AAAC', qty: 60, d: today(), account: 'FGI' }, { kind: 'sell', symbol: 'AAAC', qty: 150, d: today(), account: 'FGI' }]))), 'vente couverte par un achat du même lot acceptée');
@@ -28,6 +30,7 @@ try {
   ok(r1.c1 === r1.c0 && r1.rv && r1.rv.cls === 'eng' && r1.rv.qty === 12000, 'vente du jour : 12 000 F « à recevoir », cash libre inchangé');
   const r2 = await E(async () => { const rv = S.pos.find(isRecv); rv.symbol = 'RECV:2000-01-03'; window.__DB.positions.find(x => x.id === rv.id).symbol = rv.symbol; const c0 = +cashPos('FGI').qty; await settleRecv(); return { d: +cashPos('FGI').qty - c0, left: S.pos.some(isRecv) }; });
   ok(r2.d === 12000 && !r2.left, 'à J+2, le montant passe en cash libre une seule fois');
+  ok(await E(() => { const p = { symbol: 'RECV:2099-01-01', cls: 'eng' }; return sectorOf(p).startsWith('À recevoir'); }), 'vente en règlement affichée « À recevoir », pas en cash bloqué');
   // Cash bloqué : pas de double comptage
   ok(await E(() => blkOf('FGI')) === 200000, 'cash bloqué FGI identifié (200 000 F)');
   // Obligations

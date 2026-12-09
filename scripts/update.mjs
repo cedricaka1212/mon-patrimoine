@@ -623,7 +623,7 @@ async function main() {
     const d = det[p.user_id] ||= { acc: {}, cls: {}, poc: {}, libre: 0, bloque: 0 };
     const cls = p.symbol === 'CASH' ? 'liq' : p.cls;
     d.acc[accOf(p)] = (d.acc[accOf(p)] || 0) + v; d.cls[cls] = (d.cls[cls] || 0) + v; d.poc[p.pocket || 'Sans poche'] = (d.poc[p.pocket || 'Sans poche'] || 0) + v;
-    if (p.symbol === 'CASH') d.libre += v; if (p.cls === 'eng') d.bloque += v;
+    if (p.symbol === 'CASH') d.libre += v; if (p.cls === 'eng' && !/^RECV:/.test(p.symbol || '')) d.bloque += v; if (/^RECV:/.test(p.symbol || '')) d.recv = (d.recv || 0) + v;
   }
   // Droits de garde courus (même calcul que l'app) : déduits du patrimoine pour que la performance en tienne compte
   for (const uid of Object.keys(tot)) { const cu = custAccrued(positions.filter(p => p.user_id === uid), settings[uid]?.targets || {}, p => { const x = p.symbol && q[p.symbol.toUpperCase()]; const bp = !x && p.cls === 'obl' && p.symbol ? bondPx(p) : null; return (+p.qty) * (+(x?.close ?? bp ?? p.px ?? p.pru)); }); if (cu > 0) { tot[uid] -= cu; (det[uid] ||= {}).cust = Math.round(cu); } }
