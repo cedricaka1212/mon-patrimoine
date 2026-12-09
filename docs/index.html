@@ -319,7 +319,7 @@ a{color:var(--acc)}
 <div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="privBtn" data-priv aria-pressed="false">👁 Masquer</button><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#accueil">Accueil</a><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
+  <nav class="tabs"><a href="#accueil">Accueil</a><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#signaux">Signaux</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-accueil">
@@ -400,6 +400,26 @@ a{color:var(--acc)}
 </div></section></div>
 
 
+<div class="view" id="v-signaux"><section class="band"><div class="in">
+  <div class="top"><h2>Signaux BRVM</h2><span class="st" id="sigDate"></span></div>
+  <p class="st">Score sur 6 critères lus dans le Bulletin Officiel de la Cote de chaque séance : prix (P), volume (V), carnet d'ordres (C), écart au Composite (R), persistance (S), info publique (N). Score ≥ 5 : alerte ; 3 à 4 : radar ; mur acheteur sur titre plat : accumulation silencieuse. Un signal n'est pas une preuve d'information privilégiée.</p>
+  <div id="sigQc"></div>
+  <h3 style="margin-top:18px">Séance du jour</h3>
+  <div class="box scroll" id="sigToday"></div>
+  <details class="box" style="margin-top:14px"><summary><b>Règles d'exécution d'une alerte</b></summary><ol class="st" style="line-height:1.6">
+    <li>Jamais d'achat au marché : vérifier avant 9 h 45 (communiqué ou avis de la veille, détachement proche, transaction sur dossier), puis ordre limite.</li>
+    <li>Entrée max = clôture du signal + 1,5 %. Ouverture au plafond ou au-dessus : pas de poursuite, attendre un repli vers la clôture du signal.</li>
+    <li>Invalidation : clôture sous le cours précédant le signal, ou 2 séances sans nouveau plus haut ni carnet acheteur.</li>
+    <li>Taille : demi-taille de swing (7 à 10 % du portefeuille au plus) et jamais plus de 2 jours de volume médian.</li>
+    <li>Sortie : au moins la moitié sur la publication de l'info, le reste avec un stop remonté à l'entrée.</li>
+    <li>Accumulation silencieuse : ordre limite au niveau du mur ou juste au-dessus, jamais au-dessus de la dernière clôture ; annuler si le mur disparaît.</li>
+    <li>Chaque alerte et son résultat sont notés automatiquement ci-dessous (J+1, J+5, J+10).</li></ol></details>
+  <h3 style="margin-top:18px">Taux de réussite par niveau</h3>
+  <div class="selcards" id="sigStats"></div>
+  <div class="top" style="margin-top:18px"><h3>Journal des signaux</h3><div class="chips" id="sigLv" style="margin:0"></div></div>
+  <div class="box scroll" id="sigHist"></div>
+  <details class="box" style="margin-top:14px"><summary><b>Seuils utilisés</b> <span class="st">(modifiables dans docs/data/signaux-config.json)</span></summary><div id="sigCfg" class="st" style="line-height:1.6"></div></details>
+</div></section></div>
 <div class="view" id="v-emissions"><section class="band"><div class="in">
   <div class="top"><h2>Émissions de titres publics UEMOA</h2><span class="st" id="emUpd"></span></div>
   <p class="st">Avis d'appel d'offres de la BCEAO (émissions simultanées de BAT et d'OAT) et calendrier trimestriel UMOA-Titres. Tu reçois un message Telegram dès qu'une émission d'OAT est annoncée, puis un rappel 2 jours avant.</p>
@@ -1134,6 +1154,28 @@ function renderSel(){if(!FUND){$('selList').innerHTML='<p class="st">Les donnée
 document.addEventListener('click',e=>{const b=e.target.closest('[data-so]');if(b){selObj=b.dataset.so;renderSel()}});
 
 
+// ---------- Signaux BRVM (calculés par le robot, fichier data/signals.json) ----------
+let SIGD=null,SIGC=null,sigLv='all';
+const LVL={ALERTE:['Alerte','vd-l'],RADAR:['Radar','vd-c'],SILENCIEUX:['Silencieux','vd-a']};
+async function loadSig(){try{const [a,b]=await Promise.all([fetch('data/signals.json',{cache:'no-cache'}),fetch('data/signaux-config.json',{cache:'no-cache'})]);if(!a.ok)throw 0;SIGD=await a.json();SIGC=b.ok?await b.json():null}catch(e){SIGD=null}renderSig()}
+function renderSig(){if(!$('sigToday'))return;if(!SIGD){$('sigToday').innerHTML='<p class="st">Les signaux arrivent après le prochain passage du robot (dès qu\'un nouveau BOC est en ligne).</p>';return}
+  const D=SIGD.derniere,fd=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR');
+  $('sigDate').textContent=`Séance du ${fd(D.date)} · Composite ${D.composite==null?'n.d.':pct(D.composite)} · ${SIGD.seances} séances en historique`;
+  $('sigQc').innerHTML=D.qc&&!D.qc.ok?`<p class="dn"><b>BOC du jour illisible : aucune alerte.</b> ${esc((D.qc.errors||[]).join(' ; '))}</p>`:(D.qc?.rejected?.length?`<p class="st">Lignes rejetées par le contrôle volume × cours : ${esc(D.qc.rejected.map(x=>x.symbol).join(', '))}</p>`:'');
+  const lv=x=>`<span class="vd ${LVL[x.level][1]}">${LVL[x.level][0]}</span>`;
+  const pts=x=>['P','V','C','R','S'].map(k=>`<span class="crit ${x.pts[k]>0?'p':x.pts[k]<0?'m':''}">${k}${x.pts[k]>0?x.pts[k]:x.pts[k]<0?'−'+(-x.pts[k]):'0'}</span>`).join('')+`<span class="crit ${x.info.length?'m':''}" title="${esc(x.info.map(i=>i.d+' : '+i.texte).join('\n'))}">N : ${x.info.length?'réaction à une info':'aucune info'}</span>`;
+  const held=x=>heldQty(x.symbol)?' · en portefeuille':'';
+  const T=SIGD.signals.filter(x=>x.d===D.date).sort((a,b)=>b.score-a.score);
+  $('sigToday').innerHTML=T.length?`<table class="stack"><thead><tr><th>Titre</th><th>Niveau</th><th class="num">Score</th><th>Détail</th><th class="num">Entrée max</th><th class="num">Invalidation</th><th class="num">Taille max</th></tr></thead><tbody>`+T.map(x=>`<tr${x.excluded?' style="opacity:.55"':''}><td><b>${esc(x.symbol)}</b><small>${esc(x.name||'')}${held(x)}</small></td><td>${lv(x)}</td><td class="num"><b>${x.score}</b></td><td>${esc(x.desc)}<br>${pts(x)}${x.flags.length?`<br><small class="st">⚑ ${esc(x.flags.join(' ; '))}</small>`:''}${x.excluded?`<br><small class="dn">Exclu : ${esc(x.excluded)}</small>`:''}</td><td class="num">${x.level==='SILENCIEUX'?'≤ '+nf.format(x.close):nf.format(x.entry)}</td><td class="num">&lt; ${nf.format(x.invalidation)}</td><td class="num">${nf.format(x.size)} titres</td></tr>`).join('')+'</tbody></table>':'<p class="st">Aucune alerte ni aucun radar sur cette séance.</p>';
+  const H=SIGC?.reussite?.horizon||5,M=SIGC?.reussite?.hausse_min_pct??2;
+  $('sigStats').innerHTML=Object.entries(SIGD.stats||{}).map(([k,v])=>`<div class="pick"><div class="top"><h3>${LVL[k][0]}</h3><span class="vd ${LVL[k][1]}">${v.reussite==null?'n.d.':v.reussite+' %'}</span></div><p class="st">${v.n} ${v.n>1?'signaux':'signal'} · ${v.mesures} mesuré${v.mesures>1?'s':''} à J+${H} · réussite = J+${H} ≥ +${M} %</p><div class="kpis" style="font-size:14px"><span>Moy. J+5 <b>${v.moy_j5==null?'—':pct(v.moy_j5)}</b></span><span>Moy. J+10 <b>${v.moy_j10==null?'—':pct(v.moy_j10)}</b></span></div></div>`).join('');
+  $('sigLv').innerHTML=[['all','Tous'],['ALERTE','Alertes'],['RADAR','Radars'],['SILENCIEUX','Silencieux']].map(([k,l])=>`<button data-siglv="${k}" aria-pressed="${sigLv===k}">${l}</button>`).join('');
+  const R=v=>v==null?'—':`<span class="${v>=0?'up':'dn'}">${pct(v)}</span>`;
+  const L=SIGD.signals.filter(x=>sigLv==='all'||x.level===sigLv).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.score-a.score);
+  $('sigHist').innerHTML=L.length?`<table class="stack"><thead><tr><th>Date</th><th>Titre</th><th>Niveau</th><th class="num">Score</th><th class="num">Cours</th><th class="num">J+1</th><th class="num">J+5</th><th class="num">J+10</th><th>Suivi</th></tr></thead><tbody>`+L.map(x=>`<tr${x.excluded||!x.qc?' style="opacity:.55"':''}><td>${fd(x.d)}</td><td><b>${esc(x.symbol)}</b><small>${esc(x.desc)}${held(x)}</small></td><td>${lv(x)}</td><td class="num">${x.score}</td><td class="num">${nf.format(x.close)}</td><td class="num">${R(x.res.j1)}</td><td class="num">${R(x.res.j5)}</td><td class="num">${R(x.res.j10)}</td><td><small>${x.invalidated?`<span class="dn">invalidé le ${fd(x.invalidated)}</span>`:''}${x.info.length?' info publique':''}${x.excluded?' exclu':''}</small></td></tr>`).join('')+'</tbody></table>':'<p class="st">Aucun signal dans le journal pour l\'instant.</p>';
+  if(SIGC){const c=SIGC;$('sigCfg').innerHTML=`Prix : ≥ +${nf2.format(c.prix.seuil_1pt_pct)} % = 1 pt, ≥ +${nf2.format(c.prix.seuil_2pts_pct)} % = 2 pts · Volume : ≥ ${c.volume.x_1pt}× la médiane ${c.mediane_seances} = 1 pt, ≥ ${c.volume.x_2pts}× = 2 pts, au-delà de ${c.volume.x_bloc}× = bloc possible · Carnet : achat au marché sans vendeur ≥ ${c.carnet.marche_sans_vendeur_x_2pts}× la médiane = 2 pts (sinon 1), mur ≥ ${c.carnet.mur_x_mediane}× et achat/vente ≥ ${c.carnet.mur_ratio_achat_vente} = 2 pts, achat/vente ≥ ${c.carnet.ratio_1pt} et ≥ ${c.carnet.ratio_1pt_x_mediane}× = 1 pt · Relatif : ≥ ${c.relatif.ecart_composite_points} points au-dessus du Composite = +1, vague de ${c.relatif.vague_nb_titres} titres du secteur ≥ +${c.relatif.vague_hausse_pct} % = −1 · Persistance : score ≥ ${c.persistance.score_min} dans les ${c.persistance.seances} séances = +1 · Info publique : ${c.info_publique.seances} séances, détachement dans les ${c.info_publique.detachement_exclu_seances} séances = exclu · Univers : valeur < ${nf.format(c.univers.valeur_min_fcfa)} F et carnet < ${c.univers.carnet_min_x_mediane}× ignorés, prix ignoré pour ${esc(c.univers.prix_ignore.join(', '))}.`}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-siglv]');if(b){sigLv=b.dataset.siglv;renderSig()}});
+
 // ---------- Émissions UEMOA ----------
 let EM=null,emC='all';
 async function loadEm(){try{const r=await fetch('data/umoa.json',{cache:'no-cache'});if(!r.ok)throw 0;EM=await r.json()}catch(e){EM={auctions:[]}}renderEm()}
@@ -1643,10 +1685,11 @@ function renderSells(){if(!$('sellList'))return;const sells=TX.filter(t=>t.kind=
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-reason]');if(!b)return;const t=TX.find(x=>x.id===b.dataset.reason);const v=prompt('Pourquoi es-tu sorti de cette position ?',t.reason||'');if(v==null)return;
   const r=await sb.from('transactions').update({reason:v.trim()||null}).eq('id',t.id).select().single();if(r.error){toast(/reason/.test(r.error.message)?'Exécute d\'abord le fichier SQL v8':'Erreur : '+r.error.message);return}Object.assign(t,r.data);renderSells()});
 
-function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
+function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','signaux','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
   if(ok==='analyse')setTimeout(taEnter,50);
+  if(ok==='signaux')loadSig();
   if(ok==='accueil')requestAnimationFrame(()=>{if(typeof renderHome==='function')renderHome()});
   if(ok==='portefeuille')requestAnimationFrame(()=>line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.'))}
 addEventListener('hashchange',route);
@@ -1659,7 +1702,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme2')}catch(e){}})()||'dark
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 }
 
 // ---------- Application installable (PWA) ----------

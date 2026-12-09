@@ -1,0 +1,30 @@
+{
+  "_aide": "Seuils du détecteur de signaux BRVM. Modifiables ici sans toucher au code : le robot relit ce fichier à chaque passage et recalcule tout l'historique.",
+  "mediane_seances": 20,
+  "historique_min_seances": 5,
+  "prix": { "seuil_1pt_pct": 4, "seuil_2pts_pct": 6.5, "plafond_pct": 7.5 },
+  "volume": { "x_1pt": 2, "x_2pts": 4, "x_bloc": 20 },
+  "carnet": {
+    "marche_sans_vendeur_x_2pts": 0.5,
+    "mur_x_mediane": 3,
+    "mur_ratio_achat_vente": 10,
+    "ratio_1pt": 5,
+    "ratio_1pt_x_mediane": 1
+  },
+  "relatif": { "ecart_composite_points": 5, "vague_nb_titres": 3, "vague_hausse_pct": 5 },
+  "persistance": { "seances": 10, "score_min": 2 },
+  "info_publique": { "seances": 10, "detachement_exclu_seances": 5 },
+  "univers": { "valeur_min_fcfa": 1000000, "carnet_min_x_mediane": 0.5, "prix_ignore": ["ETIT"] },
+  "niveaux": { "alerte_score": 5, "radar_score": 3, "silencieux_variation_max_pct": 1 },
+  "execution": { "entree_max_pct": 1.5, "taille_max_x_mediane": 2 },
+  "pas_cotation": [ { "jusqu_a": 100, "pas": 1 }, { "jusqu_a": null, "pas": 5 } ],
+  "controles": { "ecart_valeur_max_pct": 15, "actions_min": 45, "cours_precedent_ecarts_max": 3 },
+  "reussite": { "horizon": 5, "hausse_min_pct": 2 },
+  "journal_seances": 60,
+  "telegram": { "radar_score_min": 4, "_aide": "Les radars de score 3 restent visibles dans l'onglet Signaux mais ne sont pas envoyés (sur un an de BOC ils ne font pas mieux que le hasard). Mettre 3 pour tout recevoir." },
+  "alias_emetteurs": { "ECOBANK TG": "ETIT", "ETI TG": "ETIT", "ECOBANK TRANSNATIONAL": "ETIT" },
+  "infos_manuelles": [
+    { "symbol": "CBIBF", "d": "2026-11-20", "texte": "OPV Coris Bank International CI (groupe Coris)" },
+    { "symbol": "CBIBF", "d": "2026-11-24", "texte": "OPV Coris Bank International Bénin (groupe Coris)" }
+  ]
+}
