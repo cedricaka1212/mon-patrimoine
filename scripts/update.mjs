@@ -72,7 +72,8 @@ async function telegram(text) {
   }
   const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML' }) });
-  if (!r.ok) console.warn('Telegram -> ' + r.status + ' ' + await r.text());
+  if (!r.ok) console.warn('Telegram -> ' + r.status + ' ' + await r.text()); else console.log('Telegram : message envoyé');
+  return r.ok;
 }
 
 
@@ -306,6 +307,11 @@ const fmt = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).fo
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 async function main() {
+  if (process.env.TEST_TELEGRAM === 'true') {
+    if (!TELEGRAM_TOKEN) { console.log('TEST : TELEGRAM_TOKEN absent'); return; }
+    const ok = await telegram('✅ <b>Test réussi</b> : tes alertes Mon patrimoine arrivent bien ici. Tu recevras les alertes de prix, les dividendes, les coupons et les émissions d\'OAT.');
+    console.log('TEST : ' + (ok ? 'OK' : 'échec')); return;
+  }
   const positions = await rest('positions?select=*');
   const alerts = await rest('alerts?select=*&triggered_at=is.null');
   let errors = [];

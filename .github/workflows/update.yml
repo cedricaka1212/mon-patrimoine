@@ -3,7 +3,12 @@ on:
   schedule:
     - cron: '45 15 * * 1-5'   # après la clôture BRVM (15h30 GMT)
     - cron: '0 */3 * * *'     # crypto toutes les 3 heures
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test_telegram:
+        description: 'Envoyer seulement un message Telegram de test'
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -21,6 +26,7 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TEST_TELEGRAM: ${{ inputs.test_telegram }}
       - name: Publier les ratios du BOC
         if: always()
         run: |
