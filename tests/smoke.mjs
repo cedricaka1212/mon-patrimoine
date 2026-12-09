@@ -67,6 +67,15 @@ try {
   // Relevé FGI : droits de garde, bourse en ligne et TAF repérés (format réel du relevé, montants fictifs)
   const rc = await E(() => { setRelCust([]); const flows = parseReleve('31/03/2026 Droits de garde 1er Trimestre 2026 3 000\n31/03/2026 TAF sur Droits de garde 1er Trimestre 2026 510\n31/03/2026 FACTURATION BOURSE EN LIGNE 1ER TRIMESTRE 2026 1 000\n31/03/2026 TAF sur FACTURATION BOURSE EN LIGNE 1ER TRIMESTRE 2026 170'); return { n: flows.length, sum: getRelCust().reduce((a, x) => a + x.amount, 0) }; });
   ok(rc.n === 0 && rc.sum === 4680, 'relevé FGI : droits de garde, bourse en ligne et TAF repris (pas comptés comme retraits)');
+  // Abonnement Daba Pro (montants fictifs via le taux USD du test)
+  const sb = await E(async () => { const d0 = new Date(); d0.setMonth(d0.getMonth() - 13); const r0 = d0.toISOString().slice(0, 10);
+    S.cfg.targets.subs = { 'Daba Finance': { renew: r0 } }; const c = subCfg('Daba Finance'); const f0 = S.flows.length; await subBill(); const f1 = S.flows.length;
+    const log = S.cfg.targets.sub_log['Daba Finance'], ks = Object.keys(log).sort(); await subBill(); const f2 = S.flows.length;
+    setRelSub([{ d: ks[1], amount: 40000 }]); await subRecon('Daba Finance'); const f3 = S.flows.length; const st = subStats(+ks[1].slice(0, 4)).find(x => x.a === 'Daba Finance');
+    return { amt: c.amt, n: f1 - f0, again: f2 - f1, after: f3 - f1, real: S.cfg.targets.sub_log['Daba Finance'][ks[1]].amount, next: S.cfg.targets.subs['Daba Finance'].renew > today(), yr: st && st.yr, fee: feeOf('Daba Finance') }; });
+  ok(sb.amt === Math.round(65.99 * 600) && sb.n === 2 && sb.again === 0 && sb.next, `abonnement Daba Pro annuel (${sb.amt} F) : 2 renouvellements passés comptés une fois chacun`);
+  ok(sb.after === -1 && sb.real === 40000, 'abonnement trouvé dans un relevé : écriture automatique remplacée, pas de double comptage');
+  ok(sb.yr > 0 && sb.fee === 0, 'abonnement visible ; frais de transaction Daba à 0');
   // Objectif
   ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));

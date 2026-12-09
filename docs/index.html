@@ -726,7 +726,7 @@ async function loadAll(){
   $('symList').innerHTML=Object.values(Q).map(x=>`<option value="${esc(x.symbol)}">${esc(x.name||'')}</option>`).join('');
   const last=Object.values(Q).filter(x=>x.market==='BRVM').map(x=>x.d).sort().pop();
   $('sync').textContent=last?'Cours BRVM du '+fdate(last):'Aucun cours encore : le robot tourne après chaque séance';
-  render();settleRecv().then(custBill).catch(e=>console.warn(e))}
+  render();settleRecv().then(custBill).then(subBill).catch(e=>console.warn(e))}
 async function snapshot(){if(!S.pos.length)return;const v=totals().v;const d=today();chk(await sb.from('snapshots').upsert({user_id:uid,d,v},{onConflict:'user_id,d'}));const s=S.snap.find(x=>x.d===d);s?s.v=v:S.snap.push({d,v})}
 
 const isCash=p=>(p.symbol||'')==='CASH';
@@ -1625,7 +1625,7 @@ function renderTaxFee(){const fb=$('feeBox'),ib=$('irvmBox');if(!fb||!ib)return;
    <div class="tfg">${accs.map(a=>{const c=CUST_PRESET(a)||{},u=uc[a]||{},cc=custCfg(a);return `<div style="display:block"><b>${esc(a)}</b><small>${ob[a]?'courtage constaté '+nf2.format(ob[a].pct*100)+' % sur '+ob[a].n+' opération(s)':'pas encore d\'opération importée'} · garde : ${esc(custTxt(cc))}</small>
     <div class="tfi"><label>Courtage actions ${inp(`data-fee="${esc(a)}"`,uf[a],(feeOf(a)*100).toFixed(2))} %</label><label>Courtage obligations ${inp(`data-feeo="${esc(a)}"`,(T.fees_obl||{})[a],(feeOf(a,true)*100).toFixed(2))} %</label>
     <label>Garde ${inp(`data-cu="${esc(a)}" data-k="pct"`,u.pct,c.pct)} %/an</label><label>Seuil ${inp(`data-cu="${esc(a)}" data-k="cap"`,u.cap,c.cap,110,"1000000")} F</label><label>Garde si encours > seuil ${inp(`data-cu="${esc(a)}" data-k="pct2"`,u.pct2,c.pct2)} %/an</label>
-    <label>Taxe ${inp(`data-cu="${esc(a)}" data-k="tax"`,u.tax,c.tax??0,70,'0.1')} %</label><label>Forfait ${inp(`data-cu="${esc(a)}" data-k="fixed"`,u.fixed,c.fixed,90,'100')} F/trim.</label><label>Facturés chaque <select data-cu="${esc(a)}" data-k="per"><option value="">${c.per==='m'?'mois':'trimestre'} (barème)</option><option value="q"${u.per==='q'?' selected':''}>trimestre</option><option value="m"${u.per==='m'?' selected':''}>mois</option></select></label></div></div>`}).join('')}</div>
+    <label>Taxe ${inp(`data-cu="${esc(a)}" data-k="tax"`,u.tax,c.tax??0,70,'0.1')} %</label><label>Forfait ${inp(`data-cu="${esc(a)}" data-k="fixed"`,u.fixed,c.fixed,90,'100')} F/trim.</label><label>Garde facturée chaque <select data-cu="${esc(a)}" data-k="per"><option value="">${c.per==='m'?'mois':'trimestre'} (barème)</option><option value="q"${u.per==='q'?' selected':''}>trimestre</option><option value="m"${u.per==='m'?' selected':''}>mois</option></select></label></div>${(()=>{const sc=subCfg(a),su=(T.subs||{})[a]||{};if(!sc&&!su.name)return '';return `<div class="tfi"><label>Abonnement <input data-sub="${esc(a)}" data-k="name" value="${esc(su.name??'')}" placeholder="${esc(sc?.name||'Nom')}" style="max-width:100px"></label><label>Formule <select data-sub="${esc(a)}" data-k="months">${[3,6,12].map(m=>`<option value="${m}"${(sc?.months||12)===m?' selected':''}>${m} mois</option>`).join('')}</select></label><label>Montant ${inp(`data-sub="${esc(a)}" data-k="amount"`,su.amount,sc?.amt,100,'1')} F</label><label>Prochain renouvellement <input type="date" data-sub="${esc(a)}" data-k="renew" value="${esc(su.renew||'')}" style="max-width:150px"></label><label>Payé <select data-sub="${esc(a)}" data-k="src"><option value="out"${sc?.src!=='cash'?' selected':''}>par carte (hors app)</option><option value="cash"${sc?.src==='cash'?' selected':''}>depuis le compte</option></select></label></div>`})()}</div>`}).join('')}</div>
 `;
 
   const cs=Object.keys(IRVM),seen=Object.entries(io);
@@ -1634,6 +1634,7 @@ function renderTaxFee(){const fb=$('feeBox'),ib=$('irvmBox');if(!fb||!ib)return;
    ${seen.length?`<p class="st">Taux constatés sur tes encaissements (utilisés en priorité) : ${seen.map(([k,v])=>esc(k)+' '+nf2.format(v*100)+' %').join(' · ')}</p>`:''}`}
 document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;const T={...(S.cfg.targets||{})};
   if(d.cvat!=null){if(t.value==='')delete T.cust_vat;else T.cust_vat=+t.value;if(await saveTargets(T)){toast('TVA enregistrée');render()}return}
+  if(d.sub!=null){const m={...(T.subs||{})},o={...(m[d.sub]||{})};if(t.value==='')delete o[d.k];else o[d.k]=['name','renew','src'].includes(d.k)?t.value:+t.value;m[d.sub]=o;T.subs=m;if(await saveTargets(T)){toast('Abonnement '+d.sub+' enregistré');render();if(d.k==='renew')subBill().catch(()=>{})}return}
   if(d.cu!=null){const m={...(T.cust||{})},o={...(m[d.cu]||{})};if(t.value==='')delete o[d.k];else o[d.k]=d.k==='per'?t.value:+t.value;m[d.cu]=o;T.cust=m;if(await saveTargets(T)){toast('Droits de garde '+d.cu+' enregistrés');render()}return}
   const k=d.fee!=null?'fees':d.feeo!=null?'fees_obl':d.irvm!=null?'irvm':null;if(!k)return;const n=d.fee??d.feeo??d.irvm;
   const m={...(T[k]||{})};if(t.value==='')delete m[n];else m[n]=+t.value;T[k]=m;
@@ -1642,13 +1643,13 @@ document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;const 
 function feeObs(){const o={};if(typeof TX==='undefined')return o;for(const t of TX){if(!['buy','sell'].includes(t.kind)||!(+t.qty>0&&+t.price>0))continue;const p=S.pos.find(x=>x.id===t.position_id);const a=p?accOf(p):'FGI';const m=o[a]||={f:0,b:0,n:0};m.f+=+t.fees||0;m.b+=t.qty*t.price;m.n++}
   const r={};for(const a in o)if(o[a].b>0&&o[a].f>0)r[a]={pct:o[a].f/o[a].b,n:o[a].n};return r}
 // Barèmes validés par l'utilisateur (09/12/2026) : FGI et BOA Capital, tout compris (courtage 1 % HT + BRVM/DC-BR + taxe)
-const FEE_PRESET=(a,obl)=>/^(FGI|BOA)/i.test(a||'')?(obl?1.25:1.4):null;
+const FEE_PRESET=(a,obl)=>/^(FGI|BOA)/i.test(a||'')?(obl?1.25:1.4):/^Daba/i.test(a||'')?0:null; // Daba : plus d'achat prévu, frais à 0
 const feeOf=(acc,obl)=>{const u=((S.cfg.targets||{})[obl?'fees_obl':'fees']||{})[acc];if(u!=null&&u!=='')return u/100;const pr=FEE_PRESET(acc,obl);if(pr!=null)return pr/100;const ob=feeObs()[acc];return ob?ob.pct:FEE};
 // ---------- Droits de garde : estimés chaque jour, prélevés à chaque fin de période ----------
 // FGI : 0,25 %/an HT de la valeur conservée + 1 000 F HT par trimestre (bourse en ligne), facturés chaque trimestre.
 // BOA Capital : 0,27 %/an HT jusqu'à 10 M d'encours, 0,22 % au-delà, facturés chaque mois. Autres comptes : à saisir.
 // Taxe propre à chaque SGI : FGI (Dakar) TAF 17 %, constatée sur le relevé ; BOA Capital (Abidjan) TOB 10 % ; autres : à saisir.
-const CUST_PRESET=a=>/^FGI/i.test(a||'')?{pct:.25,fixed:1000,per:'q',tax:17}:/^BOA/i.test(a||'')?{pct:.27,pct2:.22,cap:1e7,per:'m',tax:10}:null;
+const CUST_PRESET=a=>/^FGI/i.test(a||'')?{pct:.25,fixed:1000,per:'q',tax:17}:/^BOA/i.test(a||'')?{pct:.27,pct2:.22,cap:1e7,per:'m',tax:10}:/^Daba/i.test(a||'')?{pct:0,tax:0,per:'q'}:null;
 function custCfg(a){const u=((S.cfg.targets||{}).cust||{})[a];if(u&&u.off)return null;const b=CUST_PRESET(a);if(!u)return b;const o={...(b||{per:'q'})};for(const k in u)if(u[k]!==''&&u[k]!=null)o[k]=u[k];return o.pct>0||o.fixed>0?o:null}
 const custVat=a=>{const c=custCfg(a);return c&&c.tax!=null&&c.tax!==''?c.tax/100:0};
 const custAccs=()=>[...new Set(S.pos.filter(p=>!isCash(p)&&['act','obl'].includes(p.cls)).map(accOf))].sort();
@@ -1679,7 +1680,31 @@ async function custBill(){const T={...(S.cfg.targets||{})},log={...(T.cust_log||
     log[a]=L}
   if(ch){T.cust_log=log;if(await saveTargets(T)&&done.length){await snapshot();render();toast('Droits de garde prélevés : '+done.join(', '))}}}
 // Relevé importé : une ligne « droits de garde » remplace l'estimation de sa période (le compte espèces est ajusté de l'écart)
-let REL_CUST=[],REL_ACC=null;
+let REL_CUST=[],REL_ACC=null,REL_SUB=[];
+// ---------- Abonnements (ex. Daba Pro) : frais du compte, comptés dans la performance ----------
+// Tarifs publics Daba Pro : 19,99 $ / 3 mois, 35,99 $ / 6 mois, 65,99 $ / an. Formule annuelle par défaut, convertie au taux USD des Réglages.
+const SUB_USD={3:19.99,6:35.99,12:65.99};
+const SUB_PRESET=a=>/^Daba/i.test(a||'')?{name:'Daba Pro',months:12,src:'out'}:null;
+function subCfg(a){const u=((S.cfg.targets||{}).subs||{})[a];if(u&&u.off)return null;const b=SUB_PRESET(a);if(!u&&!b)return null;const o={...(b||{name:'Abonnement',months:12,src:'out'})};for(const k in (u||{}))if(u[k]!==''&&u[k]!=null)o[k]=u[k];
+  o.months=+o.months||12;o.amt=+o.amount>0?+o.amount:/^Daba/i.test(a)&&SUB_USD[o.months]?Math.round(SUB_USD[o.months]*(+S.cfg.usd||600)):0;return o.amt>0?o:null}
+const subAccs=()=>[...new Set([...S.pos.map(accOf),...Object.keys((S.cfg.targets||{}).subs||{})])].filter(a=>subCfg(a));
+const addMonths=(d,m)=>{const x=new Date(d+'T12:00');x.setMonth(x.getMonth()+m);return x.toISOString().slice(0,10)};
+function subStats(y){const log=(S.cfg.targets||{}).sub_log||{};const out=[];for(const a of [...new Set([...subAccs(),...Object.keys(log)])]){const c=subCfg(a),P=log[a]||{};let yr=0,cum=0;
+  for(const [d,x] of Object.entries(P)){cum+=+x.amount||0;if(d.slice(0,4)===String(y))yr+=+x.amount||0}out.push({a,c,yr,cum,next:c?.renew||null,an:c?c.amt*12/c.months:0})}return out}
+const subTxt=c=>!c?'':`${c.name} · ${nf.format(c.amt)} F tous les ${c.months} mois${c.renew?' · renouvellement le '+fdate(c.renew):' · date de renouvellement à saisir dans Réglages'} · ${c.src==='cash'?'payé depuis le compte':'payé hors de l\'app (carte)'}`;
+// À chaque renouvellement : payé par carte = dépense hors portefeuille, enregistrée comme un apport consommé (la performance et le TRI la supportent, le patrimoine non) ; payé depuis le compte = débit du cash.
+async function subBill(){const T={...(S.cfg.targets||{})},log={...(T.sub_log||{})},subs={...(T.subs||{})};let ch=false;const done=[];
+  for(const a of subAccs()){const c=subCfg(a);if(!c.renew)continue;let r=c.renew,g=0;const L={...(log[a]||{})};
+    while(r<=today()&&g++<40){if(!L[r]){let fid=null;if(c.src==='cash')await cashAdd(-c.amt,null,a);else{const f=await sb.from('flows').insert({kind:'dep',amount:c.amt,d:r,account:a,note:'Abonnement '+c.name}).select().single();if(!f.error){fid=f.data.id;S.flows.push(f.data);S.flows.sort((x,y)=>x.d<y.d?-1:1)}}
+      L[r]={amount:c.amt,src:c.src,flow:fid};done.push(c.name+' '+F(c.amt))}r=addMonths(r,c.months);ch=true}
+    log[a]=L;subs[a]={...(subs[a]||{}),renew:r}}
+  if(ch){T.sub_log=log;T.subs=subs;if(await saveTargets(T)&&done.length){await snapshot();render();toast('Abonnement : '+done.join(', '))}}}
+// Relevé : un abonnement débité sur le compte remplace l'écriture automatique (pas de double comptage)
+async function subRecon(acc){if(!REL_SUB.length||!acc)return;const T={...(S.cfg.targets||{})},log={...(T.sub_log||{})};const L={...(log[acc]||{})};let n=0;
+  for(const f of REL_SUB){const near=Object.keys(L).find(d=>Math.abs(new Date(d)-new Date(f.d))<25*864e5);const k=near||f.d,x=L[k]||{};if(x.rel===f.d+'|'+f.amount)continue;
+    if(x.flow){await sb.from('flows').delete().eq('id',x.flow);S.flows=S.flows.filter(z=>z.id!==x.flow)}
+    L[k]={amount:f.amount,src:'cash',flow:null,rel:f.d+'|'+f.amount};n++}
+  REL_SUB=[];if(!n)return;log[acc]=L;T.sub_log=log;if(await saveTargets(T)){render();toast(n+' abonnement(s) repris du relevé')}}
 async function custRecon(acc){if(!REL_CUST.length||!acc)return;const T={...(S.cfg.targets||{})},log={...(T.cust_log||{})};const c=custCfg(acc)||{per:'q'};const L={p:{},...(log[acc]||{})};L.p={...L.p};let n=0;
   for(const f of REL_CUST){const d0=new Date(new Date(f.d+'T12:00').getTime()-10*864e5).toISOString().slice(0,10);const k=perKey(d0,c.per),x=L.p[k]||{};
     if((x.seen||[]).includes(f.d+'|'+f.amount))continue; // déjà repris lors d'un import précédent
@@ -1705,6 +1730,7 @@ function parseReleve(text){const out=[];
     if(/^(Versement|D[ée]p[ôo]t|Virement re[çc]u|Approvisionnement)/i.test(lib))out.push({t:'dep',d,amount,lib});
     else if(/^Retrait|^Virement [ée]mis/i.test(lib))out.push({t:'wd',d,amount,lib});
     else if(/droits? de garde|frais de garde|bourse en ligne/i.test(lib))REL_CUST.push({d,amount});
+    else if(/abonnement|daba pro|souscription pro/i.test(lib))REL_SUB.push({d,amount});
     else if(/^DIVIDENDES?|^COUPON|^INT[ÉE]R[ÊE]TS/i.test(lib)){const nm=lib.replace(/^DIVIDENDES?\s+|^COUPONS?\s+/i,'').replace(/\s+EXO\s+\d{4}$|\s+\d{4}$/i,'').trim();out.push({t:'div',d,amount,lib,name:nm})}}
   return out}
 let relDraft=[];
@@ -1752,7 +1778,7 @@ function relCheckHtml(acc){if(!REL_CHK)return '';const mine=S.pos.filter(p=>!isC
    ${REL_CHK.cash!=null?(()=>{const bk=blkOf(acc);const ok=Math.abs(REL_CHK.cash-ca)<=1||(bk&&Math.abs(REL_CHK.cash-ca-bk)<=1);return `<div class="row"><span>Espèces ${esc(acc)}<small class="st" style="display:block">relevé ${F(REL_CHK.cash)} · app ${F(ca)}${bk?` + ${F(bk)} bloqués`:''}</small></span><span>${ok?'<span class="up">✓</span>':bk?`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash-bk}">Mettre ${F(REL_CHK.cash-bk)} (relevé moins le bloqué)</button> <button type="button" class="ghost" id="relFixCash2" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`:`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`}</span></div>`})():''}
    ${rows.some(x=>Math.abs(x.r-x.a)>1e-6)?'<p class="st">Pour une quantité différente, ouvre le titre dans Portefeuille puis « Modifier ». Un ordre en cours de dénouement peut expliquer un petit écart.</p>':''}</div>`}
 document.addEventListener('click',async e=>{if(!['relFixCash','relFixCash2'].includes(e.target.id)||!REL_CHK)return;const acc=relDraft[0]?.acc||matchAcc('FGI');e.target.parentNode.querySelectorAll('button').forEach(b=>b!==e.target&&b.remove());await cashAdd(0,+e.target.dataset.v,acc);await snapshot();render();e.target.replaceWith(Object.assign(document.createElement('span'),{className:'up',textContent:'✓ corrigé'}));toast('Solde '+acc+' mis à jour')});
-$('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let rows=[],acc;REL_CHK=null;REL_CUST=[];
+$('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let rows=[],acc;REL_CHK=null;REL_CUST=[];REL_SUB=[];
   if(/\.xlsx?$/i.test(f.name)||/sheet|excel/i.test(f.type)){try{rows=await parseXlsx(f)}catch(err){toast('Impossible de lire ce fichier Excel');return}
     if(!rows.length){toast('Aucun versement trouvé dans ce fichier. Envoie-le moi pour que j\'ajoute ce format.');return}acc=matchAcc('BOA Capital Securities')}
   else{let text='';try{text=await pdfText(f)}catch(err){toast('Impossible de lire ce PDF');return}
@@ -1770,10 +1796,10 @@ async function showRel(rows,acc){REL_ACC=acc;const fk=new Set(S.flows.map(x=>x.k
   $('dlgRel').showModal()}
 // Coller une liste (ex. relevés Daba en captures d'écran) : « 28/03/2025 Versement 99 000 »
 $('relPaste').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='';$('dlgPaste').showModal()};$('cancelPaste').onclick=()=>$('dlgPaste').close();
-$('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
+$('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];REL_SUB=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
   const rows=parseReleve(t);if(!rows.length){toast('Aucune ligne reconnue. Format : 28/03/2025 Versement 99 000');return}await showRel(rows,acc)});
 $('cancelRel').onclick=()=>$('dlgRel').close();
-$('fRel').addEventListener('submit',async e=>{e.preventDefault();await custRecon(REL_ACC).catch(err=>console.warn(err));const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
+$('fRel').addEventListener('submit',async e=>{e.preventDefault();await custRecon(REL_ACC).catch(err=>console.warn(err));await subRecon(REL_ACC).catch(err=>console.warn(err));const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
   const fl=pick.filter(r=>r.t!=='div'),dv=$('relDiv').checked?pick.filter(r=>r.t==='div'):[];let nf_=0,nd_=0;
   if(fl.length){const r=await sb.from('flows').insert(fl.map(x=>({kind:x.t,amount:x.amount,d:x.d,account:x.acc,note:'Relevé '+x.acc}))).select();
     if(r.error){toast(/flows/.test(r.error.message)?'Exécute d\'abord le fichier SQL v9':'Erreur : '+r.error.message);return}S.flows.push(...r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1);nf_=r.data.length}
@@ -1834,11 +1860,11 @@ async function renderFiscal(){if(!$('fyBody'))return;const sel=$('fyY'),cy=new D
   $('fyBody').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:22px;margin:8px 0 12px"><div><small class="st">Revenus bruts</small><br><b>${F(tg)}</b></div><div><small class="st">IRVM retenu (estimé)</small><br><b class="dn">${F(tg-tn)}</b></div><div><small class="st">Revenus nets encaissés</small><br><b class="up">${F(tn)}</b></div><div><small class="st">Plus-values réalisées</small><br><b class="${pv>=0?'up':'dn'}">${sgn(pv)}</b><small class="st" style="display:block">gains ${F(gains)} · pertes ${F(loss)}</small></div></div>
   ${L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Titre</th><th class="num">Paiements</th><th class="num">Brut</th><th class="num">IRVM</th><th class="num">Net</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.k)}</b> <small>${esc(x.name||'')}</small></td><td class="num">${x.n}</td><td class="num">${F(x.gross)}</td><td class="num">${x.bond?'exonéré':nf.format(x.rate*100)+' % · '+F(x.gross-x.net)}</td><td class="num">${F(x.net)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="st">Aucun dividende enregistré en ${y}. Importe tes relevés (carte Performance de l'Accueil) pour remplir ce bilan.</p>`}
   <p class="st">${sells.length} vente(s) en ${y}${nop?`, dont ${nop} sans plus-value calculée (ventes saisies avant le journal des ventes)`:''}.</p>`+custFy(y)}
-function custFy(y){const L=custStats(y).filter(x=>x.yr||x.c);if(!L.length)return '';const tot=L.reduce((a,x)=>a+x.yr,0);
-  return `<h3 style="margin-top:14px">Droits de garde ${y}</h3><div class="scroll"><table class="stack"><thead><tr><th>Compte</th><th>Barème</th><th class="num">${y}</th><th class="num">Cumul</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.a)}</b></td><td><small>${esc(custTxt(x.c))}</small></td><td class="num dn">${F(x.yr)}</td><td class="num">${F(x.cum)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td></td><td class="num dn"><b>${F(tot)}</b></td><td></td></tr></tbody></table></div><p class="st">Montants estimés, taxe comprise, remplacés par les montants réels quand tu importes le relevé de ta SGI.</p>`}
+function custFy(y){const L=[...custStats(y).filter(x=>x.yr||x.c),...subStats(y).map(x=>({...x,a:x.a+' · abonnement '+(x.c?.name||''),sub:1}))];if(!L.length)return '';const tot=L.reduce((a,x)=>a+x.yr,0);
+  return `<h3 style="margin-top:14px">Droits de garde et abonnements ${y}</h3><div class="scroll"><table class="stack"><thead><tr><th>Compte</th><th>Barème</th><th class="num">${y}</th><th class="num">Cumul</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.a)}</b></td><td><small>${esc(x.sub?subTxt(x.c):custTxt(x.c))}</small></td><td class="num dn">${F(x.yr)}</td><td class="num">${F(x.cum)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td></td><td class="num dn"><b>${F(tot)}</b></td><td></td></tr></tbody></table></div><p class="st">Montants estimés, taxe comprise, remplacés par les montants réels quand tu importes le relevé de ta SGI.</p>`}
 $('fyY').onchange=renderFiscal;
 $('fyCsv').onclick=()=>{if(!FY)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',n=v=>String(Math.round(v));
-  const lines=[['Bilan fiscal '+FY.y],[],['Titre','Société','Paiements','Brut','Taux IRVM','IRVM','Net'],...FY.L.map(x=>[x.k,x.name,x.n,n(x.gross),x.bond?'exonéré':(x.rate*100)+' %',n(x.gross-x.net),n(x.net)]),['Total','','',n(FY.tg),'',n(FY.tg-FY.tn),n(FY.tn)],[],['Date','Vente','Quantité','Cours','Frais','Plus-value'],...FY.sells.map(t=>[t.d,t.symbol,t.qty,t.price,t.fees,t.pnl==null?'':n(+t.pnl)]),['Total plus-values','','','','',n(FY.pv)],[],['Droits de garde','Barème','','','',FY.y],...custStats(FY.y).map(x=>[x.a,custTxt(x.c),'','','',n(x.yr)])];
+  const lines=[['Bilan fiscal '+FY.y],[],['Titre','Société','Paiements','Brut','Taux IRVM','IRVM','Net'],...FY.L.map(x=>[x.k,x.name,x.n,n(x.gross),x.bond?'exonéré':(x.rate*100)+' %',n(x.gross-x.net),n(x.net)]),['Total','','',n(FY.tg),'',n(FY.tg-FY.tn),n(FY.tn)],[],['Date','Vente','Quantité','Cours','Frais','Plus-value'],...FY.sells.map(t=>[t.d,t.symbol,t.qty,t.price,t.fees,t.pnl==null?'':n(+t.pnl)]),['Total plus-values','','','','',n(FY.pv)],[],['Droits de garde','Barème','','','',FY.y],...custStats(FY.y).map(x=>[x.a,custTxt(x.c),'','','',n(x.yr)]),...subStats(FY.y).map(x=>[x.a+' abonnement '+(x.c?.name||''),subTxt(x.c),'','','',n(x.yr)])];
   const b=new Blob(['﻿'+lines.map(l=>l.map(q).join(';')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bilan-fiscal-'+FY.y+'.csv';a.click()};
 
 // ---------- Liste de surveillance ----------
@@ -1885,7 +1911,7 @@ async function buildReport(){const N=v=>nf.format(Math.round(v||0))+' F',P=v=>v=
   <h2>Répartition</h2><div class="two">${tab(cls,'Classe')}${tab(acc,'Compte')}</div>
   ${M.length>1?`<h2>Évolution mois par mois</h2>${svg}<table><thead><tr><th>Mois</th><th class="num">Fin de mois</th><th class="num">Variation</th><th class="num">dont versements</th><th class="num">dont marché</th></tr></thead><tbody>${M.map(r=>`<tr><td>${mLab(r.m,1)}</td><td class="num">${N(r.v)}</td><td class="num">${r.ch==null?'—':Sg(r.ch)}</td><td class="num">${r.ch==null?'—':Sg(r.fl)}</td><td class="num">${r.mk==null?'—':Sg(r.mk)}</td></tr>`).join('')}</tbody></table>`:''}
   <h2>Positions</h2><table><thead><tr><th>Placement</th><th>Compte</th><th class="num">Quantité</th><th class="num">Valeur</th><th class="num">+/− value</th></tr></thead><tbody>${pos.map(x=>`<tr><td>${esc(x.p.name||x.p.symbol||'')}${x.p.symbol?' <small>'+esc(x.p.symbol)+'</small>':''}</td><td>${esc(accOf(x.p))}</td><td class="num">${nf2.format(+x.p.qty)}</td><td class="num">${N(x.v)}</td><td class="num">${Sg(x.g)}${x.c?' <small>('+P(x.g/x.c)+')</small>':''}</td></tr>`).join('')}</tbody></table>
-  ${(()=>{const y=new Date().getFullYear(),L=custStats(y);return L.length?`<h2>Droits de garde</h2><table><thead><tr><th>Compte</th><th>Barème</th><th class="num">${y}</th><th class="num">Cumul</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.a)}</td><td>${esc(custTxt(x.c))}</td><td class="num">${N(x.yr)}</td><td class="num">${N(x.cum)}</td></tr>`).join('')}</tbody></table><p>Montants estimés, taxe comprise, déjà déduits du patrimoine.</p>`:''})()}
+  ${(()=>{const y=new Date().getFullYear(),L=[...custStats(y).filter(x=>x.c||x.cum),...subStats(y).map(x=>({...x,a:x.a+' · abonnement '+(x.c?.name||''),c:null,sb:x.c}))];return L.length?`<h2>Droits de garde et abonnements</h2><table><thead><tr><th>Compte</th><th>Barème</th><th class="num">${y}</th><th class="num">Cumul</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.a)}</td><td>${esc(x.sb?subTxt(x.sb):custTxt(x.c))}</td><td class="num">${N(x.yr)}</td><td class="num">${N(x.cum)}</td></tr>`).join('')}</tbody></table><p>Montants estimés, taxe comprise, déjà déduits du patrimoine.</p>`:''})()}
   ${al.length?`<h2>Allocations cibles</h2><table><thead><tr><th>Catégorie</th><th class="num">Actuel</th><th class="num">Cible</th><th class="num">Écart</th></tr></thead><tbody>${al.join('')}</tbody></table>`:''}
   <footer>Document personnel généré par Mon patrimoine le ${esc(new Date().toLocaleString('fr-FR'))}. Cours BRVM de la dernière séance ; valeurs indicatives, hors frais de cession.</footer>`}
 $('pdfRep').onclick=async()=>{toast('Préparation du bilan…');try{await buildReport()}catch(e){toast('Erreur : '+e.message);return}document.body.classList.add('printing');setTimeout(()=>{window.print()},300)};
@@ -1915,8 +1941,8 @@ function perfFor(per){const t=today(),all=perfSeries();if(all.length<2)return nu
   const days=Math.max(1,(new Date(end.d)-new Date(start.d))/864e5);const fl=netFlows(start.d,end.d);
   const cf=[{d:start.d,v:-start.v},...S.flows.filter(f=>f.d>start.d&&f.d<=end.d).map(f=>({d:f.d,v:-flowSigned(f)})),{d:end.d,v:end.v}];const irr=xirr(cf);
   const rf=(+S.cfg.rf||6)/100;return{start,end,days,fl,gain:end.v-start.v-fl,tw:twr(sn),irr,irrP:irr==null?null:Math.pow(1+irr,days/365)-1,bc:idxPerf(IDX,start.d,end.d),b30:idxPerf(IDX30,start.d,end.d),rfP:Math.pow(1+rf,days/365)-1,rf}}
-function custHtml(){const y=new Date().getFullYear(),L=custStats(y);if(!L.length)return '';
-  return `<div class="cust"><h3>Droits de garde <small class="st">estimés, déjà déduits du patrimoine et de la performance</small></h3>${L.map(x=>`<div class="row"><span><b>${esc(x.a)}</b><small class="st" style="display:block">${esc(custTxt(x.c))}${x.cur?` · ${esc(perLab(x.cur))} en cours : ${F(x.acc)}`:''}</small></span><span class="num"><b class="dn">−${F(x.yr).replace(' F CFA',' F')}</b><small class="st" style="display:block">${y} · cumul ${short(x.cum)} F · ~${short(x.an)} F/an</small></span></div>`).join('')}<p class="st" style="margin:4px 0 0">taxe de chaque SGI comprise (FGI : TAF ${nf.format(custVat('FGI')*100)} %, BOA : TOB ${nf.format(custVat('BOA Capital Securities')*100)} %). Le relevé de ta SGI remplace l'estimation quand tu l'importes. Barèmes modifiables dans Réglages.</p></div>`}
+function custHtml(){const y=new Date().getFullYear(),L=custStats(y).filter(x=>x.c||x.cum),SB=subStats(y);if(!L.length&&!SB.length)return '';
+  return `<div class="cust"><h3>Droits de garde et abonnements <small class="st">déduits de la performance</small></h3>${L.map(x=>`<div class="row"><span><b>${esc(x.a)}</b><small class="st" style="display:block">${esc(custTxt(x.c))}${x.cur?` · ${esc(perLab(x.cur))} en cours : ${F(x.acc)}`:''}</small></span><span class="num"><b class="dn">−${F(x.yr).replace(' F CFA',' F')}</b><small class="st" style="display:block">${y} · cumul ${short(x.cum)} F · ~${short(x.an)} F/an</small></span></div>`).join('')}${SB.map(x=>`<div class="row"><span><b>Abonnement ${esc(x.c?.name||'')} · ${esc(x.a)}</b><small class="st" style="display:block">${esc(subTxt(x.c))}</small></span><span class="num"><b class="dn">−${F(x.yr).replace(' F CFA',' F')}</b><small class="st" style="display:block">${y} · cumul ${short(x.cum)} F · ~${short(x.an)} F/an</small></span></div>`).join('')}<p class="st" style="margin:4px 0 0">Droits de garde : taxe de chaque SGI comprise (FGI : TAF ${nf.format(custVat('FGI')*100)} %, BOA : TOB ${nf.format(custVat('BOA Capital Securities')*100)} %). Le relevé de ta SGI remplace l'estimation quand tu l'importes. Barèmes modifiables dans Réglages.</p></div>`}
 function renderPerf(){if(!$('perfBody'))return;for(const b of document.querySelectorAll('[data-pf]'))b.setAttribute('aria-pressed',b.dataset.pf===pfP);const r=perfFor(pfP);
   const fees=(typeof TX!=='undefined'?TX:[]).reduce((a,t)=>a+(+t.fees||0),0);
   if(!r){$('perfBody').innerHTML='<p class="st">La performance se calcule dès qu\'il y a au moins deux photos du patrimoine. Le robot en prend une chaque jour ; tu peux aussi saisir des photos passées.</p>';return}
@@ -2036,7 +2062,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},custAccrued,custBill,custYear,custVat,custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},custAccrued,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------
