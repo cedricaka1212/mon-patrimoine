@@ -177,7 +177,7 @@ async function dividendReminders(positions) {
 }
 
 // ---------- Ratios du Bulletin Officiel de la Cote (PER, rendement, dernier dividende) ----------
-async function fundamentals() {
+async function fundamentals(bq) {
   const list = pdfRows(await get(BASE + '/fr/bulletins-officiels-de-la-cote'));
   if (!list.length) throw new Error('liste des BOC vide');
   const boc = list.sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
@@ -185,17 +185,16 @@ async function fundamentals() {
   writeFileSync('/tmp/boc.pdf', buf);
   const text = execFileSync('pdftotext', ['-layout', '/tmp/boc.pdf', '-']).toString();
   const out = {};
-  const re = /^([A-Z]{2,4})\s+([A-Z]{3,6})\s+(.+?)\s+(\d[\d ]*(?:,\d+)?)\s+(\d{1,2}-[A-Za-zéèûô.]+-\d{2,4})\s+(-?\d+,\d+)\s*%\s*(-?\d+,\d+|NS|-|N\/A)?\s*$/;
-  let samples = 0;
+  const syms = new Set(bq.map(q => q.symbol));
   for (const raw of text.split('\n')) {
     const l = raw.replace(/\s+/g, ' ').trim();
-    const m = l.match(re);
-    if (!m) { if (samples < 3 && /^[A-Z]{2,4} [A-Z]{3,6} /.test(l) && /%/.test(l)) { console.log('Ligne BOC non lue : ' + l); samples++; } continue; }
-    const per = m[7] && /\d/.test(m[7]) ? num(m[7]) : null;
-    out[m[2]] = { sector: m[1], div: num(m[4]), divDate: m[5], yield: num(m[6]), per };
+    const h = l.match(/^([A-Z]{2,4}) ([A-Z]{3,6}) /); if (!h || !syms.has(h[2]) || out[h[2]]) continue;
+    const t = l.match(/(?<=% )(\d[\d ]*(?:,\d+)?) (\d{1,2}-[A-Za-zéèûô]+\.?-\d{2,4})(?: (-?\d+,\d+) ?%)?(?: (-?\d+,\d+|NS))?\s*$/);
+    out[h[2]] = t ? { sector: h[1], div: num(t[1]), divDate: t[2], yield: t[3] ? num(t[3]) : null, per: t[4] && /\d/.test(t[4]) ? num(t[4]) : null }
+                  : { sector: h[1], div: null, divDate: null, yield: null, per: null };
   }
   const n = Object.keys(out).length;
-  console.log(`Ratios BOC : ${n} titres (${boc.title})`, Object.entries(out).slice(0, 2));
+  console.log(`Ratios BOC : ${n} titres, dont ${Object.values(out).filter(x => x.per).length} avec PER (${boc.title})`, Object.entries(out).slice(0, 3));
   if (n < 20) throw new Error(`BOC : seulement ${n} titres lus`);
   mkdirSync('docs/data', { recursive: true });
   const file = 'docs/data/fundamentals.json';
@@ -217,7 +216,7 @@ async function main() {
   if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (hour >= 15 && hour < 18)) {
     const bq = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
     try { await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
-    try { await fundamentals(); } catch (e) { errors.push('ratios BOC : ' + e.message); console.error(e); }
+    try { await fundamentals(bq); } catch (e) { errors.push('ratios BOC : ' + e.message); console.error(e); }
     try { await dividends(bq, positions); await dividendReminders(positions); } catch (e) { errors.push('dividendes : ' + e.message); console.error(e); }
   }
   await crypto([...positions.filter(p => p.cls === 'cry').map(p => (p.symbol || '').toUpperCase()), ...alerts.map(a => a.symbol)]).catch(e => errors.push(e.message));
