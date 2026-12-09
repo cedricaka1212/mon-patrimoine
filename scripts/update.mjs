@@ -224,6 +224,18 @@ async function fundamentals(bq) {
     } catch (e) { console.warn('Rapport illisible ' + sym + ' : ' + e.message); }
     out[sym].results = res;
   }
+  // Indicateurs techniques quotidiens (pour les sélections Trading)
+  const since = new Date(now.getTime() - 420 * 864e5).toISOString().slice(0, 10);
+  const hist = {}; for (let off = 0; off < 40000; off += 1000) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/quotes?select=symbol,d,close&market=eq.BRVM&d=gte.${since}&order=d`, { headers: { ...H, Range: `${off}-${off + 999}` } });
+    const rows = await r.json(); if (!Array.isArray(rows) || !rows.length) break; for (const x of rows) (hist[x.symbol] ||= []).push(+x.close); if (rows.length < 1000) break; }
+  const sma = (a, n) => a.length >= n ? a.slice(-n).reduce((x, y) => x + y, 0) / n : null;
+  const emaS = (a, n) => { const k = 2 / (n + 1); let e = null; return a.map(v => (e = e == null ? v : v * k + e * (1 - k))); };
+  for (const [sym, a] of Object.entries(hist)) { if (!out[sym] || a.length < 15) continue;
+    let g = 0, l = 0; const n = 14; for (let i = 1; i < a.length; i++) { const d = a[i] - a[i - 1], G = Math.max(d, 0), L = Math.max(-d, 0); if (i <= n) { g += G / n; l += L / n; } else { g = (g * (n - 1) + G) / n; l = (l * (n - 1) + L) / n; } }
+    const e12 = emaS(a, 12), e26 = emaS(a, 26), macd = a.map((_, i) => e12[i] - e26[i]), sig = emaS(macd, 9), L1 = a.length - 1;
+    out[sym].ta = { n: a.length, close: a[L1], ma20: sma(a, 20), ma50: sma(a, 50), ma200: sma(a, 200), ma50p: a.length >= 60 ? sma(a.slice(0, -10), 50) : null,
+      rsi: l ? 100 - 100 / (1 + g / l) : 100, macd: macd[L1] - sig[L1], macdPrev: macd[L1 - 1] - sig[L1 - 1], perf1m: a.length > 21 ? (a[L1] / a[L1 - 21] - 1) * 100 : null, perf1y: a.length > 240 ? (a[L1] / a[L1 - 240] - 1) * 100 : null }; }
   console.log(`Résultats récents : ${Object.values(out).filter(x => x.results?.growth != null).length} sociétés avec variation du résultat net`);
   const json = JSON.stringify({ boc: { title: boc.title, url: boc.url, d: boc.d }, stocks: out }, null, 1);
   if (prev !== json) writeFileSync(file, json);
