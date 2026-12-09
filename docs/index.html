@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Mon patrimoine</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calme, précis, comme la page marchés d'un grand quotidien.
    IDEA: un relevé de patrimoine imprimé, le chiffre total en tête, comme un bulletin de la cote personnel.
@@ -74,6 +74,33 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--soft)}
 .login{max-width:420px;margin:12vh auto;padding:0 16px}
 .tag{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-left:6px}
 </style>
+<style>
+/* Thème vif : clair par défaut, mode sombre au choix */
+:root,:root[data-theme=light]{color-scheme:light;--bg:#f4f6fb;--ink:#0f172a;--mut:#64748b;--line:#e5e9f2;--soft:#eef1fb;--pru:#16a34a;--car:#e11d48;--card:#fff;--acc:#4f46e5;--hero:linear-gradient(135deg,#4f46e5 0%,#7c3aed 45%,#06b6d4 100%)}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0b1020;--ink:#e6e9f5;--mut:#94a0bd;--line:#1f2740;--soft:#141b30;--pru:#22c55e;--car:#fb7185;--card:#111831;--acc:#818cf8;--hero:linear-gradient(135deg,#312e81 0%,#5b21b6 50%,#0e7490 100%)}
+body{font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+h1,h2,.total{font-weight:800;letter-spacing:-.01em}
+.hero{background:var(--hero);color:#fff}
+.hero .st,.hero .kpis{color:rgba(255,255,255,.85)}
+.hero .kpis b{color:#fff}
+.hero .kpis span{background:rgba(255,255,255,.14);padding:6px 12px;border-radius:999px}
+.hero .kpis b.up{color:#bbf7d0!important}.hero .kpis b.dn{color:#fecdd3!important}
+.hero button.ghost{color:#fff}
+.hero nav.tabs a{color:#fff;background:rgba(255,255,255,.12)}
+.hero nav.tabs a[aria-current=page]{background:#fff;color:var(--acc)}
+#hist polyline{stroke:#fff}#hist polygon{fill:#fff;opacity:.18}#hist circle{fill:#fff}
+#hSvg polyline{stroke:var(--acc)}#hSvg polygon{fill:var(--acc)}#hSvg circle{fill:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--acc)}
+.box{background:var(--card);border:0;border-radius:18px;padding:20px;box-shadow:0 1px 2px rgba(15,23,42,.05),0 8px 24px rgba(15,23,42,.06)}
+.tops .box:nth-child(1){border-top:4px solid var(--pru)}.tops .box:nth-child(2){border-top:4px solid var(--car)}.tops .box:nth-child(3){border-top:4px solid var(--acc)}
+th{border-bottom:2px solid var(--line)}
+td.up,td .up,.num.up{color:var(--pru)}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.hit{background:color-mix(in srgb,var(--pru) 14%,transparent)}
+dialog{background:var(--card)}
+.login h1{background:var(--hero);-webkit-background-clip:text;background-clip:text;color:transparent}
+</style>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -84,13 +111,13 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--soft)}
 </div>
 
 <div id="app" hidden>
-<section class="band" style="background:var(--soft);padding-bottom:16px"><div class="in">
-  <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="logout">Se déconnecter</button></span></div>
+<section class="band hero" style="padding-bottom:16px"><div class="in">
+  <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
   <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a></nav>
 </div></section>
 
 <div class="view" id="v-portefeuille">
-<section class="band" style="background:var(--soft);padding-top:8px"><div class="in">
+<section class="band hero" style="padding-top:8px"><div class="in">
   <div class="total" id="total">…</div>
   <div class="kpis" id="kpis"></div>
   <div class="fig" id="histFig" style="margin-top:20px"><svg id="hist" role="img" aria-label="Évolution du patrimoine"></svg></div>
@@ -157,7 +184,7 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--soft)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const CLS={act:{l:'Actions BRVM',c:'#0b4f8a'},obl:{l:'Obligations',c:'#4f9bd9'},cry:{l:'Crypto',c:'#c1121f'},imm:{l:'Immobilier',c:'#b7791f'},liq:{l:'Liquidités et épargne',c:'#2f8f83'},aut:{l:'Autres',c:'#7c6fb0'}};
+const CLS={act:{l:'Actions BRVM',c:'#6366f1'},obl:{l:'Obligations',c:'#06b6d4'},cry:{l:'Crypto',c:'#f59e0b'},imm:{l:'Immobilier',c:'#ec4899'},liq:{l:'Liquidités et épargne',c:'#10b981'},aut:{l:'Autres',c:'#8b5cf6'}};
 const sb=supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);
 let S={pos:[],al:[],snap:[],cfg:{usd:600}},Q={},filter='all',editId=null,histSym=null;
 const $=id=>document.getElementById(id);
@@ -282,6 +309,9 @@ addEventListener('hashchange',route);
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();const email=e.target.email.value.trim();$('loginMsg').textContent='Envoi…';
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
   $('loginMsg').textContent=error?'Erreur : '+error.message:'Lien envoyé. Ouvrez votre boîte mail et cliquez dessus.'});
+const applyTheme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent=t==='dark'?'Mode clair':'Mode sombre';try{localStorage.setItem('theme',t)}catch(e){}};
+applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light');
+$('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().catch(()=>{})}});
