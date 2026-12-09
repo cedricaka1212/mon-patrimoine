@@ -217,6 +217,7 @@ async function fundamentals(bq) {
   const list = pdfRows(await get(BASE + '/fr/bulletins-officiels-de-la-cote'));
   if (!list.length) throw new Error('liste des BOC vide');
   const boc = list.sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
+  { const f = 'docs/data/fundamentals.json'; if (existsSync(f) && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && !(now.getUTCHours() >= 15 && now.getUTCHours() < 18)) { try { if (JSON.parse(readFileSync(f, 'utf8')).boc?.url === boc.url) { console.log('BOC déjà à jour : ' + boc.title); return; } } catch (e) {} } }
   const buf = Buffer.from(await (await fetch(boc.url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
   writeFileSync('/tmp/boc.pdf', buf);
   const text = execFileSync('pdftotext', ['-layout', '/tmp/boc.pdf', '-']).toString();
@@ -425,10 +426,12 @@ async function main() {
   let brvmRows = [];
   try { brvmRows = await brvm(); } catch (e) { errors.push(e.message); console.error(e); }
   const hour = now.getUTCHours();
+  // Le BOC de la séance est souvent mis en ligne tard le soir ou le lendemain : on le cherche à chaque passage
+  // (le PDF n'est relu que s'il est nouveau).
+  try { const bq0 = await rest("latest_quotes?select=symbol,name&market=eq.BRVM"); await fundamentals(bq0); } catch (e) { errors.push('ratios BOC : ' + e.message); console.error(e); }
   if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (hour >= 15 && hour < 18)) {
     const bq = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
     try { await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
-    try { await fundamentals(bq); } catch (e) { errors.push('ratios BOC : ' + e.message); console.error(e); }
     try { await umoa(); } catch (e) { console.warn('UMOA : ' + e.message); }
     try { await dividends(bq, positions); await bondSchedules(); await dividendReminders(positions); } catch (e) { errors.push('dividendes : ' + e.message); console.error(e); }
   }
