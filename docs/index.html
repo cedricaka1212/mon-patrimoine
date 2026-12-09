@@ -301,7 +301,7 @@ input,select,textarea,button{background:var(--card)}
   </div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="in"><div class="box">
-  <div class="top"><h2>Positions</h2><span class="acts"><button id="cashBtn">Compte espèces</button><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
+  <div class="top"><h2>Positions</h2><span class="acts"><button id="expCsv" title="Télécharger mes positions et liquidités (CSV, lisible dans Excel)">Exporter CSV</button><button id="expJson" title="Sauvegarde complète : positions, opérations, historique, alertes (JSON)">Exporter JSON</button><button id="cashBtn">Compte espèces</button><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
   <div class="chips" id="chips"></div><div id="posWrap"></div>
 </div></div></section>
 </div>
@@ -1159,6 +1159,20 @@ function privUi(){for(const b of document.querySelectorAll('[data-priv]')){b.set
 document.addEventListener('click',e=>{if(!e.target.closest('[data-priv]'))return;PRIV=!PRIV;try{localStorage.setItem('priv',PRIV?'1':'0')}catch(_){}privUi();
   try{render();renderHome();if(typeof renderDivs==='function'&&DIVS.length)renderDivs();if(typeof renderTx==='function')renderTx();if(typeof renderBench==='function')renderBench()}catch(_){}toast(PRIV?'Montants masqués':'Montants affichés')});
 privUi();
+
+// ---------- Export : fichier téléchargé sur l'appareil, rien n'est envoyé ailleurs ----------
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+const xm=v=>String(Math.round(+v||0));const xnum=v=>v==null||v===''?'':String(Math.round(+v*10000)/10000).replace('.',',');
+$('expCsv').onclick=()=>{if(!S.pos.length){toast('Aucune position à exporter');return}const t=totals().v||1;
+  const head=['Compte','Classe','Nom','Code','Quantité','PRU','Cours','Devise','Valeur (F CFA)','Montant investi (F CFA)','Plus/moins-value (F CFA)','Dividendes et coupons reçus','Poids (%)'];
+  const rows=[...S.pos].sort((a,b)=>accOf(a).localeCompare(accOf(b))||val(b)-val(a)).map(p=>{const c=isCash(p),x=pxOf(p);return[accOf(p),c?'Liquidités':(CLS[p.cls]||CLS.aut).l,p.name,c?'':p.symbol||'',xnum(p.qty),c?'':xnum(p.pru),c?'':xnum(x.px),x.cur||p.cur||'XOF',xm(val(p)),c?'':xm(cost(p)),c?'':xm(val(p)-cost(p)),c?'':xm(p.div||0),xnum(Math.round(val(p)/t*10000)/100)]});
+  rows.push([],['Total','','','','','','','',xm(totals().v)]);
+  const q=v=>/[;"\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+  dl(`patrimoine-${today()}.csv`,'\ufeff'+[head,...rows].map(r=>r.map(q).join(';')).join('\r\n'),'text/csv;charset=utf-8');toast('Fichier CSV téléchargé')};
+$('expJson').onclick=async()=>{const sel=async t=>{const r=await sb.from(t).select('*');return r.error?null:r.data};
+  const data={app:'Mon patrimoine',exporte_le:new Date().toISOString(),total_fcfa:Math.round(totals().v),positions:S.pos.map(p=>({...p,valeur_fcfa:Math.round(val(p)),compte:accOf(p)})),operations:await sel('transactions'),historique:S.snap,alertes:S.al,reglages:S.cfg};
+  for(const x of data.positions)delete x.user_id;for(const k of['operations','historique','alertes'])if(Array.isArray(data[k]))data[k]=data[k].map(({user_id,...r})=>r);if(data.reglages){const{user_id,...r}=data.reglages;data.reglages=r}
+  dl(`patrimoine-${today()}.json`,JSON.stringify(data,null,1),'application/json');toast('Sauvegarde JSON téléchargée')};
 
 function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
