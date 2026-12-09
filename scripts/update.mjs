@@ -70,8 +70,12 @@ async function telegram(text) {
     if (!chat) return console.warn('Envoyez /start à votre bot Telegram pour recevoir les alertes');
     await upsert('meta', [{ k: 'telegram_chat', v: String(chat) }], 'k');
   }
-  const r = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML' }) });
+  let r;
+  for (let k = 0; k < 3; k++) {
+    try { r = await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }) }); break; }
+    catch (e) { console.warn('Telegram, essai ' + (k + 1) + ' : ' + e.message + ' ' + (e.cause?.code || e.cause?.message || '')); if (k === 2) throw e; await new Promise(z => setTimeout(z, 4000)); }
+  }
   if (!r.ok) console.warn('Telegram -> ' + r.status + ' ' + await r.text()); else console.log('Telegram : message envoyé');
   return r.ok;
 }
@@ -399,7 +403,7 @@ async function main() {
   await upsert('snapshots', snaps.filter(x => x.ret == null).map(({ ret, ...x }) => x), 'user_id,d');
 
   // Résumé de la séance envoyé sur Telegram, une fois par séance
-  try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message); }
+  try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message + ' ' + (e.cause?.code || e.cause?.message || '')); }
 
   if (errors.length) { await telegram('⚠️ Mise à jour des cours incomplète : ' + esc(errors.join(' | '))); process.exitCode = 1; }
 }
