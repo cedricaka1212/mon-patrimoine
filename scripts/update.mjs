@@ -309,6 +309,8 @@ const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 async function main() {
   if (process.env.TEST_TELEGRAM === 'true') {
     if (!TELEGRAM_TOKEN) { console.log('TEST : TELEGRAM_TOKEN absent'); return; }
+    const me = await (await fetch(`https://api.telegram.org/bot${TELEGRAM_TOKEN}/getMe`)).json();
+    console.log('TEST : bot = @' + (me.result?.username || '?') + ' (' + (me.ok ? 'jeton valide' : 'jeton invalide') + ')');
     const ok = await telegram('✅ <b>Test réussi</b> : tes alertes Mon patrimoine arrivent bien ici. Tu recevras les alertes de prix, les dividendes, les coupons et les émissions d\'OAT.');
     console.log('TEST : ' + (ok ? 'OK' : 'échec')); return;
   }
