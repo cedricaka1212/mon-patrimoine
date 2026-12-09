@@ -53,7 +53,7 @@ try {
   const g = await E(async () => { const a0 = custAccrued(), base = custBase('FGI'); const t = totals();
     const k = perKey(today(), 'q'); const prev = (() => { const y = +k.slice(0, 4), q = +k.slice(-1); return q > 1 ? y + '-T' + (q - 1) : (y - 1) + '-T4'; })();
     S.cfg.targets.cust_log = { FGI: { last: prev, p: {} } }; const c0 = +cashPos('FGI').qty; await custBill(); const c1 = +cashPos('FGI').qty;
-    const est = S.cfg.targets.cust_log.FGI.p[prev].est, exp = Math.round((base * .0025 * 91 / 365 + 1000) * 1.18);
+    const est = S.cfg.targets.cust_log.FGI.p[prev].est, exp = Math.round((base * .0025 * 91 / 365 + 1000) * 1.17);
     setRelCust([{ d: new Date(Date.UTC(+k.slice(0, 4), (+k.slice(-1) - 1) * 3, 2)).toISOString().slice(0, 10), amount: est - 100 }]); await custRecon('FGI'); const c2 = +cashPos('FGI').qty;
     setRelCust([{ d: new Date(Date.UTC(+k.slice(0, 4), (+k.slice(-1) - 1) * 3, 2)).toISOString().slice(0, 10), amount: est - 100 }]); await custRecon('FGI'); const c3 = +cashPos('FGI').qty;
     const st = custStats(+k.slice(0, 4)).find(x => x.a === 'FGI');
@@ -63,6 +63,9 @@ try {
   ok(g.d2 === 100 && g.d3 === 0, 'relevé importé : estimation remplacée par le réel, sans double comptage au 2e import');
   ok(g.st, 'droits de garde visibles (année et cumul)');
   ok(await E(() => { const c = { pct: .27, pct2: .22, cap: 1e7 }; return Math.abs(custYear(c, 2e7) - 44000) < 1e-6 && Math.abs(custYear(c, 5e6) - 13500) < 1e-6; }), 'BOA : 0,22 % sur tout l\'encours au-delà de 10 M');
+  // Relevé FGI : droits de garde, bourse en ligne et TAF repérés (format réel du relevé, montants fictifs)
+  const rc = await E(() => { setRelCust([]); const flows = parseReleve('31/03/2026 Droits de garde 1er Trimestre 2026 3 000\n31/03/2026 TAF sur Droits de garde 1er Trimestre 2026 510\n31/03/2026 FACTURATION BOURSE EN LIGNE 1ER TRIMESTRE 2026 1 000\n31/03/2026 TAF sur FACTURATION BOURSE EN LIGNE 1ER TRIMESTRE 2026 170'); return { n: flows.length, sum: getRelCust().reduce((a, x) => a + x.amount, 0) }; });
+  ok(rc.n === 0 && rc.sum === 4680, 'relevé FGI : droits de garde, bourse en ligne et TAF repris (pas comptés comme retraits)');
   // Objectif
   ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
