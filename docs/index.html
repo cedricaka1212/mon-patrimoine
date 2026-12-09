@@ -82,6 +82,8 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--soft)}
 .legend3 b{font-size:18px}
 .big{font-size:clamp(26px,4vw,34px);font-weight:800;line-height:1.1}
 
+#txRows input,#txRows select{min-height:40px;font-size:15px;padding:6px 8px}#txRows td{padding:4px}
+dialog#dlgTx{width:min(1000px,96vw)}
 .pub{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
 .pub:last-child{border-bottom:0}
 .pub a{color:var(--ink);font-weight:600;text-decoration:none}.pub a:hover{color:var(--acc);text-decoration:underline}
@@ -129,7 +131,7 @@ input,select,textarea,button{background:var(--card)}
 <div id="app" hidden>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
+  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#dividendes">Dividendes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-portefeuille">
@@ -140,6 +142,8 @@ input,select,textarea,button{background:var(--card)}
 </div></section>
 <section class="band"><div class="in grid">
   <div class="box"><h2>Répartition par classe d'actifs</h2><div class="alloc"><svg id="donut" viewBox="0 0 200 200" role="img" aria-label="Répartition"></svg><div id="legend"></div></div></div>
+  <div class="box" style="grid-column:1/-1"><div class="top"><h2>Ma performance face au BRVM Composite</h2><span class="st" id="benchD"></span></div><div class="kpis" id="benchK" style="margin-bottom:8px"></div><div class="fig" id="benchFig" style="min-height:260px"><svg id="benchSvg" role="img" aria-label="Performance comparée"></svg></div><p class="st">Rendement quotidien de tes actions BRVM (hors apports et retraits), comparé à l'indice, base 100 au premier jour commun.</p></div>
+  <div class="box" style="grid-column:1/-1"><div class="top"><h2>Journal des opérations</h2></div><div id="txList"></div></div>
   <div class="box" style="grid-column:1/-1"><div class="top"><h2 id="myT">Ma séance : hausses et baisses</h2><span class="st" id="myD"></span></div><div class="tops" id="mySess"></div></div>
   <div class="box"><h2>Réglages</h2>
     <label class="st" for="usd">Taux USD → F CFA (l'euro est fixe à 655,957)</label>
@@ -148,7 +152,7 @@ input,select,textarea,button{background:var(--card)}
   </div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="in"><div class="box">
-  <div class="top"><h2>Positions</h2><button class="pri" id="addPos">Ajouter une position</button></div>
+  <div class="top"><h2>Positions</h2><span class="acts"><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
   <div class="chips" id="chips"></div><div id="posWrap"></div>
 </div></div></section>
 </div>
@@ -169,6 +173,14 @@ input,select,textarea,button{background:var(--card)}
 </div>
 
 
+
+<div class="view" id="v-dividendes"><section class="band"><div class="in">
+  <div class="top"><h2 id="divTitle">Calendrier des dividendes</h2><span class="st" id="divSrc"></span></div>
+  <div class="grid" style="margin-bottom:24px"><div class="box" id="divNext"></div><div class="box" id="divMine"></div></div>
+  <div class="chips" id="divChips"></div>
+  <div class="box scroll" id="divList"></div>
+  <p class="st">Source : calendrier de paiement des dividendes publié par la BRVM, relu chaque jour par le robot. Tu reçois un message Telegram quand un dividende est annoncé sur un de tes titres, puis un rappel avant la date de détachement. (*) Montant brut : l'IRVM sera retenu.</p>
+</div></section></div>
 <div class="view" id="v-publications"><section class="band"><div class="in">
   <div class="top"><h2>Publications officielles</h2><input id="pubSearch" placeholder="Rechercher (société, sujet…)" style="max-width:300px"></div>
   <p class="st">Bulletins officiels de la cote, avis de la BRVM et rapports des sociétés cotées (états financiers, rapports d'activité). Le robot les récupère chaque jour sur brvm.org.</p>
@@ -186,7 +198,7 @@ input,select,textarea,button{background:var(--card)}
 
 <dialog id="dlgPos"><form class="f" id="fPos">
   <h2 class="full" id="dlgPosT">Position</h2>
-  <label class="full">Nom<input name="name" required placeholder="Sonatel"></label>
+  <label class="full">Nom<input name="name" required placeholder="Sonatel" list="fundList"></label>
   <label>Code BRVM ou crypto<input name="symbol" list="symList" placeholder="SNTS"></label>
   <label>Classe<select name="cls"></select></label>
   <label>Quantité<input name="qty" type="number" step="any" required></label>
@@ -222,6 +234,13 @@ input,select,textarea,button{background:var(--card)}
   <label class="full">Notes<textarea name="notes" rows="3"></textarea></label>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelSgi">Annuler</button><button class="pri">Enregistrer</button></div>
 </form></dialog>
+<datalist id="fundList"><option value="FCP BOA Actions"><option value="FCP BOA Rendement"><option value="FCP BOA Obligations"><option value="FCP Global Investors"><option value="FCP Tréso Monéa"><option value="FCP Emergence"><option value="FCP Bridge Institutionnel"><option value="FCP Bridge Prospérité"><option value="FCP Bridge Confort"></datalist>
+<dialog id="dlgTx"><form class="f" id="fTx">
+  <h2 class="full" id="txT">Opérations</h2>
+  <div class="full scroll" id="txRows"></div>
+  <p class="full st" id="txMsg"></p>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelTx">Annuler</button><button class="pri">Enregistrer dans mon portefeuille</button></div>
+</form></dialog>
 <dialog id="dlgHist"><div style="padding:22px">
   <div class="top"><h2 id="hT"></h2><button class="ghost" id="closeHist">Fermer</button></div>
   <div class="kpis" id="hK"></div>
@@ -235,7 +254,7 @@ input,select,textarea,button{background:var(--card)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
-const CLS={act:{l:'Actions BRVM',c:'#E07B2E'},obl:{l:'Obligations',c:'#6B6B2A'},cry:{l:'Crypto',c:'#D4A017'},imm:{l:'Immobilier',c:'#8E4A22'},liq:{l:'Liquidités et épargne',c:'#2E7D6B'},aut:{l:'Autres',c:'#B89B72'}};
+const CLS={act:{l:'Actions BRVM',c:'#E07B2E'},obl:{l:'Obligations',c:'#6B6B2A'},cry:{l:'Crypto',c:'#D4A017'},imm:{l:'Immobilier',c:'#8E4A22'},fcp:{l:'FCP / OPCVM',c:'#A47148'},liq:{l:'Liquidités et épargne',c:'#2E7D6B'},aut:{l:'Autres',c:'#B89B72'}};
 const sb=supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);
 let S={pos:[],al:[],snap:[],cfg:{usd:600}},Q={},filter='all',editId=null,histSym=null;
 const $=id=>document.getElementById(id);
@@ -252,13 +271,13 @@ const quote=p=>p.symbol?Q[p.symbol.toUpperCase()]:null;
 const pxOf=p=>{const q=quote(p);return q?{px:+q.close,cur:q.cur,auto:true,var:q.var}:{px:p.px??p.pru,cur:p.cur,auto:false}};
 const val=p=>{const x=pxOf(p);return (+p.qty)*(+x.px)*rate(x.cur)};
 const cost=p=>(+p.qty)*(+p.pru)*rate(pxOf(p).cur);
-const gain=p=>val(p)-cost(p)+(+p.div||0)*rate(pxOf(p).cur);
+const gain=p=>val(p)-cost(p)+((+p.div||0)+(+p.realized||0))*rate(pxOf(p).cur);
 let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2800)};
 const chk=r=>{if(r.error){toast('Erreur : '+r.error.message);throw r.error}return r.data};
 
 async function loadAll(){
   $('sync').textContent='Chargement…';
-  const [pos,al,snap,cfg,q]=await Promise.all([sb.from('positions').select('*'),sb.from('alerts').select('*').order('created_at'),sb.from('snapshots').select('d,v').order('d'),sb.from('settings').select('*').maybeSingle(),sb.from('latest_quotes').select('*')]);
+  const [pos,al,snap,cfg,q]=await Promise.all([sb.from('positions').select('*'),sb.from('alerts').select('*').order('created_at'),sb.from('snapshots').select('*').order('d'),sb.from('settings').select('*').maybeSingle(),sb.from('latest_quotes').select('*')]);
   S.pos=chk(pos);S.al=chk(al);S.snap=chk(snap);S.cfg=chk(cfg)||{usd:600};Q=Object.fromEntries(chk(q).map(x=>[x.symbol,x]));
   $('symList').innerHTML=Object.values(Q).map(x=>`<option value="${esc(x.symbol)}">${esc(x.name||'')}</option>`).join('');
   const last=Object.values(Q).filter(x=>x.market==='BRVM').map(x=>x.d).sort().pop();
@@ -272,7 +291,7 @@ function render(){renderPf();renderMySess();renderMkt();renderAlerts()}
 function renderPf(){const t=totals(),pos=S.pos;
   $('total').textContent=F(t.v);
   const prev=[...S.snap].reverse().find(s=>s.d<today());const ch=prev?t.v-prev.v:null;const gp=t.c?t.g/t.c*100:0;
-  $('kpis').innerHTML=pos.length?`<span>Plus-value latente et revenus <b class="${t.g>=0?'up':'dn'}">${sgn(t.g)} (${pct(gp)})</b></span><span>Montant investi <b>${F(t.c)}</b></span>`+(ch!=null?`<span>Depuis le ${esc(new Date(prev.d+'T12:00').toLocaleDateString('fr-FR'))} <b class="${ch>=0?'up':'dn'}">${sgn(ch)}</b></span>`:''):'<span>Ajoutez vos positions pour voir votre patrimoine.</span>';
+  $('kpis').innerHTML=pos.length?`<span>Plus-value latente et revenus <b class="${t.g>=0?'up':'dn'}">${sgn(t.g)} (${pct(gp)})</b></span><span>Montant investi <b>${F(t.c)}</b></span>`+(()=>{if(typeof nextDiv!=='function'||!DIVS.length)return '';const x=nextDiv(true);return x?`<span>Prochain dividende <b>${esc(x.symbol||x.name)} le ${esc(new Date(x.ex_date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))}</b></span>`:''})()+(ch!=null?`<span>Depuis le ${esc(new Date(prev.d+'T12:00').toLocaleDateString('fr-FR'))} <b class="${ch>=0?'up':'dn'}">${sgn(ch)}</b></span>`:''):'<span>Ajoutez vos positions pour voir votre patrimoine.</span>';
   line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.');drawDonut(t);renderPos(t);$('usd').value=S.cfg.usd}
 
 function line(s,sn,emptyMsg){const W=s.clientWidth,H=s.clientHeight;if(!W)return;
@@ -288,7 +307,7 @@ function line(s,sn,emptyMsg){const W=s.clientWidth,H=s.clientHeight;if(!W)return
   s.innerHTML=g+`<polygon points="${L},${H-B} ${pts.join(' ')} ${last[0]},${H-B}" fill="var(--pru)" opacity=".1"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--pru)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="4.5" fill="var(--pru)"/>`}
 let histData=[];
 const ro=new ResizeObserver(()=>{line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.');if(histSym)line($('hSvg'),histData,'Pas encore assez d\'historique pour ce titre.')});
-ro.observe($('histFig'));ro.observe($('hFig'));
+ro.observe($('histFig'));new ResizeObserver(()=>{if(typeof renderBench==='function')renderBench()}).observe($('benchFig'));ro.observe($('hFig'));
 
 function drawDonut(t){const s=$('donut');const ent=Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
   if(!t.v){s.innerHTML='<circle cx="100" cy="100" r="70" fill="none" stroke="currentColor" opacity=".12" stroke-width="26"/>';$('legend').innerHTML='<p class="st">Aucune position pour l\'instant.</p>';return}
@@ -402,7 +421,130 @@ fSgi.addEventListener('submit',async e=>{e.preventDefault();const o={};for(const
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.pk){pubKind=d.pk;renderPubs()}else if(d.sc){sgiCountry=d.sc;renderSgi()}else if(d.sgi)openSgi(d.sgi)});
 
-function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','publications','sgi'].includes(v)?v:'portefeuille';
+
+// ---------- Opérations : avis d'opéré, saisie, PRU ----------
+function parseAvis(text){
+  const lines=text.split(/\n/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const dm=text.match(/s[ée]ance de bourse du (\d{2})\/(\d{2})\/(\d{4})/i);
+  const sd=dm?`${dm[3]}-${dm[2]}-${dm[1]}`:null;
+  const out=[];
+  const isGrp=(t,first)=>first?/^-?\d{1,3}$/.test(t):/^\d{3}$/.test(t);
+  // toutes les façons de lire des groupes de chiffres comme des nombres
+  const nums=toks=>{const res=[];let i=0;while(i<toks.length){if(!isGrp(toks[i],true))break;let j=i+1;while(j<toks.length&&isGrp(toks[j],false))j++;res.push(toks.slice(i,j));i=j}return res};
+  for(const l of lines){
+    const m=l.match(/(\d{2})-(\d{2})-(\d{4})[^A-Za-z]*\b(Achat|Vente)\b\s+([\d ]+?)\s+([A-Za-zÀ-ÿ'’.&()\- ]+?)\s+(\d[\d -]*)$/i);
+    if(!m)continue;
+    const kind=/achat/i.test(m[4])?'buy':'sell';
+    const qty=+m[5].replace(/ /g,'');const name=m[6].trim();
+    const toks=m[7].trim().split(' ');
+    // cours et montant brut : on cherche le découpage où qty × cours = brut
+    let found=null;
+    for(let a=1;a<=3&&!found;a++)for(let b=1;b<=5&&!found;b++){
+      if(a+b>toks.length)break;const ct=toks.slice(0,a),bt=toks.slice(a,a+b);
+      if(!ct.every((t,i)=>isGrp(t,i===0))||!bt.every((t,i)=>isGrp(t,i===0)))continue;
+      const cours=+ct.join(''),brut=+bt.join('');
+      if(cours>0&&Math.abs(qty*cours-brut)<=1)found={cours,brut,rest:toks.slice(a+b)}}
+    if(!found)continue;
+    // n° d'ordre (8 chiffres) puis montant net juste avant
+    const rest=found.rest;let oi=-1;for(let i=rest.length-1;i>=0;i--)if(/^\d{6,}$/.test(rest[i])){oi=i;break}
+    const order=oi>=0?rest[oi]:null;const before=oi>=0?rest.slice(0,oi):rest;
+    let best=null;const target=kind==='buy'?found.brut*1.0147:found.brut*(1-0.0147);
+    for(let s=0;s<before.length;s++){const t=before.slice(s);if(!t.every((x,i)=>isGrp(x,i===0)))continue;const net=Math.abs(+t.join(''));const d=Math.abs(net-target);if(!best||d<best.d)best={net,d}}
+    if(!best||best.d>found.brut*0.03)continue;
+    const fees=Math.round(Math.abs(kind==='buy'?best.net-found.brut:found.brut-best.net));
+    out.push({kind,d:`${m[3]}-${m[2]}-${m[1]}`||sd,qty,name,price:found.cours,gross:found.brut,fees,net:best.net,order});
+  }
+  return out;
+}
+
+const words=s=>new Set(String(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!['SA','DE','DU','LA','ET','COTE','IVOIRE','CI'].includes(w)));
+function matchSym(name){const a=words(name);let best=null,score=0;for(const q of Object.values(Q)){if(q.market!=='BRVM')continue;const b=words(q.name);let n=0;for(const w of a)if(b.has(w))n++;const sc=n/Math.max(1,Math.min(a.size,b.size));if(sc>score){score=sc;best=q.symbol}}return score>=0.6?best:null}
+let TX=[],txDraft=[];
+async function loadTx(){const r=await sb.from('transactions').select('*').order('d',{ascending:false}).limit(200);if(r.error){$('txList').innerHTML='<p class="st">Le journal sera disponible après la mise à jour de la base.</p>';return}TX=r.data;renderTx()}
+const KTX={buy:'Achat',sell:'Vente',div:'Dividende / coupon'};
+function renderTx(){$('txList').innerHTML=TX.length?`<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th>Opération</th><th>Titre</th><th class="num">Quantité</th><th class="num">Cours</th><th class="num">Frais</th><th class="num">Montant net</th></tr></thead><tbody>`+TX.slice(0,40).map(t=>`<tr><td>${esc(new Date(t.d+'T12:00').toLocaleDateString('fr-FR'))}</td><td><span class="${t.kind==='sell'?'dn':t.kind==='buy'?'':'up'}">${KTX[t.kind]}</span></td><td><b>${esc(t.symbol||'')}</b> <small>${esc(t.name||'')}</small></td><td class="num">${t.kind==='div'?'':nf2.format(t.qty)}</td><td class="num">${t.kind==='div'?'':nf2.format(t.price)}</td><td class="num">${nf.format(t.fees||0)}</td><td class="num">${F(t.amount)}</td></tr>`).join('')+'</tbody></table></div>':'<p class="st">Aucune opération. Importe un avis d\'opéré de ta SGI (PDF) ou saisis une opération : la quantité et le prix de revient de tes positions se mettent à jour automatiquement.</p>'}
+function openTx(rows,title){txDraft=rows;$('txT').textContent=title;$('txMsg').textContent='Vérifie chaque ligne avant d\'enregistrer. Le PRU est recalculé frais inclus.';
+  const syms=Object.values(Q).filter(x=>x.market==='BRVM').sort((a,b)=>a.symbol<b.symbol?-1:1);
+  $('txRows').innerHTML=`<table><thead><tr><th>Date</th><th>Opération</th><th>Titre</th><th>Quantité</th><th>Cours</th><th>Frais</th><th>Montant (div.)</th><th></th></tr></thead><tbody>`+rows.map((r,i)=>`<tr data-i="${i}"><td><input type="date" name="d" value="${esc(r.d||today())}"></td><td><select name="kind">${Object.entries(KTX).map(([k,l])=>`<option value="${k}"${r.kind===k?' selected':''}>${l}</option>`).join('')}</select></td><td><select name="symbol"><option value="">Choisir…</option>${syms.map(q=>`<option value="${esc(q.symbol)}"${r.symbol===q.symbol?' selected':''}>${esc(q.symbol)} · ${esc((q.name||'').slice(0,28))}</option>`).join('')}</select>${r.name?`<small class="st" style="display:block">${esc(r.name)}${r.order?' · ordre '+esc(r.order):''}</small>`:''}</td><td><input name="qty" type="number" step="any" value="${esc(r.qty??'')}" style="width:90px"></td><td><input name="price" type="number" step="any" value="${esc(r.price??'')}" style="width:100px"></td><td><input name="fees" type="number" step="any" value="${esc(r.fees??0)}" style="width:90px"></td><td><input name="amount" type="number" step="any" value="${r.kind==='div'?esc(r.net??''):''}" style="width:110px" placeholder="—"></td><td><button type="button" class="ghost" data-rmtx="${i}">Retirer</button></td></tr>`).join('')+'</tbody></table>';
+  $('dlgTx').showModal()}
+$('cancelTx').onclick=()=>$('dlgTx').close();
+$('addTx').onclick=()=>openTx([{kind:'buy',d:today(),qty:'',price:'',fees:0}],'Saisir une opération');
+$('impAvis').onclick=()=>$('avisFile').click();
+let pdfjsP=null;const loadPdfjs=()=>pdfjsP||(pdfjsP=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok(pdfjsLib)};sc.onerror=ko;document.head.appendChild(sc)}));
+async function pdfText(file){const lib=await loadPdfjs();const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;let out='';
+  for(let n=1;n<=doc.numPages;n++){const c=await (await doc.getPage(n)).getTextContent();const rows=[];
+    for(const it of c.items){if(!it.str.trim())continue;const y=it.transform[5],x=it.transform[4];let r=rows.find(r=>Math.abs(r.y-y)<3);if(!r)rows.push(r={y,items:[]});r.items.push({x,s:it.str.trim()})}
+    rows.sort((a,b)=>b.y-a.y);out+=rows.map(r=>r.items.sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ')).join('\n')+'\n'}
+  return out}
+$('avisFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;toast('Lecture de l\'avis…');let rows=[];
+  try{for(const f of files){const t=await pdfText(f);rows.push(...parseAvis(t))}}catch(err){toast('Impossible de lire ce PDF');return}
+  if(!rows.length){toast('Aucune opération reconnue dans ce PDF');return}
+  const done=new Set(TX.map(t=>t.note));rows=rows.map(r=>({...r,symbol:matchSym(r.name),dup:done.has('Ordre '+r.order)}));
+  const dups=rows.filter(r=>r.dup).length;rows=rows.filter(r=>!r.dup);
+  if(!rows.length){toast('Ces opérations sont déjà enregistrées');return}
+  openTx(rows,`Avis d'opéré : ${rows.length} opération(s) trouvée(s)`);if(dups)$('txMsg').textContent+=` ${dups} opération(s) déjà importée(s) ont été ignorées.`});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-rmtx]');if(!b)return;b.closest('tr').remove()});
+$('fTx').addEventListener('submit',async e=>{e.preventDefault();const trs=[...$('txRows').querySelectorAll('tr[data-i]')];
+  const rows=trs.map(tr=>{const g=n=>tr.querySelector(`[name=${n}]`).value;const src=txDraft[+tr.dataset.i]||{};return{kind:g('kind'),d:g('d'),symbol:g('symbol'),qty:+g('qty')||0,price:+g('price')||0,fees:+g('fees')||0,amount:g('amount')===''?null:+g('amount'),name:src.name,order:src.order}});
+  if(rows.some(r=>!r.symbol)){$('txMsg').textContent='Choisis le titre de chaque ligne.';return}
+  if(rows.some(r=>r.kind!=='div'&&(!r.qty||!r.price))){$('txMsg').textContent='Indique la quantité et le cours de chaque achat ou vente.';return}
+  $('dlgTx').close();rows.sort((a,b)=>a.d<b.d?-1:1);
+  try{for(const r of rows)await applyTx(r);toast(rows.length+' opération(s) enregistrée(s)')}catch(err){}
+  await snapshot();render();renderTx()});
+async function applyTx(r){const q=Q[r.symbol]||{};let p=S.pos.find(x=>(x.symbol||'').toUpperCase()===r.symbol);
+  if(!p){if(r.kind==='sell'){toast('Vente de '+r.symbol+' sans position : crée d\'abord la position');throw new Error('no pos')}
+    p=chk(await sb.from('positions').insert({name:q.name||r.name||r.symbol,symbol:r.symbol,cls:'act',qty:0,pru:0,cur:'XOF',div:0}).select().single());S.pos.push(p)}
+  const upd={},qty=+p.qty,pru=+p.pru;let amount;
+  if(r.kind==='buy'){const nq=qty+r.qty;upd.qty=nq;upd.pru=(qty*pru+r.qty*r.price+r.fees)/nq;amount=-(r.qty*r.price+r.fees)}
+  else if(r.kind==='sell'){const sq=Math.min(r.qty,qty);upd.qty=qty-sq;upd.realized=(+p.realized||0)+sq*r.price-r.fees-sq*pru;amount=r.qty*r.price-r.fees}
+  else{amount=r.amount??(r.qty*r.price-r.fees);upd.div=(+p.div||0)+amount}
+  const row=chk(await sb.from('positions').update(upd).eq('id',p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);
+  const t=chk(await sb.from('transactions').insert({position_id:p.id,kind:r.kind,d:r.d,symbol:r.symbol,name:p.name,qty:r.qty,price:r.price,fees:r.fees,amount,note:r.order?'Ordre '+r.order:null}).select().single());TX.unshift(t)}
+
+// ---------- Benchmark BRVM Composite ----------
+let IDX=[];
+async function loadIdx(){const r=await sb.from('quotes').select('d,close').eq('symbol','BRVMC').order('d').limit(5000);IDX=r.error?[]:r.data.map(x=>({d:x.d,v:+x.close}));renderBench()}
+function renderBench(){const s=$('benchSvg');const rets=S.snap.filter(x=>x.ret!=null).sort((a,b)=>a.d<b.d?-1:1);
+  if(!IDX.length||!rets.length){$('benchK').innerHTML='';$('benchD').textContent='';line(s,[],'La comparaison démarre dès la prochaine séance enregistrée.');return}
+  const start=rets[0].d;const idx=IDX.filter(x=>x.d>=start);if(!idx.length){line(s,[],'La comparaison démarre dès la prochaine séance enregistrée.');return}
+  const base=IDX.filter(x=>x.d<start).pop()||idx[0];
+  let pv=100;const pm={};for(const r of rets){pv*=1+(+r.ret)/100;pm[r.d]=pv}
+  const dates=[...new Set([...idx.map(x=>x.d),...Object.keys(pm)])].sort();let lp=100,li=100;const P=[],I=[];
+  const im=Object.fromEntries(idx.map(x=>[x.d,x.v/base.v*100]));
+  for(const d of dates){if(pm[d]!=null)lp=pm[d];if(im[d]!=null)li=im[d];P.push({d,v:lp});I.push({d,v:li})}
+  const pP=lp-100,pI=li-100;
+  $('benchD').textContent='Depuis le '+fdate(start);
+  $('benchK').innerHTML=`<span><span class="sw" style="background:var(--acc)"></span>Mon portefeuille <b class="${pP>=0?'up':'dn'}">${pct(pP)}</b></span><span><span class="sw" style="background:var(--olive)"></span>BRVM Composite <b class="${pI>=0?'up':'dn'}">${pct(pI)}</b></span><span>Écart <b class="${pP-pI>=0?'up':'dn'}">${(pP-pI>=0?'+':'')+nf2.format(pP-pI)} pts</b></span>`;
+  line2(s,P,I)}
+function line2(s,A,B){const W=s.clientWidth,H=s.clientHeight;if(!W)return;if(A.length<2){line(s,[],'La courbe apparaîtra après deux séances.');return}
+  const L=W<520?40:52,R=12,T=12,B2=26,all=[...A,...B].map(x=>x.v);let y0=Math.min(...all),y1=Math.max(...all);if(y1-y0<1){y0-=1;y1+=1}
+  const t0=new Date(A[0].d).getTime(),t1=new Date(A[A.length-1].d).getTime();const X=d=>L+(new Date(d).getTime()-t0)/(t1-t0||1)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B2);
+  let g='';for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".1"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${nf.format(v)}</text>`}
+  const pl=(arr,c)=>`<polyline points="${arr.map(p=>X(p.d).toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  s.innerHTML=g+`<line x1="${L}" x2="${W-R}" y1="${Y(100)}" y2="${Y(100)}" stroke="currentColor" opacity=".35" stroke-dasharray="4 4"/>`+pl(B,'var(--olive)')+pl(A,'var(--acc)')}
+
+
+// ---------- Dividendes ----------
+let DIVS=[],divF='all';
+async function loadDivs(){const r=await sb.from('dividends').select('*').order('ex_date');if(r.error){$('divList').innerHTML='<p class="st">Le calendrier sera disponible après la mise à jour de la base.</p>';return}DIVS=r.data;renderDivs();renderPf()}
+const heldQty=sym=>S.pos.filter(p=>(p.symbol||'').toUpperCase()===sym).reduce((a,p)=>a+(+p.qty||0),0);
+const fd2=d=>d?esc(new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})):'—';
+function divStatus(x){const t=today();return x.pay_date&&x.pay_date<t?['Payé','st']:x.ex_date&&x.ex_date<=t?['Détaché, paiement à venir','up']:['À venir','up']}
+function nextDiv(mineOnly){const t=today();return DIVS.filter(x=>x.ex_date>=t&&(!mineOnly||heldQty(x.symbol)>0)).sort((a,b)=>a.ex_date<b.ex_date?-1:1)[0]}
+function renderDivs(){if(!DIVS.length){$('divList').innerHTML='<p class="st">Aucun dividende enregistré pour l\'instant : le robot lit le calendrier après chaque séance.</p>';return}
+  const ex=DIVS.find(x=>x.exercice)?.exercice;$('divTitle').textContent='Calendrier des dividendes'+(ex?' · exercice '+ex:'');
+  const n=nextDiv(false),nm=nextDiv(true);
+  const card=(x,lab)=>x?`<h2>${lab}</h2><div class="big">${esc(x.name)}</div><p>${nf2.format(x.amount)} F CFA par action${x.gross?' (brut)':''}</p><p class="st">Détachement le <b>${fd2(x.ex_date)}</b> · paiement le <b>${fd2(x.pay_date)}</b></p>${heldQty(x.symbol)?`<p class="up"><b>${F(heldQty(x.symbol)*x.amount)}</b> pour tes ${nf2.format(heldQty(x.symbol))} actions</p>`:''}`:`<h2>${lab}</h2><p class="st">Aucun dividende à venir dans le calendrier actuel.</p>`;
+  $('divNext').innerHTML=card(n,'Prochain dividende BRVM');
+  const t=today(),y=t.slice(0,4);const mine=DIVS.filter(x=>heldQty(x.symbol)>0);const tot=mine.filter(x=>(x.pay_date||'').startsWith(y)).reduce((a,x)=>a+heldQty(x.symbol)*x.amount,0);
+  $('divMine').innerHTML=card(nm,'Mon prochain dividende')+(mine.length?`<p class="st" style="margin-top:12px">Total ${y} sur mes titres (quantités actuelles) : <b>${F(tot)}</b></p>`:'');
+  $('divChips').innerHTML=[['all','Tous'],['mine','Mes titres'],['next','À venir']].map(([k,l])=>`<button data-df="${k}" aria-pressed="${divF===k}">${l}</button>`).join('');
+  const list=DIVS.filter(x=>divF==='all'||(divF==='mine'?heldQty(x.symbol)>0:x.pay_date>=t)).sort((a,b)=>(a.ex_date||'')<(b.ex_date||'')?1:-1);
+  $('divList').innerHTML=`<table class="stack"><thead><tr><th>Société</th><th class="num">Dividende / action</th><th>Détachement</th><th>Paiement</th><th>Statut</th><th class="num">Pour moi</th></tr></thead><tbody>`+list.map(x=>{const q=heldQty(x.symbol),st=divStatus(x);return `<tr${x.symbol?` class="click" data-sym="${esc(x.symbol)}"`:''}><td><b>${esc(x.name)}</b><small>${esc(x.symbol||'')}${x.notice?' · avis '+esc(x.notice):''}</small></td><td class="num">${nf2.format(x.amount)} F${x.gross?' *':''}</td><td>${fd2(x.ex_date)}</td><td>${fd2(x.pay_date)}</td><td class="${st[1]}">${st[0]}</td><td class="num">${q?F(q*x.amount):''}</td></tr>`}).join('')+'</tbody></table>';
+  const u=DIVS.find(x=>x.url)?.url;$('divSrc').innerHTML=u&&/^https:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">Calendrier officiel (PDF)</a>`:''}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-df]');if(b){divF=b.dataset.df;renderDivs()}});
+
+function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
   if(ok==='portefeuille')requestAnimationFrame(()=>line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.'))}
@@ -416,7 +558,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi()])).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs()])).catch(()=>{})}});
 }
 </script>
 </body>

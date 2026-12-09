@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 // Robot quotidien : cours BRVM + crypto, historique du patrimoine, alertes Telegram.
 // Lancé par GitHub Actions (voir .github/workflows/update.yml). Aucune dépendance : Node 20.
 const { SUPABASE_URL, SUPABASE_SERVICE_KEY, TELEGRAM_TOKEN, TELEGRAM_CHAT_ID } = process.env;
@@ -32,6 +34,14 @@ async function brvm() {
     rows.push({ symbol, d: today, name, volume: num(volume), prev: num(prev), open: num(open), close: num(close), var: num(v), cur: 'XOF', market: 'BRVM' });
   }
   if (rows.length < 20) throw new Error(`Tableau BRVM illisible (${rows.length} lignes) : la page a peut-être changé`);
+  // Indice BRVM Composite (affiché dans le bloc « activité du marché »)
+  const i = html.search(/BRVM[\s-]*C(?:OMPOSITE)?\b(?![A-Z])/i);
+  if (i >= 0) {
+    const txt = strip(html.slice(i, i + 800)).replace(/\s+/g, ' ');
+    const ns = [...txt.matchAll(/-?\d[\d\s\u00a0\u202f]*,\d+/g)].map(m => num(m[0]));
+    if (ns[0] > 50) { rows.push({ symbol: 'BRVMC', d: today, name: 'BRVM Composite', volume: null, prev: null, open: null, close: ns[0], var: ns[1] ?? null, cur: 'PTS', market: 'INDEX' }); console.log(`BRVM Composite : ${ns[0]} (${ns[1]} %)`); }
+    else console.warn('Indice BRVM Composite non lu : ' + txt.slice(0, 160));
+  } else console.warn('Indice BRVM Composite introuvable dans la page');
   await upsert('quotes', rows, 'symbol,d');
   console.log(`BRVM : ${rows.length} cours enregistrés`);
   return rows;
@@ -116,6 +126,48 @@ async function publications(brvmQuotes) {
   console.log(`Publications : ${uniq.length} (BOC, avis, rapports de ${seen.size} sociétés)`);
 }
 
+// ---------- Calendrier des dividendes ----------
+const dmy = s => { const m = s.match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
+async function dividends(brvmQuotes, positions) {
+  let url = null;
+  for (const path of ['/fr/marche/avis-et-publications/avis', '/fr/marche/avis-et-publications/publications', '/fr/marche/avis-et-publications/avis?page=1']) {
+    const html = await get(BASE + path).catch(() => '');
+    const links = [...html.matchAll(/href="([^"]*calendrier[^"]*dividendes[^"]*\.pdf)"/gi)].map(m => abs(m[1])).sort();
+    if (links.length) { url = links[links.length - 1]; break; }
+  }
+  if (!url) { console.warn('Calendrier des dividendes introuvable'); return; }
+  const buf = Buffer.from(await (await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
+  writeFileSync('/tmp/cal.pdf', buf);
+  const text = execFileSync('pdftotext', ['-layout', '/tmp/cal.pdf', '-']).toString();
+  const ex = (text.match(/exercice\s+(\d{4})/i) || [])[1] || null;
+  const rows = [];
+  for (const raw of text.split('\n')) {
+    const l = raw.replace(/\s+/g, ' ').trim();
+    const m = l.match(/^(.+?) (\d[\d .,]*) (\d{2,4}-\d{4}) (\d{2}\/\d{2}\/\d{4}) (\d{2}\/\d{2}\/\d{4}) (\d{2}\/\d{2}\/\d{4})/);
+    if (!m) continue;
+    const gross = /\*/.test(m[1]); const name = m[1].replace(/\(?\*\)?/g, '').trim();
+    let a = m[2].replace(/\s/g, ''); a = a.includes(',') ? a.replace(/\./g, '').replace(',', '.') : a;
+    rows.push({ name, notice: m[3], symbol: matchSymbol(name, brvmQuotes), amount: parseFloat(a), gross, boc_date: dmy(m[4]), ex_date: dmy(m[5]), pay_date: dmy(m[6]), exercice: ex, url });
+  }
+  if (!rows.length) { console.warn('Calendrier des dividendes illisible :\n' + text.slice(0, 600)); return; }
+  console.log(`Dividendes : ${rows.length} lignes (${url.split('/').pop()})`, rows.slice(0, 2));
+  const known = new Set((await rest('dividends?select=name,notice')).map(r => r.name + '|' + r.notice));
+  await upsert('dividends', Object.values(Object.fromEntries(rows.map(r => [r.name + '|' + r.notice, r]))), 'name,notice');
+  // Telegram : nouveau dividende annoncé sur un titre détenu
+  const held = {}; for (const p of positions) if (p.symbol && +p.qty > 0) held[p.symbol.toUpperCase()] = (held[p.symbol.toUpperCase()] || 0) + (+p.qty);
+  for (const r of rows) if (!known.has(r.name + '|' + r.notice) && known.size && held[r.symbol]) {
+    await telegram(`💰 Dividende annoncé : <b>${esc(r.name)}</b>\n${fmt(r.amount)} F CFA par action${r.gross ? ' (brut)' : ''} · ${fmt(r.amount * held[r.symbol])} F CFA pour tes ${fmt(held[r.symbol])} actions\nDétachement le ${new Date(r.ex_date).toLocaleDateString('fr-FR')} · paiement le ${new Date(r.pay_date).toLocaleDateString('fr-FR')}`);
+  }
+}
+async function dividendReminders(positions) {
+  const held = {}; for (const p of positions) if (p.symbol && +p.qty > 0) held[p.symbol.toUpperCase()] = (held[p.symbol.toUpperCase()] || 0) + (+p.qty);
+  const soon = new Date(now.getTime() + 3 * 864e5).toISOString().slice(0, 10);
+  const due = await rest(`dividends?select=*&notified_ex=is.false&ex_date=gte.${today}&ex_date=lte.${soon}`);
+  for (const r of due) { if (!held[r.symbol]) continue;
+    await telegram(`📅 Rappel : le dividende <b>${esc(r.name)}</b> se détache le ${new Date(r.ex_date).toLocaleDateString('fr-FR')} (${fmt(r.amount)} F CFA par action, paiement le ${new Date(r.pay_date).toLocaleDateString('fr-FR')}).`);
+    await rest(`dividends?name=eq.${encodeURIComponent(r.name)}&notice=eq.${encodeURIComponent(r.notice)}`, { method: 'PATCH', body: JSON.stringify({ notified_ex: true }), headers: { Prefer: 'return=minimal' } }); }
+}
+
 const fmt = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -123,10 +175,13 @@ async function main() {
   const positions = await rest('positions?select=*');
   const alerts = await rest('alerts?select=*&triggered_at=is.null');
   let errors = [];
-  try { await brvm(); } catch (e) { errors.push(e.message); console.error(e); }
+  let brvmRows = [];
+  try { brvmRows = await brvm(); } catch (e) { errors.push(e.message); console.error(e); }
   const hour = now.getUTCHours();
   if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (hour >= 15 && hour < 18)) {
-    try { const bq = (await rest("latest_quotes?select=symbol,name&market=eq.BRVM")); await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
+    const bq = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
+    try { await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
+    try { await dividends(bq, positions); await dividendReminders(positions); } catch (e) { errors.push('dividendes : ' + e.message); console.error(e); }
   }
   await crypto([...positions.filter(p => p.cls === 'cry').map(p => (p.symbol || '').toUpperCase()), ...alerts.map(a => a.symbol)]).catch(e => errors.push(e.message));
 
@@ -151,7 +206,14 @@ async function main() {
     const rate = cur === 'EUR' ? 655.957 : cur === 'USD' ? (+settings[p.user_id]?.usd || 600) : 1;
     tot[p.user_id] = (tot[p.user_id] || 0) + (+p.qty) * (+px) * rate;
   }
-  await upsert('snapshots', Object.entries(tot).map(([user_id, v]) => ({ user_id, d: today, v })), 'user_id,d');
+  // Rendement du jour de la poche actions BRVM, pour le benchmark face au BRVM Composite
+  const bq = Object.fromEntries(brvmRows.filter(r => r.market === 'BRVM').map(r => [r.symbol, r]));
+  const rn = {}, rd = {};
+  for (const p of positions) { const x = p.symbol && bq[p.symbol.toUpperCase()]; if (!x || !x.prev) continue;
+    rn[p.user_id] = (rn[p.user_id] || 0) + (+p.qty) * (x.close - x.prev); rd[p.user_id] = (rd[p.user_id] || 0) + (+p.qty) * x.prev; }
+  const snaps = Object.entries(tot).map(([user_id, v]) => ({ user_id, d: today, v, ret: rd[user_id] ? rn[user_id] / rd[user_id] * 100 : null }));
+  await upsert('snapshots', snaps.filter(x => x.ret != null), 'user_id,d');
+  await upsert('snapshots', snaps.filter(x => x.ret == null).map(({ ret, ...x }) => x), 'user_id,d');
 
   if (errors.length) { await telegram('⚠️ Mise à jour des cours incomplète : ' + esc(errors.join(' | '))); process.exitCode = 1; }
 }
