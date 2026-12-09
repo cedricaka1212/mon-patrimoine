@@ -38,8 +38,8 @@ async function brvm() {
   const i = html.search(/BRVM[\s-]*C(?:OMPOSITE)?\b(?![A-Z])/i);
   if (i >= 0) {
     const txt = strip(html.slice(i, i + 800)).replace(/\s+/g, ' ');
-    const ns = [...txt.matchAll(/-?\d[\d\s\u00a0\u202f]*,\d+/g)].map(m => num(m[0]));
-    if (ns[0] > 50) { rows.push({ symbol: 'BRVMC', d: today, name: 'BRVM Composite', volume: null, prev: null, open: null, close: ns[0], var: ns[1] ?? null, cur: 'PTS', market: 'INDEX' }); console.log(`BRVM Composite : ${ns[0]} (${ns[1]} %) | ${txt.slice(0, 300)}`); }
+    const mm = txt.match(/BRVM-?C(?:OMPOSITE)?\s*(\d[\d\s\u00a0\u202f]*?,\d{2})\s*(-?\d+,\d{2})\s*%/i);
+    if (mm) { const v = num(mm[1]), va = num(mm[2]); rows.push({ symbol: 'BRVMC', d: today, name: 'BRVM Composite', volume: null, prev: null, open: null, close: v, var: va, cur: 'PTS', market: 'INDEX' }); console.log(`BRVM Composite : ${v} (${va} %)`); }
     else console.warn('Indice BRVM Composite non lu : ' + txt.slice(0, 160));
   } else console.warn('Indice BRVM Composite introuvable dans la page');
   await upsert('quotes', rows, 'symbol,d');
@@ -139,14 +139,20 @@ async function dividends(brvmQuotes, positions) {
   const buf = Buffer.from(await (await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
   writeFileSync('/tmp/cal.pdf', buf);
   const text = execFileSync('pdftotext', ['-layout', '/tmp/cal.pdf', '-']).toString();
-  const ex = (text.match(/exercice\s+(\d{4})/i) || [])[1] || null;
+  const ex = (text.match(/(?:exercice|ann[ée]e)\s*:?\s*(\d{4})/i) || [])[1] || null;
   const rows = [];
-  for (const raw of text.split('\n')) {
-    const l = raw.replace(/\s+/g, ' ').trim();
-    const m = l.match(/^(.+?) (\d[\d .,]*) (\d{2,4}-\d{4}) (\d{2}\/\d{2}\/\d{4}) (\d{2}\/\d{2}\/\d{4}) (\d{2}\/\d{2}\/\d{4})/);
-    if (!m) continue;
-    const gross = /\*/.test(m[1]); const name = m[1].replace(/\(?\*\)?/g, '').trim();
-    let a = m[2].replace(/\s/g, ''); a = a.includes(',') ? a.replace(/\./g, '').replace(',', '.') : a;
+  const lines = text.split('\n').map(l => l.replace(/\s+/g, ' ').trim());
+  const re = /^(.*?)\s*(\d[\d ]*(?:,\d+)?) (\d{2,4}-\d{4})(?: BRVMDG)? (\d{2}\/\d{2}\/\d{4}) (\d{2}\/\d{2}\/\d{4}) (\d{2}\/\d{2}\/\d{4})/;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(re); if (!m) continue;
+    let nm = m[1].trim();
+    if (!nm) { // nom sur deux lignes, de part et d'autre des chiffres
+      const prev = lines[i - 1] && !re.test(lines[i - 1]) ? lines[i - 1] : '';
+      const next = lines[i + 1] && !re.test(lines[i + 1]) && !/\d{2}\/\d{2}\/\d{4}/.test(lines[i + 1]) ? lines[i + 1] : '';
+      nm = (prev + ' ' + next).trim();
+    }
+    const gross = /\*/.test(nm); const name = nm.replace(/\(?\*\)?/g, '').trim();
+    let a = m[2].replace(/\s/g, ''); a = a.replace(',', '.');
     rows.push({ name, notice: m[3], symbol: matchSymbol(name, brvmQuotes), amount: parseFloat(a), gross, boc_date: dmy(m[4]), ex_date: dmy(m[5]), pay_date: dmy(m[6]), exercice: ex, url });
   }
   if (!rows.length) { console.warn('Calendrier des dividendes illisible :\n' + text.slice(0, 3000)); return; }
