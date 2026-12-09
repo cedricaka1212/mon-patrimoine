@@ -81,6 +81,13 @@ tr.click{cursor:pointer}tr.click:hover{background:var(--soft)}
 .legend3{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin-bottom:18px}
 .legend3 b{font-size:18px}
 .big{font-size:clamp(26px,4vw,34px);font-weight:800;line-height:1.1}
+
+.pub{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pub:last-child{border-bottom:0}
+.pub a{color:var(--ink);font-weight:600;text-decoration:none}.pub a:hover{color:var(--acc);text-decoration:underline}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:6px;color:#fff}
+.b-boc{background:var(--acc)}.b-avis{background:var(--olive)}.b-rapport{background:#8E4A22}
+.stars{color:var(--acc);letter-spacing:1px;white-space:nowrap}
 /* Thème « wax » : orange, olive, crème et sable, inspiré d'un tissu batik ; clair par défaut, mode sombre au choix */
 :root,:root[data-theme=light]{color-scheme:light;--bg:#F3E7D3;--ink:#2B2116;--mut:#7A6650;--line:#E3D2B4;--soft:#EADBC0;--pru:#3F7D20;--car:#B3261E;--card:#FFF9EF;--acc:#E07B2E;--olive:#6B6B2A;--hero:linear-gradient(135deg,#E07B2E 0%,#C8621B 60%,#A9501A 100%)}
 :root[data-theme=dark]{color-scheme:dark;--bg:#1C1712;--ink:#F5E9D6;--mut:#BFA98A;--line:#3A3024;--soft:#2A221A;--pru:#8BC34A;--car:#FF7A6B;--card:#251E17;--acc:#F0923A;--olive:#A3A34A;--hero:linear-gradient(135deg,#8A4514 0%,#5E5E22 100%)}
@@ -122,7 +129,7 @@ input,select,textarea,button{background:var(--card)}
 <div id="app" hidden>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a></nav>
+  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-portefeuille">
@@ -161,6 +168,22 @@ input,select,textarea,button{background:var(--card)}
 </div></section></div>
 </div>
 
+
+<div class="view" id="v-publications"><section class="band"><div class="in">
+  <div class="top"><h2>Publications officielles</h2><input id="pubSearch" placeholder="Rechercher (société, sujet…)" style="max-width:300px"></div>
+  <p class="st">Bulletins officiels de la cote, avis de la BRVM et rapports des sociétés cotées (états financiers, rapports d'activité). Le robot les récupère chaque jour sur brvm.org.</p>
+  <div class="chips" id="pubChips"></div>
+  <div class="box" id="pubList"></div>
+</div></section></div>
+
+<div class="view" id="v-sgi"><section class="band"><div class="in">
+  <div class="top"><h2>Comparateur de SGI</h2><label class="acts st">Montant d'un ordre <input id="simAmt" type="number" value="1000000" step="50000" style="max-width:150px"> F CFA</label></div>
+  <p class="st">Les sociétés de gestion et d'intermédiation agréées dans l'UEMOA. Les frais varient selon les SGI et changent souvent : complète-les depuis leurs grilles tarifaires et donne tes propres notes. Le coût simulé se calcule ensuite automatiquement.</p>
+  <div class="chips" id="sgiChips"></div>
+  <div class="acts" style="margin-bottom:12px"><label class="acts st"><input type="checkbox" id="sgiOnline" style="width:auto;min-height:0"> Plateforme en ligne seulement</label><label class="acts st">Trier par <select id="sgiSort" style="width:auto"><option value="name">Nom</option><option value="cost">Coût simulé</option><option value="note">Ma note</option><option value="min">Dépôt minimum</option></select></label></div>
+  <div class="box scroll" id="sgiList"></div>
+</div></section></div>
+
 <dialog id="dlgPos"><form class="f" id="fPos">
   <h2 class="full" id="dlgPosT">Position</h2>
   <label class="full">Nom<input name="name" required placeholder="Sonatel"></label>
@@ -183,11 +206,28 @@ input,select,textarea,button{background:var(--card)}
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelAl">Annuler</button><button class="pri">Créer l'alerte</button></div>
 </form></dialog>
 
+<dialog id="dlgSgi"><form class="f" id="fSgi">
+  <h2 class="full" id="sgiT">SGI</h2>
+  <label>Courtage (% de l'ordre)<input name="fee_pct" type="number" step="any"></label>
+  <label>Frais minimum par ordre (F CFA)<input name="fee_min" type="number" step="any"></label>
+  <label>Droits de garde (% par an)<input name="custody_pct" type="number" step="any"></label>
+  <label>Dépôt minimum (F CFA)<input name="min_deposit" type="number" step="any"></label>
+  <label>Plateforme en ligne<select name="online"><option value="">Je ne sais pas</option><option value="true">Oui</option><option value="false">Non</option></select></label>
+  <label>Téléphone<input name="phone"></label>
+  <label class="full">Site web<input name="website" type="url" placeholder="https://"></label>
+  <label>Note frais (1-5)<input name="r_fees" type="number" min="1" max="5"></label>
+  <label>Note plateforme (1-5)<input name="r_platform" type="number" min="1" max="5"></label>
+  <label>Note délais (1-5)<input name="r_speed" type="number" min="1" max="5"></label>
+  <label>Note service client (1-5)<input name="r_service" type="number" min="1" max="5"></label>
+  <label class="full">Notes<textarea name="notes" rows="3"></textarea></label>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelSgi">Annuler</button><button class="pri">Enregistrer</button></div>
+</form></dialog>
 <dialog id="dlgHist"><div style="padding:22px">
   <div class="top"><h2 id="hT"></h2><button class="ghost" id="closeHist">Fermer</button></div>
   <div class="kpis" id="hK"></div>
   <div class="fig" id="hFig" style="margin-top:12px;min-height:280px"><svg id="hSvg"></svg></div>
   <div class="acts" style="margin-top:12px"><button id="hAlert">Créer une alerte sur ce titre</button></div>
+  <h2 style="margin-top:20px;font-size:18px">Publications de la société</h2><div id="hPubs"><p class="st">…</p></div>
 </div></dialog>
 <div class="toast" id="toast"></div>
 
@@ -293,7 +333,7 @@ $('qSearch').addEventListener('input',renderMkt);
 
 async function openHist(sym){histSym=sym;const q=Q[sym]||{};$('hT').textContent=sym+(q.name?' · '+q.name:'');$('hK').innerHTML=q.close!=null?`<span>Dernier cours <b>${nf2.format(q.close)} ${esc(unit(q.cur))}</b></span><span>Variation <b class="${+q.var>=0?'up':'dn'}">${pct(+q.var||0)}</b></span>`:'';
   histData=[];$('dlgHist').showModal();line($('hSvg'),[],'Chargement…');
-  const r=await sb.from('quotes').select('d,close').eq('symbol',sym).order('d').limit(5000);histData=chk(r).map(x=>({d:x.d,v:+x.close}));line($('hSvg'),histData,'Pas encore assez d\'historique pour ce titre.')}
+  const r=await sb.from('quotes').select('d,close').eq('symbol',sym).order('d').limit(5000);histData=chk(r).map(x=>({d:x.d,v:+x.close}));sb.from('publications').select('*').eq('symbol',sym).order('d',{ascending:false}).limit(12).then(p=>{$('hPubs').innerHTML=(p.data||[]).map(pubRow).join('')||'<p class="st">Aucune publication rattachée à ce titre pour l\'instant.</p>'});line($('hSvg'),histData,'Pas encore assez d\'historique pour ce titre.')}
 $('closeHist').onclick=()=>{$('dlgHist').close();histSym=null};
 $('hAlert').onclick=()=>{const s=histSym;$('dlgHist').close();histSym=null;openAl(s)};
 
@@ -327,7 +367,42 @@ document.addEventListener('click',async e=>{const r=e.target.closest('[data-sym]
 document.addEventListener('change',async e=>{const i=e.target;if(!i.dataset?.px||i.value==='')return;const row=chk(await sb.from('positions').update({px:+i.value}).eq('id',i.dataset.px).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);await snapshot();renderPf()});
 $('saveUsd').onclick=async()=>{const v=+$('usd').value;if(!v)return;S.cfg=chk(await sb.from('settings').upsert({user_id:uid,usd:v},{onConflict:'user_id'}).select().single());await snapshot();renderPf();toast('Taux enregistré')};
 
-function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes'].includes(v)?v:'portefeuille';
+
+// ---------- Publications ----------
+let PUBS=[],pubKind='all';const KIND={boc:'Bulletin de la cote',avis:'Avis BRVM',rapport:'Rapport société'};
+const safeUrl=u=>/^https:\/\//.test(u||'')?u:'#';
+const pubRow=x=>`<div class="pub"><span class="st">${x.d?esc(new Date(x.d+'T12:00').toLocaleDateString('fr-FR')):''}</span><span><span class="badge b-${esc(x.kind)}">${esc(KIND[x.kind]||x.kind)}</span>${x.symbol?`<span class="tag">${esc(x.symbol)}</span> `:''}<a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.issuer?`<small class="st" style="display:block">${esc(x.issuer)}</small>`:''}</span></div>`;
+async function loadPubs(){const r=await sb.from('publications').select('*').order('d',{ascending:false,nullsFirst:false}).limit(600);if(r.error){$('pubList').innerHTML='<p class="st">Les publications ne sont pas encore disponibles.</p>';return}PUBS=r.data;renderPubs()}
+function renderPubs(){const mine=new Set(S.pos.map(p=>(p.symbol||'').toUpperCase()).filter(Boolean));
+  $('pubChips').innerHTML=[['all','Tout'],['mine','Mes titres'],['boc','Bulletins de la cote'],['avis','Avis'],['rapport','Rapports des sociétés']].map(([k,l])=>`<button data-pk="${k}" aria-pressed="${pubKind===k}">${l}</button>`).join('');
+  const q=($('pubSearch').value||'').toLowerCase();
+  const list=PUBS.filter(x=>(pubKind==='all'||(pubKind==='mine'?mine.has(x.symbol):x.kind===pubKind))&&(!q||(x.title+' '+(x.issuer||'')+' '+(x.symbol||'')).toLowerCase().includes(q))).slice(0,150);
+  $('pubList').innerHTML=list.map(pubRow).join('')||'<p class="st">Aucune publication pour ce filtre.</p>'}
+$('pubSearch').addEventListener('input',renderPubs);
+
+// ---------- SGI ----------
+let SGI=[],sgiCountry='all',sgiEdit=null;
+async function loadSgi(){const r=await sb.from('sgi').select('*').order('name');if(r.error){$('sgiList').innerHTML='<p class="st">Le comparateur n\'est pas encore installé.</p>';return}SGI=r.data;renderSgi()}
+const note=x=>{const v=[x.r_fees,x.r_platform,x.r_speed,x.r_service].filter(n=>n);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+const simCost=x=>{if(x.fee_pct==null)return null;const a=+$('simAmt').value||0;return Math.max(a*x.fee_pct/100,+x.fee_min||0)};
+function renderSgi(){const countries=[...new Set(SGI.map(x=>x.country))].sort();
+  $('sgiChips').innerHTML=[['all','Tous les pays'],...countries.map(c=>[c,c])].map(([k,l])=>`<button data-sc="${esc(k)}" aria-pressed="${sgiCountry===k}">${esc(l)}</button>`).join('');
+  const srt=$('sgiSort').value;const nz=v=>v==null?Infinity:v;
+  const list=SGI.filter(x=>(sgiCountry==='all'||x.country===sgiCountry)&&(!$('sgiOnline').checked||x.online===true)).sort((a,b)=>srt==='cost'?nz(simCost(a))-nz(simCost(b)):srt==='note'?(note(b)??-1)-(note(a)??-1):srt==='min'?nz(a.min_deposit)-nz(b.min_deposit):a.name.localeCompare(b.name));
+  const stars=n=>n==null?'<span class="st">—</span>':`<span class="stars">${'★'.repeat(Math.round(n))}${'☆'.repeat(5-Math.round(n))}</span> ${nf2.format(n)}`;
+  $('sgiList').innerHTML=`<table class="stack"><thead><tr><th>SGI</th><th class="num">Courtage</th><th class="num">Coût de l'ordre</th><th class="num">Garde / an</th><th class="num">Dépôt min.</th><th>En ligne</th><th>Ma note</th><th></th></tr></thead><tbody>`+list.map(x=>{const c=simCost(x);
+    return `<tr><td><b>${esc(x.name)}</b><small>${esc(x.country)}${x.phone?' · '+esc(x.phone):''}${x.website?` · <a href="${esc(safeUrl(x.website))}" target="_blank" rel="noopener">site</a>`:''}</small></td><td class="num">${x.fee_pct!=null?nf2.format(x.fee_pct)+' %':'—'}</td><td class="num">${c!=null?F(c):'—'}</td><td class="num">${x.custody_pct!=null?nf2.format(x.custody_pct)+' %':'—'}</td><td class="num">${x.min_deposit!=null?F(x.min_deposit):'—'}</td><td>${x.online===true?'Oui':x.online===false?'Non':'—'}</td><td>${stars(note(x))}</td><td><button class="ghost" data-sgi="${x.id}">Compléter</button></td></tr>`}).join('')+'</tbody></table>'}
+['simAmt','sgiSort','sgiOnline'].forEach(id=>$(id).addEventListener('input',renderSgi));
+const fSgi=$('fSgi');const SF=['fee_pct','fee_min','custody_pct','min_deposit','online','phone','website','r_fees','r_platform','r_speed','r_service','notes'];
+function openSgi(id){sgiEdit=SGI.find(x=>x.id==id);if(!sgiEdit)return;$('sgiT').textContent=sgiEdit.name+' · '+sgiEdit.country;for(const k of SF)fSgi[k].value=sgiEdit[k]==null?'':String(sgiEdit[k]);$('dlgSgi').showModal()}
+$('cancelSgi').onclick=()=>$('dlgSgi').close();
+fSgi.addEventListener('submit',async e=>{e.preventDefault();const o={};for(const k of SF){const v=fSgi[k].value.trim();o[k]=v===''?null:(['phone','website','notes'].includes(k)?v:k==='online'?v==='true':+v)}
+  for(const k of['r_fees','r_platform','r_speed','r_service'])if(o[k]!=null)o[k]=Math.min(5,Math.max(1,Math.round(o[k])));
+  $('dlgSgi').close();const row=chk(await sb.from('sgi').update(o).eq('id',sgiEdit.id).select().single());SGI=SGI.map(x=>x.id===row.id?row:x);renderSgi();toast('SGI mise à jour')});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.pk){pubKind=d.pk;renderPubs()}else if(d.sc){sgiCountry=d.sc;renderSgi()}else if(d.sgi)openSgi(d.sgi)});
+
+function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
   if(ok==='portefeuille')requestAnimationFrame(()=>line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.'))}
@@ -341,7 +416,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(loadSessDates).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi()])).catch(()=>{})}});
 }
 </script>
 </body>

@@ -64,6 +64,58 @@ async function telegram(text) {
   if (!r.ok) console.warn('Telegram -> ' + r.status + ' ' + await r.text());
 }
 
+
+// ---------- Publications officielles (BOC, avis, rapports des sociétés cotées) ----------
+const BASE = 'https://www.brvm.org';
+const get = async url => { const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } }); if (!r.ok) throw new Error(url + ' -> ' + r.status); return r.text(); };
+const abs = h => h.startsWith('http') ? h : BASE + h;
+function pdfRows(html) {
+  const out = [];
+  for (const tr of html.match(/<tr[\s\S]*?<\/tr>/gi) || []) {
+    const href = (tr.match(/href="([^"]+\.pdf)"/i) || [])[1]; if (!href) continue;
+    const td = (tr.match(/<td[\s\S]*?<\/td>/gi) || []).map(strip).filter(Boolean);
+    const url = abs(href); const title = td[0] || decodeURIComponent(url.split('/').pop());
+    const m = url.match(/(\d{8})/); const d = m ? `${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6, 8)}` : null;
+    const dm = td.join(' ').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    out.push({ url, title, d: dm ? `${dm[3]}-${dm[2]}-${dm[1]}` : d });
+  }
+  return out;
+}
+const words = s => new Set(String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 1 && !['SA', 'DE', 'DU', 'LA', 'ET', 'COTE', 'IVOIRE', 'CI'].includes(w)));
+function matchSymbol(issuer, quotes) {
+  const a = words(issuer); let best = null, score = 0;
+  for (const q of quotes) { const b = words(q.name); let n = 0; for (const w of a) if (b.has(w)) n++; const sc = n / Math.max(1, Math.min(a.size, b.size)); if (sc > score) { score = sc; best = q.symbol; } }
+  return score >= 0.6 ? best : null;
+}
+async function publications(brvmQuotes) {
+  const rows = [];
+  rows.push(...pdfRows(await get(BASE + '/fr/bulletins-officiels-de-la-cote')).slice(0, 30).map(r => ({ ...r, kind: 'boc' })));
+  rows.push(...pdfRows(await get(BASE + '/fr/marche/avis-et-publications/avis')).map(r => ({ ...r, kind: 'avis' })));
+  // Rapports de chaque société cotée
+  const issuers = [];
+  for (let page = 0; page < 4; page++) {
+    const html = await get(BASE + '/fr/rapports-societes-cotees' + (page ? '?page=' + page : ''));
+    for (const m of html.matchAll(/href="(\/fr\/rapports-societe-cotes\/[^"?#]+)"[^>]*>([\s\S]*?)<\/a>/gi)) issuers.push({ path: m[1], name: strip(m[2]) });
+  }
+  const seen = new Set();
+  for (const is of issuers) {
+    if (seen.has(is.path)) continue; seen.add(is.path);
+    try {
+      const symbol = matchSymbol(is.name, brvmQuotes);
+      rows.push(...pdfRows(await get(BASE + is.path)).slice(0, 15).map(r => ({ ...r, kind: 'rapport', issuer: is.name, symbol })));
+    } catch (e) { console.warn(e.message); }
+  }
+  // Associer les avis aux titres cités dans leur intitulé
+  for (const r of rows) if (r.kind === 'avis' && !r.symbol) {
+    const t = ' ' + r.title.toUpperCase() + ' ';
+    const q = brvmQuotes.find(q => t.includes(' ' + q.symbol + ' ')) ; if (q) r.symbol = q.symbol;
+    else { const s = matchSymbol(r.title.split(' - ').pop(), brvmQuotes); if (s) r.symbol = s; }
+  }
+  const uniq = Object.values(Object.fromEntries(rows.map(r => [r.url, { issuer: null, symbol: null, ...r }])));
+  for (let i = 0; i < uniq.length; i += 200) await upsert('publications', uniq.slice(i, i + 200), 'url');
+  console.log(`Publications : ${uniq.length} (BOC, avis, rapports de ${seen.size} sociétés)`);
+}
+
 const fmt = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -72,6 +124,10 @@ async function main() {
   const alerts = await rest('alerts?select=*&triggered_at=is.null');
   let errors = [];
   try { await brvm(); } catch (e) { errors.push(e.message); console.error(e); }
+  const hour = now.getUTCHours();
+  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (hour >= 15 && hour < 18)) {
+    try { const bq = (await rest("latest_quotes?select=symbol,name&market=eq.BRVM")); await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
+  }
   await crypto([...positions.filter(p => p.cls === 'cry').map(p => (p.symbol || '').toUpperCase()), ...alerts.map(a => a.symbol)]).catch(e => errors.push(e.message));
 
   const q = Object.fromEntries((await rest('latest_quotes?select=symbol,close,cur,name')).map(x => [x.symbol, x]));
