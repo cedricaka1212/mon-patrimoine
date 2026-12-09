@@ -4,6 +4,8 @@ on:
     - cron: '45 15 * * 1-5'   # après la clôture BRVM (15h30 GMT)
     - cron: '0 */3 * * *'     # crypto toutes les 3 heures
   workflow_dispatch: {}
+permissions:
+  contents: write
 jobs:
   update:
     runs-on: ubuntu-latest
@@ -19,3 +21,10 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      - name: Publier les ratios du BOC
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain docs/data)" ]; then
+            git config user.name "robot-patrimoine"; git config user.email "robot@users.noreply.github.com"
+            git add docs/data && git commit -m "Ratios BOC du jour" && git push
+          fi

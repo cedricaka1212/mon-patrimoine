@@ -1,3 +1,4 @@
+import { mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 // Robot quotidien : cours BRVM + crypto, historique du patrimoine, alertes Telegram.
@@ -175,6 +176,34 @@ async function dividendReminders(positions) {
     await rest(`dividends?name=eq.${encodeURIComponent(r.name)}&notice=eq.${encodeURIComponent(r.notice)}`, { method: 'PATCH', body: JSON.stringify({ notified_ex: true }), headers: { Prefer: 'return=minimal' } }); }
 }
 
+// ---------- Ratios du Bulletin Officiel de la Cote (PER, rendement, dernier dividende) ----------
+async function fundamentals() {
+  const list = pdfRows(await get(BASE + '/fr/bulletins-officiels-de-la-cote'));
+  if (!list.length) throw new Error('liste des BOC vide');
+  const boc = list.sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
+  const buf = Buffer.from(await (await fetch(boc.url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
+  writeFileSync('/tmp/boc.pdf', buf);
+  const text = execFileSync('pdftotext', ['-layout', '/tmp/boc.pdf', '-']).toString();
+  const out = {};
+  const re = /^([A-Z]{2,4})\s+([A-Z]{3,6})\s+(.+?)\s+(\d[\d ]*(?:,\d+)?)\s+(\d{1,2}-[A-Za-zéèûô.]+-\d{2,4})\s+(-?\d+,\d+)\s*%\s*(-?\d+,\d+|NS|-|N\/A)?\s*$/;
+  let samples = 0;
+  for (const raw of text.split('\n')) {
+    const l = raw.replace(/\s+/g, ' ').trim();
+    const m = l.match(re);
+    if (!m) { if (samples < 3 && /^[A-Z]{2,4} [A-Z]{3,6} /.test(l) && /%/.test(l)) { console.log('Ligne BOC non lue : ' + l); samples++; } continue; }
+    const per = m[7] && /\d/.test(m[7]) ? num(m[7]) : null;
+    out[m[2]] = { sector: m[1], div: num(m[4]), divDate: m[5], yield: num(m[6]), per };
+  }
+  const n = Object.keys(out).length;
+  console.log(`Ratios BOC : ${n} titres (${boc.title})`, Object.entries(out).slice(0, 2));
+  if (n < 20) throw new Error(`BOC : seulement ${n} titres lus`);
+  mkdirSync('docs/data', { recursive: true });
+  const file = 'docs/data/fundamentals.json';
+  const prev = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const json = JSON.stringify({ boc: { title: boc.title, url: boc.url, d: boc.d }, stocks: out }, null, 1);
+  if (prev !== json) writeFileSync(file, json);
+}
+
 const fmt = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
 const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
@@ -188,6 +217,7 @@ async function main() {
   if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (hour >= 15 && hour < 18)) {
     const bq = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
     try { await publications(bq); } catch (e) { errors.push('publications : ' + e.message); console.error(e); }
+    try { await fundamentals(); } catch (e) { errors.push('ratios BOC : ' + e.message); console.error(e); }
     try { await dividends(bq, positions); await dividendReminders(positions); } catch (e) { errors.push('dividendes : ' + e.message); console.error(e); }
   }
   await crypto([...positions.filter(p => p.cls === 'cry').map(p => (p.symbol || '').toUpperCase()), ...alerts.map(a => a.symbol)]).catch(e => errors.push(e.message));

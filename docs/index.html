@@ -131,7 +131,7 @@ input,select,textarea,button{background:var(--card)}
 <div id="app" hidden>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#dividendes">Dividendes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
+  <nav class="tabs"><a href="#portefeuille">Portefeuille</a><a href="#marche">Marché BRVM</a><a href="#alertes">Alertes</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-portefeuille">
@@ -174,6 +174,14 @@ input,select,textarea,button{background:var(--card)}
 
 
 
+
+<div class="view" id="v-valorisation"><section class="band"><div class="in">
+  <div class="top"><h2>Valorisation des actions BRVM</h2><span class="st" id="valSrc"></span></div>
+  <p class="st"><b>Estimations indicatives, pas un conseil en investissement.</b> Deux méthodes simples, calculées à partir des ratios du Bulletin Officiel de la Cote : le <b>PER du secteur</b> (bénéfice par action × PER médian des sociétés du même secteur) et le <b>modèle de Gordon</b> (dernier dividende × (1 + croissance) ÷ (rendement exigé − croissance)). La valeur estimée est la moyenne des deux.</p>
+  <div class="acts" style="margin:8px 0 16px"><label class="acts st">Rendement exigé <input id="valR" type="number" step="0.5" value="12" style="width:80px"> %</label><label class="acts st">Croissance du dividende <input id="valG" type="number" step="0.5" value="3" style="width:80px"> %</label><label class="acts st"><input type="checkbox" id="valMine" style="width:auto;min-height:0"> Mes titres seulement</label></div>
+  <div class="chips" id="valChips"></div>
+  <div class="box scroll" id="valList"></div>
+</div></section></div>
 <div class="view" id="v-dividendes"><section class="band"><div class="in">
   <div class="top"><h2 id="divTitle">Calendrier des dividendes</h2><span class="st" id="divSrc"></span></div>
   <div class="grid" style="margin-bottom:24px"><div class="box" id="divNext"></div><div class="box" id="divMine"></div></div>
@@ -246,6 +254,7 @@ input,select,textarea,button{background:var(--card)}
   <div class="kpis" id="hK"></div>
   <div class="fig" id="hFig" style="margin-top:12px;min-height:280px"><svg id="hSvg"></svg></div>
   <div class="acts" style="margin-top:12px"><button id="hAlert">Créer une alerte sur ce titre</button></div>
+  <div id="hVal"></div>
   <h2 style="margin-top:20px;font-size:18px">Publications de la société</h2><div id="hPubs"><p class="st">…</p></div>
 </div></dialog>
 <div class="toast" id="toast"></div>
@@ -351,7 +360,7 @@ function renderMySess(){const mine=S.pos.map(p=>({p,q:quote(p)})).filter(x=>x.q&
 $('qSearch').addEventListener('input',renderMkt);
 
 async function openHist(sym){histSym=sym;const q=Q[sym]||{};$('hT').textContent=sym+(q.name?' · '+q.name:'');$('hK').innerHTML=q.close!=null?`<span>Dernier cours <b>${nf2.format(q.close)} ${esc(unit(q.cur))}</b></span><span>Variation <b class="${+q.var>=0?'up':'dn'}">${pct(+q.var||0)}</b></span>`:'';
-  histData=[];$('dlgHist').showModal();line($('hSvg'),[],'Chargement…');
+  histData=[];$('hVal').innerHTML=valBlock(sym);$('dlgHist').showModal();line($('hSvg'),[],'Chargement…');
   const r=await sb.from('quotes').select('d,close').eq('symbol',sym).order('d').limit(5000);histData=chk(r).map(x=>({d:x.d,v:+x.close}));sb.from('publications').select('*').eq('symbol',sym).order('d',{ascending:false}).limit(12).then(p=>{$('hPubs').innerHTML=(p.data||[]).map(pubRow).join('')||'<p class="st">Aucune publication rattachée à ce titre pour l\'instant.</p>'});line($('hSvg'),histData,'Pas encore assez d\'historique pour ce titre.')}
 $('closeHist').onclick=()=>{$('dlgHist').close();histSym=null};
 $('hAlert').onclick=()=>{const s=histSym;$('dlgHist').close();histSym=null;openAl(s)};
@@ -544,7 +553,29 @@ function renderDivs(){if(!DIVS.length){$('divList').innerHTML='<p class="st">Auc
   const u=DIVS.find(x=>x.url)?.url;$('divSrc').innerHTML=u&&/^https:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">Calendrier officiel (PDF)</a>`:''}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-df]');if(b){divF=b.dataset.df;renderDivs()}});
 
-function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
+
+// ---------- Valorisation ----------
+let FUND=null,valSec='all';const SECT={FIN:'Services financiers',TEL:'Télécommunications',CB:'Consommation de base',CD:'Consommation discrétionnaire',IND:'Industriels',ENE:'Énergie',SPU:'Services publics'};
+async function loadFund(){try{const r=await fetch('data/fundamentals.json',{cache:'no-cache'});if(!r.ok)throw 0;FUND=await r.json()}catch(e){FUND=null;$('valList').innerHTML='<p class="st">Les ratios arrivent après le prochain passage du robot.</p>';return}
+  $('valSrc').innerHTML=FUND.boc&&/^https:\/\//.test(FUND.boc.url)?`Source : <a href="${esc(FUND.boc.url)}" target="_blank" rel="noopener">${esc(FUND.boc.title)}</a>`:'';renderVal()}
+const median=a=>{const b=[...a].sort((x,y)=>x-y);const n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):null};
+function valuation(sym){if(!FUND)return null;const f=FUND.stocks[sym],q=Q[sym];if(!f||!q||!q.close)return null;const close=+q.close;
+  const r=(+$('valR').value||12)/100,g=(+$('valG').value||3)/100;
+  const peers=Object.values(FUND.stocks).filter(x=>x.sector===f.sector&&x.per>0&&x.per<50).map(x=>x.per);const sp=median(peers);
+  const fvPer=f.per>0&&sp?close/f.per*sp:null;const fvDdm=f.div>0&&r>g?f.div*(1+g)/(r-g):null;
+  const vs=[fvPer,fvDdm].filter(v=>v!=null);const fair=vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null;
+  return{sym,name:q.name,close,per:f.per,yld:f.yield,div:f.div,divDate:f.divDate,sector:f.sector,sp,fvPer,fvDdm,fair,gap:fair?fair/close-1:null}}
+function renderVal(){if(!FUND)return;const secs=[...new Set(Object.values(FUND.stocks).map(x=>x.sector))].sort();
+  $('valChips').innerHTML=[['all','Tous les secteurs'],...secs.map(k=>[k,SECT[k]||k])].map(([k,l])=>`<button data-vs="${esc(k)}" aria-pressed="${valSec===k}">${esc(l)}</button>`).join('');
+  const mine=$('valMine').checked;const rows=Object.keys(FUND.stocks).map(valuation).filter(v=>v&&(valSec==='all'||v.sector===valSec)&&(!mine||heldQty(v.sym)>0)).sort((a,b)=>(b.gap??-9)-(a.gap??-9));
+  const n=v=>v==null?'—':nf.format(v);
+  $('valList').innerHTML=`<table class="stack"><thead><tr><th>Titre</th><th class="num">Cours</th><th class="num">PER</th><th class="num">PER secteur</th><th class="num">Rendement</th><th class="num">Valeur PER</th><th class="num">Valeur Gordon</th><th class="num">Valeur estimée</th><th class="num">Potentiel</th></tr></thead><tbody>`+rows.map(v=>`<tr class="click" data-sym="${esc(v.sym)}"><td><b>${esc(v.sym)}</b><small>${esc(v.name||'')}</small></td><td class="num">${n(v.close)}</td><td class="num">${v.per!=null?nf2.format(v.per):'—'}</td><td class="num">${v.sp!=null?nf2.format(v.sp):'—'}</td><td class="num">${v.yld!=null?nf2.format(v.yld)+' %':'—'}</td><td class="num">${n(v.fvPer)}</td><td class="num">${n(v.fvDdm)}</td><td class="num"><b>${n(v.fair)}</b></td><td class="num ${v.gap>0?'up':v.gap<0?'dn':''}"><b>${v.gap!=null?pct(v.gap*100):'—'}</b></td></tr>`).join('')+'</tbody></table><p class="st">Classement du plus décoté au plus cher. Le potentiel compare la valeur estimée au dernier cours. Le PER et le rendement proviennent du BOC ; les sociétés sans bénéfice ni dividende n\'ont pas d\'estimation.</p>'}
+['valR','valG','valMine'].forEach(id=>$(id).addEventListener('input',()=>{renderVal()}));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-vs]');if(b){valSec=b.dataset.vs;renderVal()}});
+function valBlock(sym){const v=valuation(sym);if(!v)return '';const n=x=>x==null?'—':nf.format(x)+' F';
+  return `<h2 style="margin-top:20px;font-size:18px">Valorisation indicative</h2><div class="kpis"><span>PER <b>${v.per!=null?nf2.format(v.per):'—'}</b> (secteur ${v.sp!=null?nf2.format(v.sp):'—'})</span><span>Rendement <b>${v.yld!=null?nf2.format(v.yld)+' %':'—'}</b></span><span>Dernier dividende <b>${nf2.format(v.div||0)} F</b> ${esc(v.divDate||'')}</span></div><div class="kpis" style="margin-top:6px"><span>Valeur PER <b>${n(v.fvPer)}</b></span><span>Valeur Gordon <b>${n(v.fvDdm)}</b></span><span>Valeur estimée <b>${n(v.fair)}</b></span><span>Potentiel <b class="${v.gap>0?'up':'dn'}">${v.gap!=null?pct(v.gap*100):'—'}</b></span></div><p class="st">Estimation indicative, pas un conseil en investissement.</p>`}
+
+function route(){const v=(location.hash||'#portefeuille').slice(1);const ok=['portefeuille','marche','alertes','valorisation','dividendes','publications','sgi'].includes(v)?v:'portefeuille';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
   if(ok==='portefeuille')requestAnimationFrame(()=>line($('hist'),S.snap.map(s=>({d:s.d,v:+s.v})),'La courbe se construit chaque jour, automatiquement.'))}
@@ -558,7 +589,7 @@ applyTheme((()=>{try{return localStorage.getItem('theme')}catch(e){}})()||'light
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs()])).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session;if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund()])).catch(()=>{})}});
 }
 </script>
 </body>
