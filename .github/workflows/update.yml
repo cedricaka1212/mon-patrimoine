@@ -18,18 +18,29 @@ on:
         description: 'Envoyer le bilan mensuel maintenant (test)'
         type: boolean
         default: false
+      test_signaux:
+        description: 'Signaux BRVM : renvoyer le message de la dernière séance (test)'
+        type: boolean
+        default: false
+      signaux_reprise:
+        description: 'Signaux BRVM : jours d archives BOC à relire (0 = automatique, 400 = un an)'
+        default: '0'
 permissions:
   contents: write
+concurrency:
+  group: robot-patrimoine
+  cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: which pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
       - run: node scripts/update.mjs
+        timeout-minutes: 10
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://wfhtqopflcpwuxyqtent.supabase.co' }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
@@ -38,10 +49,23 @@ jobs:
           TEST_TELEGRAM: ${{ inputs.test_telegram }}
           TEST_RECAP: ${{ inputs.test_recap }}
           TEST_REPORT: ${{ inputs.test_report }}
-      - name: Publier les ratios du BOC
+      # Détecteur de signaux BRVM : ne travaille que si un nouveau BOC est en ligne (sinon s'arrête aussitôt)
+      - name: Signaux BRVM (BOC)
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event.schedule != '0 */3 * * *')
+        timeout-minutes: 30
+        run: node scripts/signaux.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://wfhtqopflcpwuxyqtent.supabase.co' }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SIGNAUX_TEST: ${{ inputs.test_signaux }}
+          SIGNAUX_REPRISE: ${{ inputs.signaux_reprise }}
+      - name: Publier les ratios et signaux du BOC
         if: always()
         run: |
           if [ -n "$(git status --porcelain --untracked-files=all docs/data)" ]; then
             git config user.name "robot-patrimoine"; git config user.email "robot@users.noreply.github.com"
-            git add docs/data && git commit -m "Ratios BOC du jour" && git push
+            git add docs/data && git commit -m "BOC du jour : ratios et signaux"
+            for k in 1 2 3; do git pull --rebase -q && git push && break; sleep 5; done
           fi
