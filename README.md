@@ -23,3 +23,14 @@ Application personnelle de suivi de portefeuille BRVM, crypto et patrimoine glob
 ## Codes
 
 Les positions qui ont un code BRVM (SNTS, SGBC, ORAC…) ou crypto (BTC, ETH, SOL…) sont valorisées automatiquement. Les autres, comme l'immobilier ou l'épargne, gardent le cours saisi à la main.
+
+## Signaux BRVM (BOC)
+
+`scripts/signaux.mjs` lit le Bulletin Officiel de la Cote de chaque nouvelle séance (étape « Signaux BRVM » du workflow horaire), contrôle sa qualité, calcule un score sur 6 critères (prix, volume, carnet, écart au Composite, persistance, info publique) et envoie les alertes sur Telegram.
+
+- `docs/data/boc/AAAA-MM-JJ.json` : chaque séance normalisée (cours, volumes, carnet résiduel, communiqués)
+- `docs/data/signals.json` : signaux des 60 dernières séances avec leurs résultats à J+1, J+5 et J+10, et taux de réussite par niveau
+- `docs/data/signaux-config.json` : tous les seuils, modifiables sans toucher au code
+- Reprise d'archives : lancer « Mise à jour des cours et alertes » à la main avec `signaux_reprise` = 400 ; test du message : `test_signaux`
+
+Aucune donnée de portefeuille n'est lue ni écrite par ce calcul.

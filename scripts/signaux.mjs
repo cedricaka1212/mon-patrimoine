@@ -119,7 +119,8 @@ async function main() {
   }
   const lastDone = done.find(x => x.d === last.date && x.ok);
   if ((lastDone && (now - new Date(last.date)) / 864e5 <= 4 && !etat.envoyes.includes(last.date)) || TEST) {
-    const today_s = out.signals.filter(s => s.d === last.date && !s.excluded && s.qc);
+    const rmin = cfg.telegram?.radar_score_min ?? cfg.niveaux.radar_score;
+    const today_s = out.signals.filter(s => s.d === last.date && !s.excluded && s.qc && (s.level !== 'RADAR' || s.score >= rmin));
     let ok = true;
     if (today_s.length) ok = await telegram(dayMessage(last, today_s, cfg));
     else console.log('Aucune alerte ni radar sur la séance du ' + last.date);
