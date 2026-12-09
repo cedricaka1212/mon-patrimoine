@@ -5,8 +5,16 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://unpkg.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://wfhtqopflcpwuxyqtent.supabase.co wss://wfhtqopflcpwuxyqtent.supabase.co https://cdnjs.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mon patrimoine</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#E07B2E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Patrimoine">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -66,6 +74,8 @@ form.f label{display:grid;gap:4px;font-size:14px;color:var(--mut)}.full{grid-col
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media (display-mode:standalone){body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}
+.installTip{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;background:var(--card,#FBF3E6);border:1px solid var(--line,#e5d6bd);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.15);font-size:14px;display:flex;gap:10px;align-items:flex-start}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script><style>
 nav.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-top:16px}
 nav.tabs a{padding:10px 14px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
@@ -332,10 +342,31 @@ input,select,textarea,button{background:var(--card)}
   <p class="st">Avis d'appel d'offres de la BCEAO (émissions simultanées de BAT et d'OAT) et calendrier trimestriel UMOA-Titres. Tu reçois un message Telegram dès qu'une émission d'OAT est annoncée, puis un rappel 2 jours avant.</p>
   <div class="chips" id="emChips"></div>
   <div class="box scroll" id="emList"></div>
+  <div class="box" style="margin-top:20px" id="simBox"><div class="top"><h2>Simulateur obligations et bons du Trésor</h2></div>
+  <p class="st">Indique le montant et les caractéristiques du titre (note d'information de l'émission) : l'app calcule les coupons, les remboursements, le rendement réel, et vérifie que l'argent revient avant la date où tu en as besoin pour tes achats d'actions.</p>
+  <form class="f" id="fSim" onsubmit="return false">
+    <label>Type<select name="t"><option value="oat">Obligation (OAT, emprunt obligataire)</option><option value="bat">Bon du Trésor (BAT, moins d'un an)</option></select></label>
+    <label>Montant à placer (F CFA)<input name="amt" type="number" step="any" value="1000000"></label>
+    <label>Taux (% par an)<input name="r" type="number" step="any" value="6.5"></label>
+    <label data-oat>Prix d'achat (% du nominal)<input name="px" type="number" step="any" value="100"></label>
+    <label data-oat>Durée (années)<input name="n" type="number" step="1" min="1" value="3"></label>
+    <label data-bat hidden>Durée (mois)<input name="m" type="number" step="1" min="1" max="24" value="6"></label>
+    <label data-oat>Coupons<select name="fq"><option value="1">Annuels</option><option value="2">Semestriels</option></select></label>
+    <label data-oat>Remboursement<select name="am"><option value="0">En une fois à l'échéance (in fine)</option><option value="1">Amortissement constant</option></select></label>
+    <label data-oat>Différé d'amortissement (années)<input name="df" type="number" step="1" min="0" value="1"></label>
+    <label>Date de règlement<input name="d" type="date"></label>
+    <label>J'aurai besoin de cet argent le<input name="need" type="date"></label>
+    <label>Impôt sur les intérêts (%)<input name="tax" type="number" step="any" value="0"></label>
+  </form>
+  <div id="simOut"></div>
+  <p class="st">Les titres publics de l'UEMOA sont en général exonérés d'impôt pour les résidents : vérifie la note d'information. Une obligation revendue avant l'échéance passe par le marché secondaire de la BRVM, peu liquide : le prix n'est pas garanti.</p></div>
 </div></section></div>
 <div class="view" id="v-alertes"><section class="band"><div class="in" style="max-width:820px">
   <div class="top"><h2>Alertes de prix</h2><button class="pri" id="addAl">Nouvelle alerte</button></div>
   <p class="st">Le robot vérifie vos alertes après chaque séance BRVM et toutes les 3 heures pour la crypto, puis vous écrit sur Telegram.</p>
+  <div class="box" style="margin-bottom:20px"><div class="top"><h2>Liste de surveillance</h2><button class="pri" id="addWatch">Ajouter un titre</button></div>
+  <p class="st">Les titres que tu veux acheter, avec ton prix d'entrée visé. Telegram te prévient dès que le cours passe à ton prix ou en dessous.</p><div id="watchList"></div></div>
+  <h2 style="margin-top:8px">Mes autres alertes</h2>
   <div id="alerts"></div>
 </div></section></div>
 </div>
@@ -387,6 +418,8 @@ input,select,textarea,button{background:var(--card)}
   <div class="grid" style="margin-bottom:24px"><div class="box" id="divNext"></div><div class="box" id="divMine"></div></div>
   <div class="chips" id="divChips"></div>
   <div class="box scroll" id="divList"></div>
+  <div class="box" style="margin-top:20px"><div class="top"><h2>Bilan fiscal annuel</h2><span class="acts"><select id="fyY" style="min-height:36px"></select><button class="ghost" id="fyCsv">Exporter (CSV)</button></span></div><div id="fyBody"></div>
+  <p class="st">Dividendes reçus d'après ton journal d'opérations et tes relevés importés. Le brut et l'IRVM sont recalculés avec le taux indicatif du pays de la société (à confirmer avec tes avis de paiement). Les plus-values sur actions BRVM ne sont en général pas imposées pour un particulier en Côte d'Ivoire : la liste sert de suivi.</p></div>
   <p class="st">Source : calendrier de paiement des dividendes publié par la BRVM, relu chaque jour par le robot. Tu reçois un message Telegram quand un dividende est annoncé sur un de tes titres, puis un rappel avant la date de détachement. (*) Montant brut : l'IRVM sera retenu.</p>
 </div></section></div>
 <div class="view" id="v-publications"><section class="band"><div class="in">
@@ -496,6 +529,11 @@ input,select,textarea,button{background:var(--card)}
   <label class="full"><span><input type="checkbox" name="cash" style="width:auto;min-height:0" checked> Mettre aussi à jour le solde espèces du compte</span></label>
   <p class="full st">Un versement est de l'argent que tu ajoutes à ton patrimoine (salaire placé, virement vers FGI, Djamo…). Un retrait en sort. Les dividendes et coupons ne sont pas des versements : c'est de la performance.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelFlow">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
+<dialog id="dlgWatch"><form class="f" id="fWatch"><h2 class="full">Ajouter à ma liste de surveillance</h2>
+  <label>Titre<select name="sym" id="watchSym" required></select></label><label>Prix d'entrée visé (F CFA)<input name="px" type="number" step="any" required></label>
+  <label class="full">Pourquoi ce titre ? (facultatif)<input name="note" placeholder="ex. rendement 8 %, décote sur valorisation"></label>
+  <p class="full st" id="watchHint"></p>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelWatch">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
 <dialog id="dlgPaste"><form class="f" id="fPaste"><h2 class="full">Coller une liste</h2>
   <p class="full st">Une ligne par opération : la date, le type (Versement, Retrait ou Dividendes) puis le montant. Exemple : <b>28/03/2025 Versement 99 000</b></p>
   <label class="full">Liste<textarea id="pasteTxt" rows="8" style="width:100%;font:inherit" required></textarea></label>
@@ -622,8 +660,8 @@ async function openHist(sym){histSym=sym;const q=Q[sym]||{};$('hT').textContent=
 $('closeHist').onclick=()=>{$('dlgHist').close();histSym=null};
 $('hAlert').onclick=()=>{const s=histSym;$('dlgHist').close();histSym=null;openAl(s)};
 
-function renderAlerts(){const w=$('alerts');if(!S.al.length){w.innerHTML='<p class="st">Aucune alerte pour l\'instant.</p>';return}
-  w.innerHTML=[...S.al].sort((a,b)=>(b.triggered_at?1:0)-(a.triggered_at?1:0)).map(a=>{const q=Q[a.symbol]||{},u=unit(q.cur||'XOF');
+function renderAlerts(){renderWatch();const w=$('alerts');const AL=S.al.filter(a=>a.kind!=='watch');if(!AL.length){w.innerHTML='<p class="st">Aucune alerte pour l\'instant.</p>';return}
+  w.innerHTML=[...AL].sort((a,b)=>(b.triggered_at?1:0)-(a.triggered_at?1:0)).map(a=>{const q=Q[a.symbol]||{},u=unit(q.cur||'XOF');
     return `<div class="alert${a.triggered_at?' hit':''}"><span><b>${esc(a.symbol)}</b> ${a.kind==='plan_stop'?'proche de l\'invalidation (alerte à '+nf2.format(a.target)+'&nbsp;'+esc(u)+')':a.kind==='plan_tgt'?'proche de l\'objectif (alerte à '+nf2.format(a.target)+'&nbsp;'+esc(u)+')':a.kind==='val'?'sous sa valorisation ('+nf2.format(a.target)+'&nbsp;'+esc(u)+')':(a.dir==='above'?'au-dessus de':'en dessous de')+' '+nf2.format(a.target)+'&nbsp;'+esc(u)}<small class="st" style="display:block">${a.triggered_at?'Déclenchée le '+esc(new Date(a.triggered_at).toLocaleDateString('fr-FR'))+' à '+nf2.format(a.triggered_px)+' '+esc(u):'En attente · cours actuel '+(q.close!=null?nf2.format(q.close)+' '+esc(u):'inconnu')}</small></span><span class="acts">${a.triggered_at?`<button data-rearm="${esc(a.id)}">Réarmer</button>`:''}<button class="ghost" data-delal="${esc(a.id)}">Supprimer</button></span></div>`}).join('')}
 
 const fPos=$('fPos');fPos.cls.innerHTML=Object.entries(CLS).map(([k,c])=>`<option value="${k}">${c.l}</option>`).join('');
@@ -824,7 +862,7 @@ const heldQty=sym=>S.pos.filter(p=>(p.symbol||'').toUpperCase()===sym).reduce((a
 const fd2=d=>d?esc(new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'})):'—';
 function divStatus(x){const t=today();return x.pay_date&&x.pay_date<t?['Payé','st']:x.ex_date&&x.ex_date<=t?['Détaché, paiement à venir','up']:['À venir','up']}
 function nextDiv(mineOnly){const t=today();return DIVS.filter(x=>x.ex_date>=t&&(!mineOnly||heldQty(x.symbol)>0)).sort((a,b)=>a.ex_date<b.ex_date?-1:1)[0]}
-function renderDivs(){try{renderIncome()}catch(e){}if(!DIVS.length){$('divList').innerHTML='<p class="st">Aucun dividende enregistré pour l\'instant : le robot lit le calendrier après chaque séance.</p>';return}
+function renderDivs(){try{renderIncome()}catch(e){}renderFiscal().catch(()=>{});if(!DIVS.length){$('divList').innerHTML='<p class="st">Aucun dividende enregistré pour l\'instant : le robot lit le calendrier après chaque séance.</p>';return}
   const ex=DIVS.find(x=>x.exercice)?.exercice;$('divTitle').textContent='Calendrier des dividendes et coupons'+(ex?' · exercice '+ex:'');
   const n=nextDiv(false),nm=nextDiv(true);
   const card=(x,lab)=>x?`<h2>${lab}</h2><div class="big">${esc(x.name)}</div><p>${nf2.format(x.amount)} F CFA par action${x.gross?' (brut)':''}</p><p class="st">Détachement le <b>${fd2(x.ex_date)}</b> · paiement le <b>${fd2(x.pay_date)}</b></p>${heldQty(x.symbol)?`<p class="up"><b>${F(heldQty(x.symbol)*divNet(x))}</b> pour tes ${nf2.format(heldQty(x.symbol))} actions</p>`:''}`:`<h2>${lab}</h2><p class="st">Aucun dividende à venir dans le calendrier actuel.</p>`;
@@ -1327,6 +1365,71 @@ $('fRel').addEventListener('submit',async e=>{e.preventDefault();const pick=[...
   if(dv.length){const r=await sb.from('transactions').insert(dv.map(x=>({kind:'div',d:x.d,symbol:matchSym(x.name)||null,name:x.name,qty:0,price:0,fees:0,amount:x.amount,note:'Relevé FGI'}))).select();
     if(r.error)toast('Dividendes non enregistrés : '+r.error.message);else{TX.push(...r.data);TX.sort((a,b)=>a.d<b.d?1:-1);nd_=r.data.length}}
   toast(`${nf_} versement(s)/retrait(s) et ${nd_} dividende(s) enregistrés`);renderPerf();renderFlows();renderTx();try{renderIncome()}catch(err){}renderHome()});
+// ---------- Simulateur obligations / bons du Trésor ----------
+const addM=(d,m)=>{const x=new Date(d+'T12:00');const day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+m);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x.toISOString().slice(0,10)};
+function renderSim(){const f=$('fSim');if(!f)return;if(!f.d.value)f.d.value=today();const bat=f.t.value==='bat';
+  for(const l of f.querySelectorAll('[data-oat]'))l.hidden=bat;for(const l of f.querySelectorAll('[data-bat]'))l.hidden=!bat;
+  const amt=+f.amt.value||0,r=(+f.r.value||0)/100,tax=(+f.tax.value||0)/100,d0=f.d.value,need=f.need.value;if(!amt||!d0){$('simOut').innerHTML='';return}
+  let rows=[],invest=amt,info='';
+  if(bat){const m=Math.max(1,+f.m.value||6),end=addM(d0,m),j=(new Date(end)-new Date(d0))/864e5;const nom=amt*(1+r*j/360),it=(nom-amt)*(1-tax);
+    rows=[{d:end,c:it,k:amt,rest:0}];info=`Bon du Trésor à escompte : tu paies ${F(amt)} et tu reçois ${F(amt+it)} le ${new Date(end+'T12:00').toLocaleDateString('fr-FR')} (${Math.round(j)} jours, intérêts précomptés base 360).`}
+  else{const NOM=10000,px=(+f.px.value||100)/100,n=Math.max(1,+f.n.value||1),fq=+f.fq.value||1,am=f.am.value==='1',df=Math.min(n-1,Math.max(0,+f.df.value||0));
+    const q=Math.floor(amt/(NOM*px));if(!q){$('simOut').innerHTML='<p class="st">Montant trop faible pour un titre de 10 000 F.</p>';return}invest=q*NOM*px;let rest=q*NOM;
+    const per=n*fq,amPer=am?(n-df)*fq:1;
+    for(let i=1;i<=per;i++){const d=addM(d0,i*12/fq);const c=rest*r/fq*(1-tax);let k=0;if(am){if(i>df*fq)k=q*NOM/amPer}else if(i===per)k=rest;k=Math.min(k,rest);rest-=k;rows.push({d,c,k,rest})}
+    info=`${q} titre(s) de 10 000 F achetés à ${nf.format(px*100)} % : ${F(invest)} investis`+(amt-invest>1?`, ${F(amt-invest)} restent en espèces.`:'.')}
+  const cf=[{d:d0,v:-invest},...rows.map(x=>({d:x.d,v:x.c+x.k}))];const y=xirr(cf);
+  const tc=rows.reduce((a,x)=>a+x.c,0),last=rows[rows.length-1].d;
+  let warn='';if(need){const after=rows.filter(x=>x.d>need).reduce((a,x)=>a+x.k,0),before=rows.filter(x=>x.d<=need).reduce((a,x)=>a+x.k+x.c,0);
+    warn=after>0?`<p class="dn"><b>Attention :</b> ${F(after)} de capital ne reviennent qu'après le ${new Date(need+'T12:00').toLocaleDateString('fr-FR')}. Il faudrait revendre sur le marché secondaire, sans garantie de prix. Choisis un titre plus court ou un bon du Trésor.</p>`:`<p class="up"><b>OK :</b> tout ton argent revient avant le ${new Date(need+'T12:00').toLocaleDateString('fr-FR')} (${F(before)} encaissés d'ici là).</p>`}
+  $('simOut').innerHTML=`<p>${info}</p><div class="kpis" style="display:flex;flex-wrap:wrap;gap:18px;margin:8px 0"><div><small class="st">Intérêts nets</small><br><b>${F(tc)}</b></div><div><small class="st">Rendement réel (annuel)</small><br><b>${y==null?'—':(y*100).toFixed(2).replace('.',',')+' %'}</b></div><div><small class="st">Dernier paiement</small><br><b>${new Date(last+'T12:00').toLocaleDateString('fr-FR')}</b></div></div>${warn}
+  <div class="scroll"><table><thead><tr><th>Date</th><th class="num">Intérêts</th><th class="num">Capital remboursé</th><th class="num">Total reçu</th><th class="num">Capital restant</th></tr></thead><tbody>${rows.map(x=>`<tr${need&&x.d>need?' style="opacity:.6"':''}><td>${new Date(x.d+'T12:00').toLocaleDateString('fr-FR')}</td><td class="num">${F(x.c)}</td><td class="num">${x.k?F(x.k):'—'}</td><td class="num"><b>${F(x.c+x.k)}</b></td><td class="num">${F(x.rest)}</td></tr>`).join('')}</tbody></table></div>`}
+$('fSim').addEventListener('input',renderSim);$('fSim').addEventListener('change',renderSim);renderSim();
+
+// ---------- Aide au rééquilibrage (dans la carte Allocations) ----------
+let rebC=0;
+function renderReb(tg,act,v){const box=$('rebBox');if(!box)return;const keys=Object.keys(tg).filter(k=>tg[k]!==''&&tg[k]!=null);const sumT=keys.reduce((a,k)=>a+(+tg[k]||0),0);
+  if(!keys.length){box.innerHTML='';return}
+  const C=+rebC||0,N=v+C,need=Object.fromEntries(keys.map(k=>[k,Math.max(0,tg[k]/100*N-(act[k]||0))]));const sN=Object.values(need).reduce((a,x)=>a+x,0);
+  const put=Object.fromEntries(keys.map(k=>[k,sN>C?(sN?C*need[k]/sN:0):need[k]+(C-sN)*(tg[k]/(sumT||1))]));
+  const full=[...new Set([...keys,...Object.keys(act)])].map(k=>({k,d:(+tg[k]||0)/100*v-(act[k]||0)})).filter(x=>Math.abs(x.d)>=1000).sort((a,b)=>a.d-b.d);
+  box.innerHTML=`<h3 style="margin:18px 0 6px">Rééquilibrer</h3><label class="acts st">Prochain apport <input id="rebIn" type="number" step="10000" value="${C||''}" placeholder="ex. 200000" style="width:130px;min-height:36px"> F</label>
+  ${C?`<p class="st">Répartis ton apport ainsi pour te rapprocher des cibles sans rien vendre :</p><ul>${keys.filter(k=>put[k]>=500).sort((a,b)=>put[b]-put[a]).map(k=>`<li><b>${esc(alDim==='cls'?(CLS[k]?.l||k):k)}</b> : ${F(Math.round(put[k]/1000)*1000)}</li>`).join('')||'<li>Tout est déjà à la cible : place l\'apport selon les pourcentages.</li>'}</ul>`:'<p class="st">Indique ton prochain apport : l\'app te dit où le placer pour revenir vers tes cibles sans vendre.</p>'}
+  ${Math.abs(sumT-100)<0.5&&full.length?`<details><summary class="st">Rééquilibrage complet (avec ventes)</summary><ul>${full.map(x=>`<li>${x.d<0?'<span class="dn">Vendre</span>':'<span class="up">Acheter</span>'} ${F(Math.round(Math.abs(x.d)/1000)*1000)} de <b>${esc(alDim==='cls'?(CLS[x.k]?.l||x.k):x.k)}</b></li>`).join('')}</ul><p class="st">Pense aux frais (environ 1,5 % par sens chez FGI) : ne vends que si l'écart est vraiment grand.</p></details>`:''}`;
+  $('rebIn').onchange=e=>{rebC=+e.target.value||0;renderAlloc()}}
+
+// ---------- Bilan fiscal annuel ----------
+let FY=null;
+async function renderFiscal(){if(!$('fyBody'))return;const sel=$('fyY'),cy=new Date().getFullYear();if(!sel.options.length){for(let y=cy;y>=cy-4;y--)sel.add(new Option(y,y))}const y=+sel.value||cy;
+  const r=await sb.from('transactions').select('d,kind,symbol,name,amount,pnl,qty,price,fees').in('kind',['div','sell']).gte('d',y+'-01-01').lte('d',y+'-12-31').order('d');
+  const rows=(r.error?[]:r.data).filter(t=>t.d>=y+'-01-01'&&t.d<=y+'-12-31');
+  const isBond=t=>{const p=S.pos.find(x=>x.symbol&&t.symbol&&x.symbol.toUpperCase()===t.symbol.toUpperCase());return p?.cls==='obl'||/coupon|oblig|tpns|eos\.|^TP/i.test((t.name||'')+' '+(t.symbol||''))};
+  const by={};for(const t of rows.filter(t=>t.kind==='div')){const sym=t.symbol||matchSym(t.name||'')||'';const k=sym||t.name||'?';const bond=isBond(t);const rate=bond?0:irvmOf(sym);const net=+t.amount||0;const g=net/(1-rate);
+    const o=by[k]||={k,name:(Q[sym]?.name)||t.name||sym,bond,rate,net:0,gross:0,n:0};o.net+=net;o.gross+=g;o.n++}
+  const L=Object.values(by).sort((a,b)=>b.net-a.net),tn=L.reduce((a,x)=>a+x.net,0),tg=L.reduce((a,x)=>a+x.gross,0);
+  const sells=rows.filter(t=>t.kind==='sell'),pv=sells.reduce((a,t)=>a+(+t.pnl||0),0),gains=sells.reduce((a,t)=>a+Math.max(0,+t.pnl||0),0),loss=sells.reduce((a,t)=>a+Math.min(0,+t.pnl||0),0),nop=sells.filter(t=>t.pnl==null).length;
+  FY={y,L,sells,tn,tg,pv};
+  $('fyBody').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:22px;margin:8px 0 12px"><div><small class="st">Revenus bruts</small><br><b>${F(tg)}</b></div><div><small class="st">IRVM retenu (estimé)</small><br><b class="dn">${F(tg-tn)}</b></div><div><small class="st">Revenus nets encaissés</small><br><b class="up">${F(tn)}</b></div><div><small class="st">Plus-values réalisées</small><br><b class="${pv>=0?'up':'dn'}">${sgn(pv)}</b><small class="st" style="display:block">gains ${F(gains)} · pertes ${F(loss)}</small></div></div>
+  ${L.length?`<div class="scroll"><table class="stack"><thead><tr><th>Titre</th><th class="num">Paiements</th><th class="num">Brut</th><th class="num">IRVM</th><th class="num">Net</th></tr></thead><tbody>${L.map(x=>`<tr><td><b>${esc(x.k)}</b> <small>${esc(x.name||'')}</small></td><td class="num">${x.n}</td><td class="num">${F(x.gross)}</td><td class="num">${x.bond?'exonéré':nf.format(x.rate*100)+' % · '+F(x.gross-x.net)}</td><td class="num">${F(x.net)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="st">Aucun dividende enregistré en ${y}. Importe tes relevés (carte Performance de l'Accueil) pour remplir ce bilan.</p>`}
+  <p class="st">${sells.length} vente(s) en ${y}${nop?`, dont ${nop} sans plus-value calculée (ventes saisies avant le journal des ventes)`:''}.</p>`}
+$('fyY').onchange=renderFiscal;
+$('fyCsv').onclick=()=>{if(!FY)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',n=v=>String(Math.round(v));
+  const lines=[['Bilan fiscal '+FY.y],[],['Titre','Société','Paiements','Brut','Taux IRVM','IRVM','Net'],...FY.L.map(x=>[x.k,x.name,x.n,n(x.gross),x.bond?'exonéré':(x.rate*100)+' %',n(x.gross-x.net),n(x.net)]),['Total','','',n(FY.tg),'',n(FY.tg-FY.tn),n(FY.tn)],[],['Date','Vente','Quantité','Cours','Frais','Plus-value'],...FY.sells.map(t=>[t.d,t.symbol,t.qty,t.price,t.fees,t.pnl==null?'':n(+t.pnl)]),['Total plus-values','','','','',n(FY.pv)]];
+  const b=new Blob(['﻿'+lines.map(l=>l.map(q).join(';')).join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='bilan-fiscal-'+FY.y+'.csv';a.click()};
+
+// ---------- Liste de surveillance ----------
+function renderWatch(){const w=$('watchList');if(!w)return;const L=S.al.filter(a=>a.kind==='watch');
+  if(!L.length){w.innerHTML='<p class="st">Aucun titre surveillé pour l\'instant.</p>';return}
+  w.innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Titre</th><th class="num">Cours</th><th class="num">Prix visé</th><th class="num">Distance</th><th></th></tr></thead><tbody>`+L.map(a=>{const q=Q[a.symbol]||{},c=q.close,dist=c?(c/a.target-1)*100:null;const hit=a.triggered_at||(c!=null&&c<=a.target);
+    return `<tr><td><b>${esc(a.symbol)}</b> <small>${esc((q.name||'').slice(0,30))}</small>${a.note?`<small class="st" style="display:block">${esc(a.note)}</small>`:''}</td><td class="num">${c!=null?nf2.format(c):'—'}</td><td class="num">${nf2.format(a.target)}</td><td class="num ${hit?'up':''}">${hit?'<b>À ton prix ✓</b>':dist==null?'—':'encore −'+nf.format(dist)+' %'}</td><td class="acts">${a.triggered_at?`<button data-rearm="${esc(a.id)}">Réarmer</button>`:''}<button class="ghost" data-delal="${esc(a.id)}">Retirer</button></td></tr>`}).join('')+'</tbody></table></div>'}
+$('addWatch').onclick=()=>{const syms=Object.values(Q).filter(x=>x.market==='BRVM'&&x.symbol!=='BRVMC'&&x.symbol!=='BRVM30').sort((a,b)=>a.symbol<b.symbol?-1:1);
+  $('watchSym').innerHTML='<option value="">Choisir…</option>'+syms.map(q=>`<option value="${esc(q.symbol)}">${esc(q.symbol)} · ${esc((q.name||'').slice(0,30))}</option>`).join('');const f=$('fWatch');f.px.value='';f.note.value='';$('watchHint').textContent='';$('dlgWatch').showModal()};
+$('watchSym').onchange=e=>{const q=Q[e.target.value];$('watchHint').textContent=q&&q.close!=null?'Cours actuel : '+nf2.format(q.close)+' F CFA':''};
+$('cancelWatch').onclick=()=>$('dlgWatch').close();
+$('fWatch').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,sym=f.sym.value,px=+f.px.value,note=f.note.value.trim()||null;if(!sym||!px)return;$('dlgWatch').close();
+  const base={symbol:sym,dir:'below',target:px,kind:'watch'};let r=await sb.from('alerts').insert({...base,note}).select().single();
+  if(r.error&&/note/.test(r.error.message))r=await sb.from('alerts').insert(base).select().single();
+  if(r.error){toast(/kind/.test(r.error.message)?'Exécute d\'abord le fichier SQL v7':'Erreur : '+r.error.message);return}S.al.push(r.data);renderWatch();renderAlerts();toast(sym+' ajouté à ta liste')});
 const flowSigned=f=>f.kind==='dep'?+f.amount:-(+f.amount);
 const netFlows=(a,b)=>S.flows.filter(f=>f.d>a&&f.d<=b).reduce((x,f)=>x+flowSigned(f),0);
 function contribSeries(sn){if(!S.flows.length||sn.length<2)return null;const base=sn[0].v;return sn.map(p=>({d:p.d,v:base+netFlows(sn[0].d,p.d)}))}
@@ -1384,7 +1487,7 @@ function renderAlloc(){if(!$('alBody'))return;for(const b of document.querySelec
   const keys=[...new Set([...(alDim==='poc'?POCKETS:[]),...Object.keys(act),...Object.keys(tg)])].filter(k=>k!=='Sans poche'||act[k]);const sumT=Object.values(tg).reduce((a,x)=>a+(+x||0),0);
   $('alBody').innerHTML=`<div class="scroll"><table><thead><tr><th>${alDim==='poc'?'Poche':alDim==='cls'?'Classe':'Secteur'}</th><th class="num">Actuel</th><th class="num">Cible %</th><th class="num">Écart</th><th></th></tr></thead><tbody>`+keys.map(k=>{const a=(act[k]||0)/v*100,t=tg[k];const d=t!=null&&t!==''?a-t:null;const out=d!=null&&Math.abs(d)>band;
     return `<tr><td>${esc(k)}</td><td class="num">${nf.format(a)} %<small>${short(act[k]||0)} F</small></td><td class="num"><input data-tg="${esc(k)}" type="number" step="1" min="0" max="100" value="${t??''}" style="width:72px;min-height:36px;text-align:right"></td><td class="num ${out?(d>0?'dn':'up'):''}">${d==null?'—':(d>=0?'+':'')+nf.format(d)+' pts'}</td><td>${d==null?'':out?(d>0?'<b class="dn">Trop lourd</b><small>alléger ~'+short(d/100*v)+' F</small>':'<b class="up">Trop léger</b><small>renforcer ~'+short(-d/100*v)+' F</small>'):'<small class="st">dans la bande</small>'}</td></tr>`}).join('')+
-    `</tbody></table></div><div class="acts" style="margin-top:10px"><label class="acts st">Bande de tolérance ± <input id="alBand" type="number" step="1" value="${band}" style="width:64px;min-height:36px"> pts</label><button class="pri" id="alSave">Enregistrer les cibles</button><span class="st">Total des cibles : <b class="${Math.abs(sumT-100)<0.5||!sumT?'':'dn'}">${nf.format(sumT)} %</b></span></div><p class="st">Telegram te prévient (au plus une fois par semaine) quand une poche ou une classe sort de sa bande.</p>`}
+    `</tbody></table></div><div class="acts" style="margin-top:10px"><label class="acts st">Bande de tolérance ± <input id="alBand" type="number" step="1" value="${band}" style="width:64px;min-height:36px"> pts</label><button class="pri" id="alSave">Enregistrer les cibles</button><span class="st">Total des cibles : <b class="${Math.abs(sumT-100)<0.5||!sumT?'':'dn'}">${nf.format(sumT)} %</b></span></div><p class="st">Telegram te prévient (au plus une fois par semaine) quand une poche ou une classe sort de sa bande.</p><div id="rebBox"></div>`;renderReb(tg,act,v)}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-al2]');if(b){alDim=b.dataset.al2;renderAlloc();return}
   if(e.target.id==='alSave'){const T={...(S.cfg.targets||{})};const m={};for(const i of document.querySelectorAll('[data-tg]'))if(i.value!=='')m[i.dataset.tg]=+i.value;T[alDim]=m;T.band=+$('alBand').value||5;
     const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast(/targets/.test(r.error.message)?'Exécute d\'abord le fichier SQL v10':'Erreur : '+r.error.message);return}S.cfg=r.data;renderAlloc();toast('Cibles enregistrées')}});
@@ -1448,6 +1551,12 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 }
+
+// ---------- Application installable (PWA) ----------
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+{const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+  if(!standalone&&ios&&!localStorage.getItem('installTip')){const d=document.createElement('div');d.className='installTip';d.innerHTML='<span>📲 <b>Installe l\'app sur ton iPhone</b> : dans Safari, touche <b>Partager</b> (le carré avec la flèche) puis <b>« Sur l\'écran d\'accueil »</b>. Elle s\'ouvrira en plein écran, avec ton code PIN.</span><button class="ghost" aria-label="Fermer" style="min-height:0;padding:2px 8px">✕</button>';
+    d.querySelector('button').onclick=()=>{localStorage.setItem('installTip','1');d.remove()};setTimeout(()=>document.body.appendChild(d),4000)}}
 </script>
 </body>
 </html>

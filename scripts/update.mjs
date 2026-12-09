@@ -373,7 +373,7 @@ async function allocAlert(settings, det, tot) {
     if (ok) await upsert('meta', [{ k, v: today }], 'k');
   }
 }
-async function monthlyReport(tot) {
+async function monthlyReport(tot, settings = {}, det = {}) {
   const force = process.env.TEST_REPORT === 'true';
   if (!force && now.getUTCDate() > 5) return;
   const pm = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), ym = pm.toISOString().slice(0, 7);
@@ -400,6 +400,11 @@ async function monthlyReport(tot) {
     if (b && ser.length > 1) m += `\n📐 Performance (TWR) : <b>${pc((twr - 1) * 100)}</b>`;
     if (ie && ib) m += `\nBRVM Composite : ${pc((ie.close / ib.close - 1) * 100)}`;
     m += `\n\n💰 Revenus encaissés (dividendes, coupons) : <b>${fmt(Math.round(inc))} F</b>`;
+    const T = settings[uid]?.targets, dd = det[uid];
+    if (T && dd && tot[uid]) { const band = +T.band || 5, ls = [];
+      for (const [dim, lab] of [['poc', 'Poche'], ['cls', 'Classe']]) for (const [n, tg] of Object.entries(T[dim] || {})) { if (tg == null || tg === '') continue;
+        const a = (dd[dim]?.[n] || 0) / tot[uid] * 100, g = a - tg; ls.push(`${Math.abs(g) > band ? (g > 0 ? '🔺' : '🔻') : '✅'} ${lab} ${esc(dim === 'cls' ? (CLS_NM[n] || n) : n)} : ${fmt(Math.round(a * 10) / 10)} % / ${fmt(tg)} %` + (Math.abs(g) > band ? ` → ${g > 0 ? 'alléger' : 'renforcer'} ~${fmt(Math.round(Math.abs(g) / 100 * tot[uid] / 1000) * 1000)} F` : '')); }
+      if (ls.length) m += `\n\n⚖️ <b>Allocations (bande ± ${fmt(band)} pts)</b>\n` + ls.join('\n'); }
     m += `\n\nDétail : https://cedricaka1212.github.io/mon-patrimoine/#accueil`;
     sent = (await telegram(m)) || sent;
   }
@@ -446,6 +451,10 @@ async function main() {
         : `🎯 <b>${esc(a.symbol)}</b>${nm} approche de ton objectif\nCours : <b>${fmt(x.close)} ${unit}</b> · objectif ${fmt(Math.round(lv))} ${unit}. Prépare ta sortie.`);
       continue;
     }
+    if (a.kind === 'watch') {
+      await telegram(`👀 <b>${esc(a.symbol)}</b>${nm} est à ton prix d'entrée\nCours : <b>${fmt(x.close)} ${unit}</b> · prix visé ${fmt(a.target)} ${unit}` + (a.note ? `\nTa raison : ${esc(a.note)}` : '') + `\nVérifie les dernières publications avant d'acheter : https://cedricaka1212.github.io/mon-patrimoine/#alertes`);
+      continue;
+    }
     await telegram(a.kind === 'val'
       ? `📉 <b>${esc(a.symbol)}</b>${nm} passe SOUS ta valorisation\nCours : <b>${fmt(x.close)} ${unit}</b> · valeur estimée ${fmt(a.target)} ${unit}, soit une décote de ${fmt((1 - x.close / a.target) * 100)} %.\nVoir l'onglet Valorisation : https://cedricaka1212.github.io/mon-patrimoine/#valorisation`
       : `🔔 <b>${esc(a.symbol)}</b>${nm} ${a.dir === 'above' ? 'a dépassé' : 'est passé sous'} ${fmt(a.target)} ${unit}\nCours : <b>${fmt(x.close)} ${unit}</b>`);
@@ -488,7 +497,7 @@ async function main() {
   try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message + ' ' + (e.cause?.code || e.cause?.message || '')); }
 
   try { await allocAlert(settings, det, tot); } catch (e) { console.warn('Allocation : ' + e.message); }
-  try { await monthlyReport(tot); } catch (e) { console.warn('Rapport mensuel : ' + e.message); }
+  try { await monthlyReport(tot, settings, det); } catch (e) { console.warn('Rapport mensuel : ' + e.message); }
 
   if (errors.length) { await telegram('⚠️ Mise à jour des cours incomplète : ' + esc(errors.join(' | '))); process.exitCode = 1; }
 }
