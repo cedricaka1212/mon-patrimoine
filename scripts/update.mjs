@@ -43,6 +43,13 @@ async function brvm() {
     if (mm) { const v = num(mm[1]), va = num(mm[2]); rows.push({ symbol: 'BRVMC', d: today, name: 'BRVM Composite', volume: null, prev: null, open: null, close: v, var: va, cur: 'PTS', market: 'INDEX' }); console.log(`BRVM Composite : ${v} (${va} %)`); }
     else console.warn('Indice BRVM Composite non lu : ' + txt.slice(0, 160));
   } else console.warn('Indice BRVM Composite introuvable dans la page');
+  const i30 = html.search(/BRVM[\s-]*30\b/i);
+  if (i30 >= 0) {
+    const t30 = strip(html.slice(i30, i30 + 600)).replace(/\s+/g, ' ');
+    const m30 = t30.match(/BRVM[\s-]*30\s*(\d[\d\s\u00a0\u202f]*?,\d{2})\s*(-?\d+,\d{2})\s*%/i);
+    if (m30) { rows.push({ symbol: 'BRVM30', d: today, name: 'BRVM 30', volume: null, prev: null, open: null, close: num(m30[1]), var: num(m30[2]), cur: 'PTS', market: 'INDEX' }); console.log(`BRVM 30 : ${num(m30[1])}`); }
+    else console.warn('Indice BRVM 30 non lu : ' + t30.slice(0, 120));
+  }
   await upsert('quotes', rows, 'symbol,d');
   console.log(`BRVM : ${rows.length} cours enregistrés`);
   return rows;
@@ -393,21 +400,36 @@ async function main() {
 
   // Historique du patrimoine de chaque utilisateur
   const settings = Object.fromEntries((await rest('settings?select=*')).map(s => [s.user_id, s]));
-  const tot = {};
+  const tot = {}, det = {};
+  // échéancier des obligations (capital remboursé, dernier coupon) pour valoriser au nominal restant
+  const ech = await rest('dividends?select=symbol,notice,pay_date&notice=like.' + encodeURIComponent('échéance*')).catch(() => []);
+  const bondPx = p => { const ev = ech.filter(e => e.symbol === p.symbol && e.pay_date <= today); if (!ech.some(e => e.symbol === p.symbol)) return null;
+    let cap = 0, last = null; for (const e of ev) { const m = (e.notice || '').match(/capital ([\d\s\u202f\u00a0,]+)/); if (m) cap += num(m[1]); if (!last || e.pay_date > last) last = e.pay_date; }
+    const rm = (p.name || '').match(/(\d+[,.]\d+)\s*%/); const r = rm ? num(rm[1]) / 100 : 0; const rest = Math.max(0, 10000 - cap);
+    const raw = +(p.px ?? p.pru); const pc = raw > 200 ? raw / 100 : raw; const days = last ? (now - new Date(last)) / 864e5 : 0; return rest * pc / 100 + rest * r * days / 365; };
+  const accOf = p => p.account || ((p.symbol === 'CASH' || ['act', 'obl'].includes(p.cls)) ? 'FGI' : p.cls === 'fcp' ? 'FCP (sans compte)' : 'Sans compte');
   for (const p of positions) {
     const x = p.symbol && q[p.symbol.toUpperCase()];
-    const px = x?.close ?? p.px ?? p.pru; const cur = x ? x.cur : p.cur;
+    const bp = !x && p.cls === 'obl' && p.symbol ? bondPx(p) : null;
+    const px = x?.close ?? bp ?? p.px ?? p.pru; const cur = x ? x.cur : p.cur;
     const rate = cur === 'EUR' ? 655.957 : cur === 'USD' ? (+settings[p.user_id]?.usd || 600) : 1;
-    tot[p.user_id] = (tot[p.user_id] || 0) + (+p.qty) * (+px) * rate;
+    const v = (+p.qty) * (+px) * rate;
+    tot[p.user_id] = (tot[p.user_id] || 0) + v;
+    const d = det[p.user_id] ||= { acc: {}, cls: {}, poc: {}, libre: 0, bloque: 0 };
+    const cls = p.symbol === 'CASH' ? 'liq' : p.cls;
+    d.acc[accOf(p)] = (d.acc[accOf(p)] || 0) + v; d.cls[cls] = (d.cls[cls] || 0) + v; d.poc[p.pocket || 'Sans poche'] = (d.poc[p.pocket || 'Sans poche'] || 0) + v;
+    if (p.symbol === 'CASH') d.libre += v; if (p.cls === 'eng') d.bloque += v;
   }
+  for (const d of Object.values(det)) for (const k of ['acc', 'cls', 'poc']) for (const n in d[k]) d[k][n] = Math.round(d[k][n]);
   // Rendement du jour de la poche actions BRVM, pour le benchmark face au BRVM Composite
   const bq = Object.fromEntries(brvmRows.filter(r => r.market === 'BRVM').map(r => [r.symbol, r]));
   const rn = {}, rd = {};
   for (const p of positions) { const x = p.symbol && bq[p.symbol.toUpperCase()]; if (!x || !x.prev) continue;
     rn[p.user_id] = (rn[p.user_id] || 0) + (+p.qty) * (x.close - x.prev); rd[p.user_id] = (rd[p.user_id] || 0) + (+p.qty) * x.prev; }
-  const snaps = Object.entries(tot).map(([user_id, v]) => ({ user_id, d: today, v, ret: rd[user_id] ? rn[user_id] / rd[user_id] * 100 : null }));
-  await upsert('snapshots', snaps.filter(x => x.ret != null), 'user_id,d');
-  await upsert('snapshots', snaps.filter(x => x.ret == null).map(({ ret, ...x }) => x), 'user_id,d');
+  const snaps = Object.entries(tot).map(([user_id, v]) => ({ user_id, d: today, v, ret: rd[user_id] ? rn[user_id] / rd[user_id] * 100 : null, detail: det[user_id] || null }));
+  const putSnaps = async rows => { try { await upsert('snapshots', rows, 'user_id,d'); } catch (e) { if (!/detail/.test(e.message)) throw e; await upsert('snapshots', rows.map(({ detail, ...x }) => x), 'user_id,d'); } };
+  await putSnaps(snaps.filter(x => x.ret != null));
+  await putSnaps(snaps.filter(x => x.ret == null).map(({ ret, ...x }) => x));
 
   // Résumé de la séance envoyé sur Telegram, une fois par séance
   try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message + ' ' + (e.cause?.code || e.cause?.message || '')); }
