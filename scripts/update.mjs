@@ -250,8 +250,8 @@ async function fundamentals(bq) {
     const dt = new Date(now.getTime() - k * 864e5); if ([0, 6].includes(dt.getUTCDay())) continue;
     const iso = dt.toISOString().slice(0, 10); if (boc.d && iso <= boc.d) break;
     const url = `${BASE}/sites/default/files/boc_${iso.replace(/-/g, '')}.pdf`;
-    try { const r = await fetch(url, { method: 'HEAD', headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } });
-      if (r.ok && /pdf/i.test(r.headers.get('content-type') || '')) { boc = { url, d: iso, title: `Bulletin Officiel de la Cote du ${dt.getUTCDate()} ${MOISF[dt.getUTCMonth()]} ${dt.getUTCFullYear()}` }; console.log('BOC trouvé hors liste : ' + url); break; } } catch (e) {}
+    try { const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } });
+      if (r.ok && /pdf/i.test(r.headers.get('content-type') || '')) { r.body?.cancel?.(); boc = { url, d: iso, title: `Bulletin Officiel de la Cote du ${dt.getUTCDate()} ${MOISF[dt.getUTCMonth()]} ${dt.getUTCFullYear()}` }; console.log('BOC trouvé hors liste : ' + url); break; } } catch (e) {}
   }
   { const f = 'docs/data/fundamentals.json'; if (existsSync(f) && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch' && !(now.getUTCHours() >= 15 && now.getUTCHours() < 18)) { try { if (JSON.parse(readFileSync(f, 'utf8')).boc?.url === boc.url) { console.log('BOC déjà à jour : ' + boc.title); return; } } catch (e) {} } }
   const buf = Buffer.from(await (await fetch(boc.url, { headers: { 'User-Agent': 'Mozilla/5.0 (patrimoine-perso)' } })).arrayBuffer());
