@@ -106,6 +106,26 @@ try {
   ok(await E(() => { const P = { zmin: 1000, zmax: 1100, alert: 1050, inv: 950, obj: 1300 }; return watchStatus(P, 1200).st === 'wait' && Math.round(watchStatus(P, 1210).gap) === 10 && watchStatus(P, 1080).st === 'zone' && watchStatus(P, 1080).gap === 0 && watchStatus(P, 940).st === 'inv' && watchStatus(P, 1300, true).st === 'obj' && watchStatus(P, 1300).st === 'wait' && watchStatus({ ...P, action: 'Vendre 6 titres' }, 1300).st === 'obj' && watchStatus({ alert: 500 }, 480).st === 'zone'; }), 'watchlist : statuts et écart à la zone');
   ok(await E(() => watchStatus({ zmin: 1000, zmax: 1000, alert: 1020 }, 1010).st === 'alert'), 'watchlist : seuil d\'alerte hors zone');
   ok(await E(async () => { const n0 = S.al.filter(a => a.symbol === 'AAAC' && a.kind === 'watch').length; await wlSave(parseWatchCsv('ticker,nom,zone_achat_max\nAAAC,Fond,1000\nAAAC,Spéculatif,1100')); await wlSave(parseWatchCsv('ticker,nom,zone_achat_max\nAAAC,Fond,990')); const L = S.al.filter(a => a.symbol === 'AAAC' && a.kind === 'watch'); return L.length === n0 + 2 && L.find(a => a.plan.name === 'Fond').plan.zmax === 990; }), 'watchlist : deux lignes pour un même titre, mise à jour sans doublon');
+  // Verdict technique (moteur docs/ta-engine.js, séries fictives)
+  const TE = require(path.join(docs, 'ta-engine.js'));
+  const schema = JSON.parse(fs.readFileSync(path.join(root, 'spec/verdict-technique.schema.json'), 'utf8'));
+  const tday = i => new Date(Date.UTC(2026, 0, 1) + i * 864e5).toISOString().slice(0, 10);
+  const mkB = (f, n = 300) => { const b = []; let pc = null; for (let i = 0; i < n; i++) { const c = Math.round(f(i)); b.push({ t: tday(i), o: pc ?? c, c, v: 1000 + (i % 7) * 100 }); pc = c; } return b; };
+  const upB = mkB(i => 1000 * Math.pow(1.003, i) * (1 + 0.03 * Math.sin(i / 3)));
+  const vU = TE.analyze(upB, { symbol: 'AAAC' });
+  ok(vU.signal === 'MOMENTUM_ACHAT' && vU.verdict.code === 'acheter' && vU.invalidation_price > 0 && vU.invalidation_price < vU.close, 'verdict : tendance haussière saine = Momentum Achat, « Acheter », invalidation sous le cours');
+  ok(schema.required.every(k => k in vU) && schema.properties.signal.enum.includes(vU.signal) && vU.confidence_score >= 0 && vU.confidence_score <= 100 && vU.reason && vU.invalidation_rule, 'verdict : sortie conforme au schéma JSON (champs obligatoires)');
+  ok(TE.analyze(upB, { held: true }).verdict.code === 'conserver', 'verdict : titre détenu en tendance = « Conserver »');
+  ok(TE.analyze(mkB(() => 1000).map(b => ({ ...b, v: 0 }))).causes.includes('illiquide'), 'verdict : marché sans volume = Ne pas acheter (illiquide)');
+  ok(TE.analyze(upB.slice(0, 30)).causes.includes('historique'), 'verdict : historique trop court = Ne pas acheter');
+  const crash = [...upB.slice(0, 280), ...Array.from({ length: 20 }, (_, j) => ({ t: tday(280 + j), c: Math.round(upB[279].c * (1 - 0.02 * (j + 1))), v: 1500 }))];
+  const vC = TE.analyze(crash, { held: true }); ok(vC.signal === 'INVALIDATION_NE_PAS_ACHETER' && vC.verdict.code === 'alleger', 'verdict : chute sous ses supports, titre détenu = « Alléger » (' + vC.causes.join(',') + ')');
+  ok(TE.analyze(upB, { plan: { inv: upB[299].c + 50 } }).causes.includes('invalidation_watchlist'), 'verdict : clôture sous l\'invalidation de la watchlist = Ne pas acheter');
+  const noisy = mkB(i => 1000 * Math.pow(1.002, i) * (1 + 0.01 * Math.sin(i / 3)) + (i % 2 ? 3 : -3)), flips = TE.evaluate(noisy, 'J').history.length;
+  ok(flips <= 2, 'verdict : anti-clignotement, ' + flips + ' changement(s) d\'état sur 80 séances bruitées');
+  ok(TE.weekly(upB).length === 44 && TE.analyze(upB.map(b => ({ ...b, o: null, v: null }))).warnings.some(w => /Volumes non disponibles/.test(w)), 'verdict : semaines agrégées et volumes manquants signalés');
+  const vUi = await E(() => { TA.res = techVerdict('AAAC', window.__BARS__ || []); renderTaVerdict(); return document.getElementById('taVerdict').textContent; });
+  ok(/Verdict technique/.test(vUi) && /Ce qui l'annule/.test(vUi), 'verdict affiché dans l\'onglet Analyse technique');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 } catch (e) { console.log('✗ ' + e.message); fail++; }
 await b.close(); srv.close();
