@@ -626,7 +626,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <h2 class="full">Compte espèces</h2>
   <p class="full">Solde actuel : <b id="cashBal">—</b></p>
   <label class="full">Compte<input name="acc" list="accList" value="FGI"></label>
-  <label>Opération<select name="op"><option value="dep">Dépôt (versement)</option><option value="wd">Retrait</option><option value="set">Corriger le solde</option></select></label>
+  <label>Opération<select name="op"><option value="dep">Dépôt (versement)</option><option value="wd">Retrait</option><option value="set">Corriger le solde</option><option value="recv">Vente en attente de règlement (à recevoir)</option></select></label>
   <label>Montant (F CFA)<input name="amt" type="number" step="any" required></label>
   <label class="full">Date<input name="d" type="date"></label>
   <label class="full st" id="blkRow" hidden style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="blkIn" checked style="width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--acc)"><span>Ce solde inclut <b id="blkAmt"></b> de cash bloqué (ordres en cours, souscriptions), comme sur l'écran de ta SGI. L'app le retire, pour ne pas le compter deux fois.</span></label>
@@ -1109,7 +1109,7 @@ const isBizDay=d=>{const x=new Date(d+'T12:00');return x.getDay()%6!==0&&!holida
 const addBiz=(d,n)=>{const x=new Date(d+'T12:00');while(n>0){x.setDate(x.getDate()+1);const k=x.toISOString().slice(0,10);if(isBizDay(k))n--}return x.toISOString().slice(0,10)};
 const isRecv=p=>/^RECV:/.test(p.symbol||'');
 async function addRecv(amount,acc,sym,d,vd){const due=vd||addBiz(d,2);if(due<=today()){await cashAdd(amount,null,acc);return}
-  const row=chk(await sb.from('positions').insert({name:`Vente ${sym} à recevoir le ${fdate(due)}`,symbol:'RECV:'+due,cls:'eng',qty:amount,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(row)}
+  const row=chk(await sb.from('positions').insert({name:`Vente${sym?' '+sym:''} à recevoir le ${fdate(due)}`,symbol:'RECV:'+due,cls:'eng',qty:amount,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(row)}
 async function settleRecv(){let n=0;for(const p of S.pos.filter(isRecv)){if(p.symbol.slice(5)>today())continue;
   const r=await sb.from('positions').delete().eq('id',p.id).select();if(r.error)continue;S.pos=S.pos.filter(x=>x.id!==p.id);if(r.data&&r.data.length){await cashAdd(+p.qty,null,accOf(p));n++}}
   if(n){await snapshot();render();toast(n+' vente(s) réglée(s) : montant passé en liquidités')}}
@@ -1400,14 +1400,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(b
 const cashPos=(acc='FGI')=>S.pos.find(p=>isCash(p)&&accOf(p)===acc);
 // Cash bloqué rattaché à un compte (hors ventes à recevoir). Sans compte précisé, il est supposé chez FGI.
 const blkOf=acc=>S.pos.filter(p=>p.cls==='eng'&&!isRecv(p)&&(p.account?p.account===acc:/^FGI/i.test(acc||''))).reduce((a,p)=>a+val(p),0);
-function blkUi(){const f=$('fCash'),b=f.op.value==='set'?blkOf(f.acc.value.trim()||'FGI'):0;$('blkRow').hidden=!b;$('blkAmt').textContent=F(b)}
+function blkUi(){const f=$('fCash');(f.d.closest('label').firstChild.textContent=f.op.value==='recv'?'Date de valeur (règlement)':'Date');const b=f.op.value==='set'?blkOf(f.acc.value.trim()||'FGI'):0;$('blkRow').hidden=!b;$('blkAmt').textContent=F(b)}
 async function cashAdd(delta,setTo,acc='FGI'){let c=cashPos(acc);
   if(!c){c=chk(await sb.from('positions').insert({name:acc==='FGI'?'Compte espèces FGI':acc,symbol:'CASH',cls:'liq',qty:0,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(c)}
   const q=setTo!=null?setTo:(+c.qty||0)+delta;const row=chk(await sb.from('positions').update({qty:q,pru:1,px:1}).eq('id',c.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
 $('cashBtn').onclick=$('tCashT').onclick=()=>{$('fCash').d.value=today();$('fCash').acc.value='FGI';const c=cashPos();$('cashBal').textContent=F(c?+c.qty:0);$('fCash').amt.value='';$('fCash').op.value='dep';blkUi();$('dlgCash').showModal()};
 $('cancelCash').onclick=()=>$('dlgCash').close();$('fCash').op.addEventListener('change',blkUi);$('fCash').acc.addEventListener('input',blkUi);
 $('fCash').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,a=+f.amt.value||0;$('dlgCash').close();
-  const acc=f.acc.value.trim()||'FGI';const bk=f.op.value==='set'&&f.blkIn.checked?blkOf(acc):0;if(bk)toast('Cash bloqué de '+F(bk)+' retiré du solde saisi');if(a>0&&['dep','wd'].includes(f.op.value))await addFlow(f.op.value,a,f.d.value||today(),acc);await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a-bk:null,acc);await snapshot();render();toast(acc+' : '+F(+cashPos(acc).qty))});
+  const acc=f.acc.value.trim()||'FGI';if(f.op.value==='recv'){const vd=f.d.value&&f.d.value>today()?f.d.value:addBiz(today(),2);await addRecv(a,acc,'',today(),vd);await snapshot();render();toast(F(a)+' à recevoir le '+fdate(vd));return}const bk=f.op.value==='set'&&f.blkIn.checked?blkOf(acc):0;if(bk)toast('Cash bloqué de '+F(bk)+' retiré du solde saisi');if(a>0&&['dep','wd'].includes(f.op.value))await addFlow(f.op.value,a,f.d.value||today(),acc);await cashAdd(f.op.value==='dep'?a:f.op.value==='wd'?-a:0,f.op.value==='set'?a-bk:null,acc);await snapshot();render();toast(acc+' : '+F(+cashPos(acc).qty))});
 
 
 // ---------- Comptes et épargne de sécurité ----------

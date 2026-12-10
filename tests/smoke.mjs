@@ -31,6 +31,9 @@ try {
   const r2 = await E(async () => { const rv = S.pos.find(isRecv); rv.symbol = 'RECV:2000-01-03'; window.__DB.positions.find(x => x.id === rv.id).symbol = rv.symbol; const c0 = +cashPos('FGI').qty; await settleRecv(); return { d: +cashPos('FGI').qty - c0, left: S.pos.some(isRecv) }; });
   ok(r2.d === 12000 && !r2.left, 'à J+2, le montant passe en cash libre une seule fois');
   ok(await E(() => { const p = { symbol: 'RECV:2099-01-01', cls: 'eng' }; return sectorOf(p).startsWith('À recevoir'); }), 'vente en règlement affichée « À recevoir », pas en cash bloqué');
+  const rv = await E(async () => { const f = document.getElementById('fCash'); document.getElementById('cashBtn').click(); f.op.value = 'recv'; f.op.dispatchEvent(new Event('change')); f.acc.value = 'FGI'; f.amt.value = '5000'; f.d.value = '2099-01-05';
+    const c0 = +cashPos('FGI').qty; f.requestSubmit(); await new Promise(r => setTimeout(r, 400)); const r = S.pos.find(p => p.symbol === 'RECV:2099-01-05'); return { ok: !!r && +r.qty === 5000, same: +cashPos('FGI').qty === c0 }; });
+  ok(rv.ok && rv.same, 'saisie manuelle d\'une vente « à recevoir » avec sa date de valeur');
   // Cash bloqué : pas de double comptage
   ok(await E(() => blkOf('FGI')) === 200000, 'cash bloqué FGI identifié (200 000 F)');
   // Obligations
