@@ -427,6 +427,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
     <div class="chips hm-rng" id="hmRng"></div>
     <p class="st" id="hmSplit" style="margin:0 0 4px"></p><p class="st" style="margin:0 0 6px"><span class="sw" style="background:var(--acc)"></span>Patrimoine <span class="sw" style="background:var(--olive);margin-left:10px"></span>Apports cumulés (versements − retraits)</p><div class="fig" id="hmFig" style="min-height:230px"><svg id="hmSvg" role="img" aria-label="Évolution du patrimoine net"></svg><div class="hm-tip" id="hmTip" hidden></div></div>
   </div>
+  <div class="hcard" id="volCard"><div class="top"><h2>Gros volumes</h2><span class="st" id="volDate"></span></div><div id="volBody" style="margin-top:10px"><p class="st">Chargement…</p></div></div>
   <div class="hcard" id="planCard"><div class="top"><h2>Mon plan du mois</h2></div><div id="planBody" style="margin-top:10px"></div></div>
   <div class="hcard" id="objCard"><div class="top"><h2>Mon objectif</h2></div><div id="objBody" style="margin-top:10px"></div></div>
   <div class="acts" style="margin:0 0 12px"><button class="pri" id="pfQuick">📋 Mettre à jour depuis FGI (coller ma page)</button></div>
@@ -1474,7 +1475,26 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-so]');if(b
 // ---------- Signaux BRVM (calculés par le robot, fichier data/signals.json) ----------
 let SIGD=null,SIGC=null,sigLv='all';
 const LVL={ALERTE:['Alerte','vd-l'],RADAR:['Radar','vd-c'],SILENCIEUX:['Silencieux','vd-a']};
-async function loadSig(){try{const [a,b]=await Promise.all([fetch('data/signals.json',{cache:'no-cache'}),fetch('data/signaux-config.json',{cache:'no-cache'})]);if(!a.ok)throw 0;SIGD=await a.json();SIGC=b.ok?await b.json():null}catch(e){SIGD=null}renderSig()}
+async function loadSig(){try{const [a,b]=await Promise.all([fetch('data/signals.json',{cache:'no-cache'}),fetch('data/signaux-config.json',{cache:'no-cache'})]);if(!a.ok)throw 0;SIGD=await a.json();SIGC=b.ok?await b.json():null}catch(e){SIGD=null}renderSig();try{renderVol()}catch(e){}}
+// ---------- Gros volumes (data/signals.json → volumes, calculé par le robot) ----------
+let volN=6;
+function renderVol(){const box=$('volBody');if(!box)return;const V=SIGD?.volumes;if(!V?.length){box.innerHTML='<p class="st">Les volumes arrivent après le prochain BOC lu par le robot.</p>';return}
+  const T=S.cfg.targets||{},x=+T.volx||3,scope=T.vol_scope||'all',mine=new Set([...S.pos.filter(p=>+p.qty>0).map(p=>p.symbol),...S.al.filter(a=>a.kind==='watch').map(a=>a.symbol)]);
+  const v=V[V.length-1],hit=v.items.filter(a=>a.vx>=x).map(a=>({...a,m:mine.has(a.symbol)})).sort((a,b)=>(b.m-a.m)||(b.vx-a.vx)),show=scope==='mine'?hit.filter(a=>a.m):hit;
+  $('volDate').textContent='Séance du '+new Date(v.d+'T12:00').toLocaleDateString('fr-FR');
+  const recent=V.slice(0,-1).reverse().flatMap(d=>d.items.filter(a=>a.vx>=x&&mine.has(a.symbol)).map(a=>({...a,d:d.d}))).slice(0,4);
+  const row=a=>`<li style="margin:4px 0"><b>${esc(a.symbol)}</b>${a.m?' <span class="up" title="détenu ou surveillé">★</span>':''} <span class="st">${esc(a.name||'')}</span><br><b>${String(a.vx).replace('.',',')}×</b> sa moyenne · ${fmtN(a.volume)} titres (moyenne ${fmtN(a.avg)}) · <span class="${a.var>0?'up':a.var<0?'dn':''}">${a.var>0?'+':''}${String(a.var??0).replace('.',',')} %</span>${a.d?` <span class="st">le ${new Date(a.d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</span>`:''}</li>`;
+  box.innerHTML=`<p class="st" style="margin:0 0 6px">Titres qui ont échangé au moins <b>${x} fois</b> leur volume moyen des 20 dernières séances. ★ = un titre que tu détiens ou surveilles.</p>
+   ${show.length?`<ul style="margin:0;padding-left:18px">${show.slice(0,volN).map(row).join('')}</ul>${show.length>volN?`<button class="ghost" id="volMore">Voir les ${show.length-volN} autres</button>`:''}`:`<p>Rien d'inhabituel sur cette séance${scope==='mine'?' pour tes titres':''}.</p>`}
+   ${recent.length?`<p class="st" style="margin:10px 0 2px">Tes titres, séances précédentes :</p><ul style="margin:0;padding-left:18px">${recent.map(row).join('')}</ul>`:''}
+   <p class="st" style="margin:8px 0">Un gros volume signale qu'un acteur achète ou vend beaucoup. Il ne dit pas dans quel sens ça va continuer : regarde si le cours confirme avant d'agir.</p>
+   <div class="acts"><label class="st">Seuil <select id="volX" style="min-height:36px">${[2,3,4,5,10].map(n=>`<option value="${n}"${n===x?' selected':''}>${n}× la moyenne</option>`).join('')}</select></label>
+   <label class="st">Telegram <select id="volScope" style="min-height:36px"><option value="all"${scope==='all'&&!T.vol_off?' selected':''}>mes titres + le reste de la cote</option><option value="mine"${scope==='mine'&&!T.vol_off?' selected':''}>seulement mes titres</option><option value="off"${T.vol_off?' selected':''}>pas d'alerte</option></select></label></div>`}
+const fmtN=n=>Math.round(+n||0).toLocaleString('fr-FR');
+document.addEventListener('click',e=>{if(e.target.id==='volMore'){volN=99;renderVol()}});
+document.addEventListener('change',async e=>{if(e.target.id!=='volX'&&e.target.id!=='volScope')return;const T={...(S.cfg.targets||{})};
+  if(e.target.id==='volX')T.volx=+e.target.value;else{if(e.target.value==='off')T.vol_off=true;else{delete T.vol_off;T.vol_scope=e.target.value}}
+  await saveTargets(T);renderVol();toast('Réglage des gros volumes enregistré')});
 function renderSig(){if(!$('sigToday'))return;if(!SIGD){$('sigToday').innerHTML='<p class="st">Les signaux arrivent après le prochain passage du robot (dès qu\'un nouveau BOC est en ligne).</p>';return}
   const D=SIGD.derniere,fd=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR');
   $('sigDate').textContent=`Séance du ${fd(D.date)} · Composite ${D.composite==null?'n.d.':pct(D.composite)} · ${SIGD.seances} séances en historique`;
@@ -1623,7 +1643,7 @@ function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
     kp('Liquidités libres',F(cash).replace(' F CFA',' F'),'bloquées : '+short(S.pos.filter(p=>p.cls==='eng'&&!isRecv(p)).reduce((a,p)=>a+val(p),0))+' F (souscriptions, ordres)'+(S.pos.some(isRecv)?' · à recevoir : '+short(S.pos.filter(isRecv).reduce((a,p)=>a+val(p),0))+' F (ventes en règlement)':''),cash<0?'dn':'')+
     kp('Exposition banques',nf.format(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0)/(v||1)*100)+' %',short(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0))+' F en direct, hors FCP','','#accueil')+
     (bp?kp('Face au BRVM Composite',(bp.p-bp.i>=0?'+':'')+nf2.format(bp.p-bp.i)+' pts',`moi ${pct(bp.p)} · indice ${pct(bp.i)}`,bp.p-bp.i>=0?'up':'dn'):kp('Positions suivies',String(S.pos.filter(p=>!isCash(p)).length),'hors liquidités'));
-  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}try{renderObj()}catch(e){}try{renderPlan()}catch(e){}
+  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}try{renderObj()}catch(e){}try{renderPlan()}catch(e){}try{renderVol()}catch(e){}
   const neg=S.pos.filter(p=>isCash(p)&&+p.qty<0);$('hmWarn').innerHTML=neg.map(p=>`<p class="hit" style="margin:0 0 10px">⚠️ Solde espèces négatif sur <b>${esc(accOf(p))}</b> (${F(+p.qty)}) : un achat a sans doute été enregistré sans le versement correspondant. Corrige le solde avec le bouton « Solde » dans Mes comptes.</p>`).join('');
   // répartition
   const ent=hmSeg==='acc'?accounts().map((a,i)=>[a.name,a.v,PAL[i%PAL.length]]):Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,x])=>[(CLS[k]||CLS.aut).l,x,(CLS[k]||CLS.aut).c]);
@@ -2267,7 +2287,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

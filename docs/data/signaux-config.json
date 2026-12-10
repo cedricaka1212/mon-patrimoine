@@ -21,6 +21,7 @@
   "controles": { "ecart_valeur_max_pct": 15, "actions_min": 45, "cours_precedent_ecarts_max": 3 },
   "reussite": { "horizon": 5, "hausse_min_pct": 2 },
   "journal_seances": 60,
+  "gros_volumes": { "seances": 20, "x_min": 2, "valeur_min_fcfa": 500000, "_aide": "Volumes calculés pour l'app (à partir de 2x la moyenne). Le seuil d'alerte Telegram se règle dans l'app (carte Gros volumes), 3x par défaut." },
   "telegram": { "radar_score_min": 4, "_aide": "Les radars de score 3 restent visibles dans l'onglet Signaux mais ne sont pas envoyés (sur un an de BOC ils ne font pas mieux que le hasard). Mettre 3 pour tout recevoir." },
   "alias_emetteurs": { "ECOBANK TG": "ETIT", "ETI TG": "ETIT", "ECOBANK TRANSNATIONAL": "ETIT" },
   "infos_manuelles": [

@@ -56,6 +56,38 @@ async function probe(d, variants) {
   return null;
 }
 
+// Gros volumes : titres qui échangent nettement plus que leur moyenne des N séances précédentes (données de marché seulement).
+function volumesFor(all, cfg, nDays = 10) {
+  const N = cfg.gros_volumes?.seances || 20, xmin = cfg.gros_volumes?.x_min || 2, vmin = cfg.gros_volumes?.valeur_min_fcfa ?? 500000, out = [];
+  for (let i = Math.max(1, all.length - nDays); i < all.length; i++) {
+    const day = all[i], items = [];
+    for (const a of day.actions || []) {
+      if (a.suspended || !(a.volume > 0) || (a.value || 0) < vmin) continue;
+      const h = []; for (let k = i - 1; k >= 0 && h.length < N; k--) { const x = (all[k].actions || []).find(z => z.symbol === a.symbol); if (x && !x.suspended) h.push(x.volume || 0); }
+      if (h.length < 5) continue;
+      const avg = h.reduce((s, v) => s + v, 0) / h.length; if (!(avg > 0)) continue;
+      const vx = a.volume / avg; if (vx < xmin) continue;
+      items.push({ symbol: a.symbol, name: a.name, volume: a.volume, avg: Math.round(avg), vx: +vx.toFixed(1), var: a.var, close: a.close, value: a.value });
+    }
+    items.sort((x, y) => y.vx - x.vx); out.push({ d: day.date, items });
+  }
+  return out;
+}
+async function volumeAlert(v, etat) {
+  if (!v || etat.vol_envoyes?.includes(v.d)) return;
+  let x = 3, scope = 'all', mine = new Set();
+  try { const st = await rest('settings?select=targets&limit=5'); const T = st.find(r => r.targets?.volx || r.targets?.vol_scope)?.targets || {}; x = +T.volx || 3; scope = T.vol_scope || 'all'; if (T.vol_off) return; } catch (e) { console.warn('Réglages gros volumes : ' + e.message); }
+  try { for (const p of await rest('positions?select=symbol&qty=gt.0')) mine.add(p.symbol); for (const a of await rest('alerts?select=symbol&kind=eq.watch')) mine.add(a.symbol); } catch (e) { console.warn('Titres suivis : ' + e.message); }
+  const hit = v.items.filter(a => a.vx >= x), my = hit.filter(a => mine.has(a.symbol)), oth = hit.filter(a => !mine.has(a.symbol)).slice(0, 5);
+  if (!my.length && (scope === 'mine' || !oth.length)) { console.log(`Gros volumes : rien au-dessus de ${x}x le ${v.d}`); etat.vol_envoyes = [...(etat.vol_envoyes || []), v.d]; return; }
+  const ln = a => `• <b>${a.symbol}</b> ${a.name ? '(' + a.name + ') ' : ''}: ${a.volume.toLocaleString('fr-FR')} titres, <b>${String(a.vx).replace('.', ',')}x</b> sa moyenne · cours ${a.var >= 0 ? '+' : ''}${String(a.var ?? 0).replace('.', ',')} %`;
+  let t = `📊 <b>Gros volumes · séance du ${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</b>\n(au moins ${x} fois la moyenne des 20 dernières séances)`;
+  if (my.length) t += `\n\n<b>Tes titres et ta liste de surveillance</b>\n` + my.map(ln).join('\n');
+  if (scope !== 'mine' && oth.length) t += `\n\n<b>Ailleurs sur la cote</b>\n` + oth.map(ln).join('\n');
+  t += `\n\nUn gros volume montre qu'un acteur achète ou vend beaucoup : regarde si le cours confirme avant d'agir.\nhttps://cedricaka1212.github.io/mon-patrimoine/#signaux`;
+  if (await telegram(t)) etat.vol_envoyes = [...(etat.vol_envoyes || []), v.d];
+}
+
 async function main() {
   mkdirSync(DIR, { recursive: true });
   const stored = () => readdirSync(DIR).filter(f => /^\d{4}-\d\d-\d\d\.json$/.test(f)).map(f => f.slice(0, 10)).sort();
@@ -110,7 +142,7 @@ async function main() {
   const keep = all.slice(-cfg.journal_seances).map(x => x.date);
   const last = all[all.length - 1];
   const out = { updated: new Date().toISOString(), seances: all.length, premiere: since, derniere: { date: last.date, composite: last.composite, qc: last.qc, url: last.url },
-    stats: st, signals: sigs.filter(s => s.d >= keep[0]).map(({ i, ...s }) => s), config_hash: JSON.stringify(cfg), etat };
+    stats: st, signals: sigs.filter(s => s.d >= keep[0]).map(({ i, ...s }) => s), volumes: volumesFor(all, cfg), config_hash: JSON.stringify(cfg), etat };
 
   // Telegram : uniquement pour la dernière séance, si elle est récente
   const fresh = done.filter(x => x.d === last.date || !x.ok).filter(x => (now - new Date(x.d)) / 864e5 <= 4);
@@ -128,6 +160,8 @@ async function main() {
     if ((wd === 5 && !etat.semaines.includes(monday)) || (TEST && wd === 5)) { if (await telegram(weekMessage(sigs, st, monday, last.date, cfg))) etat.semaines.push(monday); }
     if (ok && !TEST) etat.envoyes.push(last.date);
   }
+  { const lv = out.volumes[out.volumes.length - 1]; if (lv && lv.d === last.date && ((lastDone && (now - new Date(last.date)) / 864e5 <= 4) || TEST)) { if (TEST) etat.vol_envoyes = (etat.vol_envoyes || []).filter(d => d !== lv.d); await volumeAlert(lv, etat); } }
+  etat.vol_envoyes = (etat.vol_envoyes || []).slice(-30);
   etat.envoyes = etat.envoyes.slice(-30); etat.illisibles = etat.illisibles.slice(-30); etat.semaines = etat.semaines.slice(-10);
   writeFileSync(SIG, JSON.stringify(out));
   console.log(`Signaux : ${out.signals.length} sur ${keep.length} séances (${all.length} séances en historique)`, JSON.stringify(st));
