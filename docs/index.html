@@ -558,6 +558,11 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <p class="st">Le robot vérifie vos alertes après chaque séance BRVM et toutes les 3 heures pour la crypto, puis vous écrit sur Telegram.</p>
   <div class="box" style="margin-bottom:20px"><div class="top"><h2>Liste de surveillance</h2><button class="pri" id="addWatch">Ajouter un titre</button></div>
   <p class="st">Les titres que tu veux acheter, avec ton prix d'entrée visé. Telegram te prévient dès que le cours passe à ton prix ou en dessous.</p><div id="watchList"></div></div>
+  <div class="box" style="margin-bottom:20px"><div class="top"><h2>Alerte rendement du dividende</h2></div>
+  <p class="st">Quand un cours baisse, le rendement du dividende monte (dividende ÷ cours). Fixe ton rendement visé : Telegram te prévient dès qu'un titre l'atteint, avec le cours d'achat correspondant.</p>
+  <div class="acts" style="margin:8px 0"><label class="st">Rendement visé <input id="yldMin" type="number" step="0.1" min="0" max="30" placeholder="ex. 6,9" style="width:90px;min-height:36px"> %</label>
+   <label class="st">Pour <select id="yldScope" style="min-height:36px"><option value="all">toute la cote (mes titres marqués ★)</option><option value="mine">mes titres et ma liste de surveillance</option><option value="off">aucun (alerte coupée)</option></select></label><button class="pri" id="yldSave">Enregistrer</button></div>
+  <div id="yldList"></div></div>
   <h2 style="margin-top:8px">Mes autres alertes</h2>
   <div id="alerts"></div>
 </div></section></div>
@@ -1033,7 +1038,7 @@ async function openHist(sym){histSym=sym;const q=Q[sym]||{};$('hT').textContent=
 $('closeHist').onclick=()=>{$('dlgHist').close();histSym=null};
 $('hAlert').onclick=()=>{const s=histSym;$('dlgHist').close();histSym=null;openAl(s)};
 
-function renderAlerts(){renderWatch();const w=$('alerts');const AL=S.al.filter(a=>a.kind!=='watch');if(!AL.length){w.innerHTML='<p class="st">Aucune alerte pour l\'instant.</p>';return}
+function renderAlerts(){renderWatch();try{renderYld()}catch(e){}const w=$('alerts');const AL=S.al.filter(a=>a.kind!=='watch');if(!AL.length){w.innerHTML='<p class="st">Aucune alerte pour l\'instant.</p>';return}
   w.innerHTML=[...AL].sort((a,b)=>(b.triggered_at?1:0)-(a.triggered_at?1:0)).map(a=>{const q=Q[a.symbol]||{},u=unit(q.cur||'XOF');
     return `<div class="alert${a.triggered_at?' hit':''}"><span><b>${esc(a.symbol)}</b> ${a.kind==='plan_stop'?'proche de l\'invalidation (alerte à '+nf2.format(a.target)+'&nbsp;'+esc(u)+')':a.kind==='plan_tgt'?'proche de l\'objectif (alerte à '+nf2.format(a.target)+'&nbsp;'+esc(u)+')':a.kind==='val'?'sous sa valorisation ('+nf2.format(a.target)+'&nbsp;'+esc(u)+')':(a.dir==='above'?'au-dessus de':'en dessous de')+' '+nf2.format(a.target)+'&nbsp;'+esc(u)}<small class="st" style="display:block">${a.triggered_at?'Déclenchée le '+esc(new Date(a.triggered_at).toLocaleDateString('fr-FR'))+' à '+nf2.format(a.triggered_px)+' '+esc(u):'En attente · cours actuel '+(q.close!=null?nf2.format(q.close)+' '+esc(u):'inconnu')}</small></span><span class="acts">${a.triggered_at?`<button data-rearm="${esc(a.id)}">Réarmer</button>`:''}<button class="ghost" data-delal="${esc(a.id)}">Supprimer</button></span></div>`}).join('')}
 
@@ -1286,7 +1291,7 @@ const MANUAL={BBGC:{eps:544,div:300.5,src:'Résultat net 2025 de 27,2 Mds F pour
   ETIT:{eps:10,div:0.9,src:'Estimation : bénéfice avant impôt 2025 de 801 M$, dividende de 0,16 cent $ par action (≈ 0,9 F)'}};
 function enrichFund(){for(const[sec,l]of Object.entries(SECTOR_OF))for(const k of l.split(' '))if(FUND.stocks[k]&&!FUND.stocks[k].sector)FUND.stocks[k].sector=sec;
   for(const[k,m]of Object.entries(MANUAL)){const f=FUND.stocks[k]||(FUND.stocks[k]={});if(!(f.per>0)&&!(f.div>0)){f.eps=m.eps;f.div=m.div;f.manual=m.src}}}
-async function loadFund(){try{const r=await fetch('data/fundamentals.json',{cache:'no-cache'});if(!r.ok)throw 0;FUND=await r.json();enrichFund()}catch(e){FUND=null;$('valList').innerHTML='<p class="st">Les ratios arrivent après le prochain passage du robot.</p>';return}
+async function loadFund(){try{const r=await fetch('data/fundamentals.json',{cache:'no-cache'});if(!r.ok)throw 0;FUND=await r.json();enrichFund();try{renderYld()}catch(e){}}catch(e){FUND=null;$('valList').innerHTML='<p class="st">Les ratios arrivent après le prochain passage du robot.</p>';return}
   renderSel();$('valSrc').innerHTML=FUND.boc&&/^https:\/\//.test(FUND.boc.url)?`Source : <a href="${esc(FUND.boc.url)}" target="_blank" rel="noopener">${esc(FUND.boc.title)}</a>`:'';renderVal()}
 const median=a=>{const b=[...a].sort((x,y)=>x-y);const n=b.length;return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):null};
 const P=id=>(+$(id).value||0)/100;
@@ -1476,6 +1481,23 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-so]');if(b
 let SIGD=null,SIGC=null,sigLv='all';
 const LVL={ALERTE:['Alerte','vd-l'],RADAR:['Radar','vd-c'],SILENCIEUX:['Silencieux','vd-a']};
 async function loadSig(){try{const [a,b]=await Promise.all([fetch('data/signals.json',{cache:'no-cache'}),fetch('data/signaux-config.json',{cache:'no-cache'})]);if(!a.ok)throw 0;SIGD=await a.json();SIGC=b.ok?await b.json():null}catch(e){SIGD=null}renderSig();try{renderVol()}catch(e){}}
+// ---------- Alerte rendement du dividende (settings.targets.yld, robot : yieldAlerts) ----------
+function yldDiv(sym){const a=(typeof DIVS!=='undefined'?DIVS:[]).filter(d=>d.symbol===sym&&d.ex_date>=today()&&!/échéance/i.test(d.notice||'')&&+d.amount>0);if(a.length)return{dv:Math.max(...a.map(d=>+d.amount)),ann:true};const f=FUND?.stocks?.[sym]?.div;return f>0?{dv:+f,ann:false}:null}
+function renderYld(){const box=$('yldList');if(!box)return;const Y=(S.cfg.targets||{}).yld||{},min=+Y.min||0,per=Y.per||{};
+  if(document.activeElement!==$('yldMin'))$('yldMin').value=Y.min??'';$('yldScope').value=Y.off?'off':(Y.scope||'all');
+  const mine=new Set([...S.pos.filter(p=>+p.qty>0&&p.symbol&&Q[p.symbol.toUpperCase()]).map(p=>p.symbol.toUpperCase()),...S.al.filter(a=>a.kind==='watch').map(a=>a.symbol)]);
+  let syms=[...new Set([...mine,...Object.keys(per)])];
+  if(!Y.off&&Y.scope!=='mine'&&min)syms=[...new Set([...syms,...Object.keys(Q).filter(k=>{const d=yldDiv(k),c=+Q[k]?.close;return d&&c>0&&Q[k].cur==='XOF'&&d.dv/c*100>=min-1})])];
+  const rows=syms.map(k=>{const q=Q[k],d=yldDiv(k),c=+q?.close;if(!d||!(c>0))return null;const y=d.dv/c*100,t=per[k]!=null?+per[k]:min;return{k,nm:q.name||'',c,dv:d.dv,ann:d.ann,y,t,ent:t?Math.floor(d.dv/(t/100)):null,m:mine.has(k)}}).filter(Boolean).sort((a,b)=>(b.t?b.y/b.t:0)-(a.t?a.y/a.t:0)||b.y-a.y);
+  if(!rows.length){box.innerHTML='<p class="st">Aucun titre avec dividende connu pour l\'instant (les dividendes viennent du BOC et du calendrier).</p>';return}
+  box.innerHTML=`<div class="scroll"><table><thead><tr><th>Titre</th><th class="num">Rendement</th><th class="num">Cible %</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${esc(r.k)}</b>${r.m?' <span class="up">★</span>':''}<br><small class="st">cours ${F(r.c)} · dividende ${F(r.dv)}${r.ann?' annoncé':''}</small>${r.ent?`<br><small>Achat pour ta cible : <b>≤ ${F(r.ent)}</b>${r.c>r.ent?` <span class="st">(−${((1-r.ent/r.c)*100).toFixed(1).replace('.',',')} %)</span>`:''}</small>`:''}</td>
+   <td class="num"><b class="${r.t&&r.y>=r.t?'up':''}">${r.y.toFixed(2).replace('.',',')} %</b>${r.t&&r.y>=r.t?'<br><small class="up">cible atteinte</small>':''}</td>
+   <td class="num"><input type="number" step="0.1" min="0" data-yper="${esc(r.k)}" value="${per[r.k]??''}" placeholder="${min||''}" style="width:70px;min-height:34px"></td>
+</tr>`).join('')}</tbody></table></div>
+   <p class="st">Rendement = dividende net du dernier versement (ou dividende annoncé) ÷ cours du jour. Une cible propre à un titre (colonne Cible) remplace ta cible générale et s'applique même si l'alerte ne couvre que tes titres. ★ = détenu ou surveillé.</p>`}
+const saveYld=async Y=>{const T={...(S.cfg.targets||{})};T.yld=Y;await saveTargets(T);renderYld()};
+$('yldSave').onclick=async()=>{const v=$('yldScope').value,Y={...((S.cfg.targets||{}).yld||{})};Y.min=+String($('yldMin').value).replace(',','.')||null;if(v==='off')Y.off=true;else{delete Y.off;Y.scope=v}await saveYld(Y);toast(Y.off?'Alerte rendement coupée':Y.min?`Alerte à ${String(Y.min).replace('.',',')} % enregistrée`:'Enregistré')};
+document.addEventListener('change',async e=>{const k=e.target.dataset?.yper;if(k==null)return;const Y={...((S.cfg.targets||{}).yld||{})},per={...(Y.per||{})};const v=String(e.target.value).replace(',','.');if(v==='')delete per[k];else per[k]=+v;Y.per=per;await saveYld(Y);toast('Cible de '+k+' enregistrée')});
 // ---------- Gros volumes (data/signals.json → volumes, calculé par le robot) ----------
 let volN=6;
 function renderVol(){const box=$('volBody');if(!box)return;const V=SIGD?.volumes;if(!V?.length){box.innerHTML='<p class="st">Les volumes arrivent après le prochain BOC lu par le robot.</p>';return}
@@ -1643,7 +1665,7 @@ function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
     kp('Liquidités libres',F(cash).replace(' F CFA',' F'),'bloquées : '+short(S.pos.filter(p=>p.cls==='eng'&&!isRecv(p)).reduce((a,p)=>a+val(p),0))+' F (souscriptions, ordres)'+(S.pos.some(isRecv)?' · à recevoir : '+short(S.pos.filter(isRecv).reduce((a,p)=>a+val(p),0))+' F (ventes en règlement)':''),cash<0?'dn':'')+
     kp('Exposition banques',nf.format(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0)/(v||1)*100)+' %',short(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0))+' F en direct, hors FCP','','#accueil')+
     (bp?kp('Face au BRVM Composite',(bp.p-bp.i>=0?'+':'')+nf2.format(bp.p-bp.i)+' pts',`moi ${pct(bp.p)} · indice ${pct(bp.i)}`,bp.p-bp.i>=0?'up':'dn'):kp('Positions suivies',String(S.pos.filter(p=>!isCash(p)).length),'hors liquidités'));
-  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}try{renderObj()}catch(e){}try{renderPlan()}catch(e){}try{renderVol()}catch(e){}
+  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}try{renderObj()}catch(e){}try{renderPlan()}catch(e){}try{renderVol()}catch(e){}try{renderYld()}catch(e){}
   const neg=S.pos.filter(p=>isCash(p)&&+p.qty<0);$('hmWarn').innerHTML=neg.map(p=>`<p class="hit" style="margin:0 0 10px">⚠️ Solde espèces négatif sur <b>${esc(accOf(p))}</b> (${F(+p.qty)}) : un achat a sans doute été enregistré sans le versement correspondant. Corrige le solde avec le bouton « Solde » dans Mes comptes.</p>`).join('');
   // répartition
   const ent=hmSeg==='acc'?accounts().map((a,i)=>[a.name,a.v,PAL[i%PAL.length]]):Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,x])=>[(CLS[k]||CLS.aut).l,x,(CLS[k]||CLS.aut).c]);
@@ -2287,7 +2309,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

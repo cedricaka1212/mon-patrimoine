@@ -441,6 +441,32 @@ async function subReminders(settings) {
   }
 }
 
+// Alerte de rendement du dividende : quand une baisse du cours fait passer dividende ÷ cours au-dessus de la cible.
+// Réglage dans l'app : settings.targets.yld = { min, scope: 'all'|'mine', per: { SYM: % }, off }. État (franchissement) : meta yld_state.
+async function yieldAlerts(settings, q, positions) {
+  const f = 'docs/data/fundamentals.json'; if (!existsSync(f)) return;
+  const fund = JSON.parse(readFileSync(f, 'utf8')).stocks || {};
+  const ann = {}; for (const r of await rest(`dividends?select=symbol,amount,ex_date,notice&symbol=not.is.null&ex_date=gte.${today}`).catch(() => []))
+    if (!/échéance/i.test(r.notice || '') && +r.amount > 0) ann[r.symbol] = Math.max(ann[r.symbol] || 0, +r.amount);
+  const state = JSON.parse((await getMeta('yld_state')) || '{}'); let changed = false; const lines = [];
+  for (const [uid, st] of Object.entries(settings)) {
+    const Y = st.targets?.yld; if (!Y || Y.off || (!(+Y.min > 0) && !Object.keys(Y.per || {}).length)) continue;
+    const mine = new Set(positions.filter(p => p.user_id === uid && +p.qty > 0 && p.symbol).map(p => p.symbol.toUpperCase()));
+    for (const a of await rest(`alerts?select=symbol&kind=eq.watch&user_id=eq.${uid}`).catch(() => [])) mine.add(a.symbol);
+    for (const [sym, x] of Object.entries(q)) {
+      const per = Y.per?.[sym], tgt = per != null ? +per : (Y.scope === 'mine' && !mine.has(sym) ? null : +Y.min || null);
+      if (!tgt || !(x.close > 0) || x.cur !== 'XOF') continue;
+      const dv = ann[sym] || fund[sym]?.div; if (!(dv > 0)) continue;
+      const y = dv / x.close * 100, k = uid.slice(0, 8) + ':' + sym;
+      if (y >= tgt && !state[k]) { state[k] = today; changed = true;
+        lines.push(`• <b>${esc(sym)}</b>${x.name ? ' (' + esc(x.name) + ')' : ''}${mine.has(sym) ? ' ★' : ''} : <b>${fmt(Math.round(y * 100) / 100)} %</b> (ta cible ${fmt(tgt)} %)\n   cours ${fmt(x.close)} F · dividende ${fmt(dv)} F ${ann[sym] ? 'annoncé' : 'net du dernier versement'} · rendement atteint tant que le cours reste ≤ <b>${fmt(Math.floor(dv / (tgt / 100)))} F</b>`); }
+      else if (state[k] && y < tgt - 0.3) { delete state[k]; changed = true; }
+    }
+  }
+  if (lines.length && await telegram(`💰 <b>Rendement du dividende atteint</b>\nCes titres atteignent ton rendement visé :\n${lines.sort((a, b) => b.includes(' ★') - a.includes(' ★')).slice(0, 10).join('\n')}${lines.length > 10 ? `\n… et ${lines.length - 10} autres, à voir dans l'app` : ''}\n\nVérifie que le dividende tient (résultats, note de solidité dans la fiche titre) avant d'acheter.\nhttps://cedricaka1212.github.io/mon-patrimoine/#alertes`)) {}
+  else if (lines.length) return; // envoi raté : on réessaiera au prochain passage
+  if (changed) await upsert('meta', [{ k: 'yld_state', v: JSON.stringify(state) }], 'k');
+}
 async function planReminder(settings, det, tot) {
   for (const [uid, st] of Object.entries(settings)) {
     const T = st.targets, P = T?.plan; if (!P?.amount || !tot[uid] || !det[uid]) continue;
@@ -653,6 +679,7 @@ async function main() {
   try { await sessionRecap(brvmRows, positions, tot); } catch (e) { console.warn('Résumé de séance : ' + e.message + ' ' + (e.cause?.code || e.cause?.message || '')); }
 
   try { await allocAlert(settings, det, tot); } catch (e) { console.warn('Allocation : ' + e.message); }
+  try { await yieldAlerts(settings, q, positions); } catch (e) { console.warn('Rendement dividende : ' + e.message); }
   try { await planReminder(settings, det, tot); } catch (e) { console.warn('Plan mensuel : ' + e.message); }
   try { await subReminders(settings); } catch (e) { console.warn('Rappel abonnement : ' + e.message); }
   try { await monthlyReport(tot, settings, det); } catch (e) { console.warn('Rapport mensuel : ' + e.message); }
