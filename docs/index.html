@@ -678,6 +678,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
 <dialog id="dlgRel"><form class="f" id="fRel"><h2 class="full" id="relT">Relevé</h2>
   <p class="full st" id="relMsg"></p><div class="full scroll" id="relRows" style="max-height:55vh;overflow:auto"></div>
   <label class="full"><span><input type="checkbox" id="relDiv" style="width:auto;min-height:0" checked> Enregistrer aussi les dividendes encaissés (revenus passifs)</span></label>
+  <label class="full" id="relCashRow" hidden><span><input type="checkbox" id="relCash" style="width:auto;min-height:0"> Ajuster aussi le compte espèces avec ces mouvements : achats, ventes, versements (coche seulement si ton solde dans l'app ne les inclut pas encore)</span></label>
   <p class="full st">Les soldes espèces ne sont pas modifiés : ton solde actuel est déjà juste, on ajoute seulement l'historique des versements pour calculer ta vraie performance.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelRel">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
 <div id="printRep"></div>
@@ -1107,7 +1108,7 @@ function holidays(y){const iso=t=>new Date(t).toISOString().slice(0,10),E=easter
 const isBizDay=d=>{const x=new Date(d+'T12:00');return x.getDay()%6!==0&&!holidays(+d.slice(0,4)).has(d)};
 const addBiz=(d,n)=>{const x=new Date(d+'T12:00');while(n>0){x.setDate(x.getDate()+1);const k=x.toISOString().slice(0,10);if(isBizDay(k))n--}return x.toISOString().slice(0,10)};
 const isRecv=p=>/^RECV:/.test(p.symbol||'');
-async function addRecv(amount,acc,sym,d){const due=addBiz(d,2);if(due<=today()){await cashAdd(amount,null,acc);return}
+async function addRecv(amount,acc,sym,d,vd){const due=vd||addBiz(d,2);if(due<=today()){await cashAdd(amount,null,acc);return}
   const row=chk(await sb.from('positions').insert({name:`Vente ${sym} à recevoir le ${fdate(due)}`,symbol:'RECV:'+due,cls:'eng',qty:amount,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(row)}
 async function settleRecv(){let n=0;for(const p of S.pos.filter(isRecv)){if(p.symbol.slice(5)>today())continue;
   const r=await sb.from('positions').delete().eq('id',p.id).select();if(r.error)continue;S.pos=S.pos.filter(x=>x.id!==p.id);if(r.data&&r.data.length){await cashAdd(+p.qty,null,accOf(p));n++}}
@@ -1120,7 +1121,7 @@ async function applyTx(r){r={...r,account:matchAcc(r.account)};const q=Q[r.symbo
   else if(r.kind==='sell'){const sq=Math.min(r.qty,qty);upd.qty=qty-sq;pnl=sq*r.price-r.fees-sq*pru;upd.realized=(+p.realized||0)+pnl;amount=r.qty*r.price-r.fees}
   else{amount=r.amount??(r.qty*r.price-r.fees);upd.div=(+p.div||0)+amount}
   const row=chk(await sb.from('positions').update(upd).eq('id',p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);
-  if($('txCash').checked&&amount){if(r.kind==='sell'){await addRecv(amount,accOf(p),r.symbol,r.d)}else await cashAdd(amount,null,accOf(p));const c1=cashPos(accOf(p));if(c1&&+c1.qty<0)toast('Attention : solde espèces '+accOf(p)+' négatif ('+F(+c1.qty)+'). Enregistre le versement correspondant.')}
+  if($('txCash').checked&&amount){if(r.kind==='sell'){await addRecv(amount,accOf(p),r.symbol,r.d,r.vd)}else await cashAdd(amount,null,accOf(p));const c1=cashPos(accOf(p));if(c1&&+c1.qty<0)toast('Attention : solde espèces '+accOf(p)+' négatif ('+F(+c1.qty)+'). Enregistre le versement correspondant.')}
   const base={position_id:p.id,kind:r.kind,d:r.d,symbol:r.symbol,name:p.name,qty:r.qty,price:r.price,fees:r.fees,amount,note:r.order?'Ordre '+r.order:null};
   let tr=await sb.from('transactions').insert({...base,pnl,reason:r.reason||null}).select().single();if(tr.error&&/pnl|reason/.test(tr.error.message))tr=await sb.from('transactions').insert(base).select().single();TX.unshift(chk(tr))}
 
@@ -1753,6 +1754,18 @@ function parseReleve(text){const out=[];
     else if(/^DIVIDENDES?|^COUPON|^INT[ÉE]R[ÊE]TS/i.test(lib)){const nm=lib.replace(/^DIVIDENDES?\s+|^COUPONS?\s+/i,'').replace(/\s+EXO\s+\d{4}$|\s+\d{4}$/i,'').trim();out.push({t:'div',d,amount,lib,name:nm})}}
   return out}
 let relDraft=[];
+// Page « Mouvements financiers » de la bourse en ligne FGI : texte copié de la page (Propriété / Valeur) ou lignes
+// « 02/01/2026 Achat de 10 ABCD 12 000 », « 02/01/2026 Vente de 5 ABCD 6 000 valeur 06/01/2026 en attente » (exemples fictifs)
+function parseMvt(text){const t=text.replace(/\u00a0|\u202f/g,' ');const lines=[];
+  const B=/Date d.op[ée]ration\s*(\d\d\/\d\d\/\d{4})\s*Date de valeur\s*(\d\d\/\d\d\/\d{4})\s*Libell[ée]\s*([\s\S]+?)\s*D[ée]bit\s*([\d ]+?)\s*Cr[ée]dit\s*([\d ]+?)\s*Mode R[èe]glement\s*([\s\S]*?)\s*Etat\s*(Valid[ée]|En Attente|[A-Za-zéè ]+?)(?=\s*Date d.op|\s*$)/gi;
+  let m,blocks=0;while((m=B.exec(t))){blocks++;const db=+m[4].replace(/ /g,''),cr=+m[5].replace(/ /g,''),amt=db||cr;lines.push(`${m[1]} ${m[3].replace(/\s+/g,' ').trim()} ${nf.format(amt).replace(/\u202f|\u00a0/g,' ')}${m[2]!==m[1]?' valeur '+m[2]:''}${/attente/i.test(m[7])?' en attente':''}${db&&!cr?' débit':''}`)}
+  const src=blocks?lines:t.split('\n');const out=[];
+  for(const l0 of src){const l=l0.replace(/\s+/g,' ').trim();
+    const tm=l.match(/^(\d\d)\/(\d\d)\/(\d{4}) (Achat|Vente) de ([\d ]+?) ([A-Z][A-Z0-9.\-]*) ((?:\d{1,3})(?: \d{3})*)(?: valeur (\d\d)\/(\d\d)\/(\d{4}))?( en attente)?(?: débit)?$/i);
+    if(tm){out.push({t:/achat/i.test(tm[4])?'buy':'sell',d:`${tm[3]}-${tm[2]}-${tm[1]}`,qty:+tm[5].replace(/ /g,''),symbol:tm[6].toUpperCase(),amount:+tm[7].replace(/ /g,''),vd:tm[8]?`${tm[10]}-${tm[9]}-${tm[8]}`:null,pending:!!tm[11],lib:l});continue}
+    const l2=l.replace(/ valeur \d\d\/\d\d\/\d{4}| en attente| débit/gi,'');if(/ débit$/i.test(l)&&/^\d\d\/\d\d\/\d{4} Versement/i.test(l2))continue;
+    out.push(...parseReleve(l2))}
+  return out}
 $('relImp').onclick=()=>$('relFile').click();
 let xlsxP=null;const loadXlsx=()=>xlsxP||(xlsxP=new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=ko;document.head.appendChild(sc)}));
 // Relevé Excel (format BOA Capital : Date Imputation, Libelle, Débit, Crédit, Nature)
@@ -1805,26 +1818,31 @@ $('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
   acc=matchAcc('FGI');try{REL_CHK=parseFgiPortfolio(text)}catch(err){REL_CHK=null}}await showRel(rows,acc)});
 async function showRel(rows,acc){REL_ACC=acc;const fk=new Set(S.flows.map(x=>x.kind+'|'+x.d+'|'+Math.round(+x.amount)));
   let dv=[];{const r=await sb.from('transactions').select('d,amount').eq('kind','div');dv=r.error?[]:r.data}const dk=new Set(dv.map(x=>x.d+'|'+Math.round(+x.amount)));
-  rows=rows.map(r=>({...r,acc,dup:r.t==='div'?dk.has(r.d+'|'+r.amount):fk.has(r.t+'|'+r.d+'|'+r.amount)}));relDraft=rows;
+  const near=(a,b)=>Math.abs(new Date(a)-new Date(b))<=3*864e5,tdup=r=>TX.some(x=>x.kind===r.t&&(x.symbol||'').toUpperCase()===r.symbol&&+x.qty===r.qty&&near(x.d,r.d));
+  rows=rows.map(r=>({...r,acc,dup:['buy','sell'].includes(r.t)?tdup(r):r.t==='div'?dk.has(r.d+'|'+r.amount):fk.has(r.t+'|'+r.d+'|'+r.amount)}));relDraft=rows;$('relCashRow').hidden=!rows.some(r=>['buy','sell'].includes(r.t));$('relCash').checked=false;
   const n=k=>rows.filter(r=>r.t===k),sum=k=>n(k).reduce((a,r)=>a+r.amount,0),nd=rows.filter(r=>r.dup).length;
   $('relT').textContent='Relevé '+acc+' : '+rows.length+' mouvement(s)';
-  $('relMsg').innerHTML=`${n('dep').length} versements (${F(sum('dep'))}), ${n('wd').length} retraits (${F(sum('wd'))}), ${n('div').length} dividendes (${F(sum('div'))}). Les achats et ventes ne sont pas repris ici.`+(nd?` <b>${nd}</b> ligne(s) déjà enregistrée(s) sont décochées.`:'')+(rows.some(r=>r.intl)?' Les virements entre tes propres comptes (ex. Djamo → BOA) sont décochés : ce n\'est pas de l\'argent neuf. Coche-les seulement si tu ne suis pas le compte d\'origine dans l\'app.':'');
-  const KR={dep:'Versement',wd:'Retrait',div:'Dividende'};
-  $('relRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Date</th><th>Type</th><th>Libellé</th><th class="num">Montant</th></tr></thead><tbody>`+rows.map((r,i)=>`<tr><td><input type="checkbox" data-rel="${i}" style="width:auto;min-height:0"${r.dup||r.intl?'':' checked'}></td><td>${esc(new Date(r.d+'T12:00').toLocaleDateString('fr-FR'))}</td><td class="${r.t==='wd'?'dn':'up'}">${r.intl?'Transfert interne':KR[r.t]}</td><td><small>${esc(r.t==='div'?r.name:r.lib.replace(/\s*:\s*\S+$/,''))}</small></td><td class="num">${F(r.amount)}</td></tr>`).join('')+'</tbody></table>';
+  $('relMsg').innerHTML=`${n('dep').length} versements (${F(sum('dep'))}), ${n('wd').length} retraits (${F(sum('wd'))}), ${n('div').length} dividendes (${F(sum('div'))}). ${n('buy').length+n('sell').length?` ${n('buy').length} achat(s) et ${n('sell').length} vente(s) : le cours est estimé à partir du montant net et de tes frais (${nf2.format(feeOf(acc)*100)} %). Une opération déjà présente dans ton journal est décochée.`:' Les achats et ventes ne sont pas repris ici.'}`+(nd?` <b>${nd}</b> ligne(s) déjà enregistrée(s) sont décochées.`:'')+(rows.some(r=>r.intl)?' Les virements entre tes propres comptes (ex. Djamo → BOA) sont décochés : ce n\'est pas de l\'argent neuf. Coche-les seulement si tu ne suis pas le compte d\'origine dans l\'app.':'');
+  const KR={dep:'Versement',wd:'Retrait',div:'Dividende',buy:'Achat',sell:'Vente'};
+  $('relRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Date</th><th>Type</th><th>Libellé</th><th class="num">Montant</th></tr></thead><tbody>`+rows.map((r,i)=>`<tr><td><input type="checkbox" data-rel="${i}" style="width:auto;min-height:0"${r.dup||r.intl?'':' checked'}></td><td>${esc(new Date(r.d+'T12:00').toLocaleDateString('fr-FR'))}</td><td class="${['wd','buy'].includes(r.t)?'dn':'up'}">${r.intl?'Transfert interne':KR[r.t]}</td><td><small>${esc(['buy','sell'].includes(r.t)?r.qty+' '+r.symbol+(r.pending?' · en attente, réglée le '+fdate(r.vd||addBiz(r.d,2)):''):r.t==='div'?r.name:r.lib.replace(/\s*:\s*\S+$/,''))}</small></td><td class="num">${F(r.amount)}</td></tr>`).join('')+'</tbody></table>';
   $('relRows').insertAdjacentHTML('beforebegin','');{const old=document.querySelector('#fRel .relchk');if(old)old.remove();const h=relCheckHtml(acc);if(h)$('relRows').insertAdjacentHTML('beforebegin',h)}
   $('dlgRel').showModal()}
 // Coller une liste (ex. relevés Daba en captures d'écran) : « 28/03/2025 Versement 99 000 »
 $('relPaste').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='';$('dlgPaste').showModal()};$('cancelPaste').onclick=()=>$('dlgPaste').close();
 $('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];REL_SUB=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
-  const rows=parseReleve(t);if(!rows.length){toast('Aucune ligne reconnue. Format : 28/03/2025 Versement 99 000');return}await showRel(rows,acc)});
+  const rows=parseMvt(t);if(!rows.length){toast('Aucune ligne reconnue. Format : 28/03/2025 Versement 99 000');return}await showRel(rows,acc)});
 $('cancelRel').onclick=()=>$('dlgRel').close();
 $('fRel').addEventListener('submit',async e=>{e.preventDefault();await custRecon(REL_ACC).catch(err=>console.warn(err));await subRecon(REL_ACC).catch(err=>console.warn(err));const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
-  const fl=pick.filter(r=>r.t!=='div'),dv=$('relDiv').checked?pick.filter(r=>r.t==='div'):[];let nf_=0,nd_=0;
+  const tr=pick.filter(r=>['buy','sell'].includes(r.t)).sort((a,b)=>a.d<b.d?-1:1);let nt_=0;
+  if(tr.length){const fee=feeOf(REL_ACC);const rows=tr.map(r=>{const price=Math.round(r.amount/(r.qty*(r.t==='buy'?1+fee:1-fee))*100)/100;return{kind:r.t,d:r.d,symbol:Q[r.symbol]?r.symbol:(matchSym(r.symbol)||r.symbol),qty:r.qty,price,fees:Math.max(0,Math.round(Math.abs(r.amount-r.qty*price))),amount:null,account:REL_ACC,vd:r.vd,order:'Mouvement '+r.d+' '+r.symbol+' '+r.qty}});
+    const bad=sellOverflow(rows);if(bad){toast(bad);return}const keep=$('txCash').checked;$('txCash').checked=$('relCash').checked;
+    try{for(const r of rows){await applyTx(r);nt_++}}catch(err){console.warn(err)}$('txCash').checked=keep;await snapshot();render()}
+  const fl=pick.filter(r=>['dep','wd'].includes(r.t)),dv=$('relDiv').checked?pick.filter(r=>r.t==='div'):[];let nf_=0,nd_=0;
   if(fl.length){const r=await sb.from('flows').insert(fl.map(x=>({kind:x.t,amount:x.amount,d:x.d,account:x.acc,note:'Relevé '+x.acc}))).select();
-    if(r.error){toast(/flows/.test(r.error.message)?'Exécute d\'abord le fichier SQL v9':'Erreur : '+r.error.message);return}S.flows.push(...r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1);nf_=r.data.length}
+    if(r.error){toast(/flows/.test(r.error.message)?'Exécute d\'abord le fichier SQL v9':'Erreur : '+r.error.message);return}S.flows.push(...r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1);nf_=r.data.length;if(!$('relCashRow').hidden&&$('relCash').checked){for(const x of fl)await cashAdd(x.t==='dep'?x.amount:-x.amount,null,x.acc);await snapshot();render()}}
   if(dv.length){const r=await sb.from('transactions').insert(dv.map(x=>({kind:'div',d:x.d,symbol:matchSym(x.name)||null,name:x.name,qty:0,price:0,fees:0,amount:x.amount,note:'Relevé FGI'}))).select();
     if(r.error)toast('Dividendes non enregistrés : '+r.error.message);else{TX.push(...r.data);TX.sort((a,b)=>a.d<b.d?1:-1);nd_=r.data.length}}
-  toast(`${nf_} versement(s)/retrait(s) et ${nd_} dividende(s) enregistrés`);renderPerf();renderFlows();renderTx();try{renderIncome()}catch(err){}renderHome()});
+  toast(`${nf_} versement(s)/retrait(s), ${nd_} dividende(s)${nt_?` et ${nt_} achat(s)/vente(s)`:''} enregistrés`);renderPerf();renderFlows();renderTx();try{renderIncome()}catch(err){}renderHome()});
 // ---------- Simulateur obligations / bons du Trésor ----------
 const addM=(d,m)=>{const x=new Date(d+'T12:00');const day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+m);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x.toISOString().slice(0,10)};
 function renderSim(){const f=$('fSim');if(!f)return;if(!f.d.value)f.d.value=today();const bat=f.t.value==='bat';

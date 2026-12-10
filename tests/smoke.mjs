@@ -82,6 +82,10 @@ try {
     const u = S.cfg.targets.subs.Test; return { n: S.flows.length - f0, renew: u.renew, until: u.until }; });
   ok(so.n === 1 && !so.renew && so.until === '2027-05-05', 'renouvellement auto désactivé : un seul paiement, fin le 05/05/2027');
   ok(sb.yr > 0 && sb.fee === 0, 'abonnement visible ; frais de transaction Daba à 0');
+  // Page « Mouvements financiers » FGI (texte copié, montants fictifs)
+  const mv = await E(() => { const page = "Propriété Valeur\nDate d'opération\n10/12/2026\nDate de valeur\n14/12/2026\nLibellé\nVente de 10 AAAC\nDébit\n0\nCrédit\n11 832\nMode Règlement\nVirement\nEtat\nEn Attente\nDate d'opération\n10/12/2026\nDate de valeur\n10/12/2026\nLibellé\nVersement 123 / PayTouch : 999888777\nDébit\n0\nCrédit\n50 000\nMode Règlement\nPayTouch\nEtat\nValidé\nDate d'opération\n09/12/2026\nDate de valeur\n09/12/2026\nLibellé\nAchat de 5 AAAC\nDébit\n6 084\nCrédit\n0\nMode Règlement\nPrélèvement\nEtat\nValidé";
+    const a = parseMvt(page), b = parseMvt('08/12/2026 Achat de 3 AAAC 3 650\n07/12/2026 Versement 20 000'); return { a: a.map(r => r.t + ':' + (r.qty || '') + ':' + r.amount + ':' + (r.vd || '') + ':' + !!r.pending).join(','), b: b.map(r => r.t + ':' + r.amount).join(',') }; });
+  ok(mv.a === 'sell:10:11832:2026-12-14:true,dep::50000::false,buy:5:6084::false' && mv.b === 'buy:3650,dep:20000', 'mouvements FGI lus (achats, ventes en attente, versements) : ' + mv.a);
   // Objectif
   ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
