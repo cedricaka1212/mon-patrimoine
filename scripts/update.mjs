@@ -126,6 +126,71 @@ function matchSymbol(issuer, quotes) {
   for (const q of quotes) { const b = words(q.name); let n = 0; for (const w of a) if (b.has(w)) n++; const sc = n / Math.max(1, Math.min(a.size, b.size)); if (sc > score) { score = sc; best = q.symbol; } }
   return score >= 0.6 ? best : null;
 }
+// ---------- Veille presse : Sika Finance, Agence Ecofin, Trading Economics et autres (pages publiques et flux RSS) ----------
+// Aucun contournement : si un site refuse le robot, il est simplement ignoré (et signalé dans le journal).
+const MEDIA_ALIAS = { SNTS: ['SONATEL'], ORAC: ["ORANGE COTE D'IVOIRE", 'ORANGE CI'], SDSC: ['AGL CI', 'AFRICA GLOBAL LOGISTICS', 'BOLLORE TRANSPORT'], TTLS: ['TOTALENERGIES SENEGAL', 'TOTALENERGIES MARKETING SENEGAL'], TTLC: ["TOTALENERGIES COTE D'IVOIRE", 'TOTALENERGIES MARKETING COTE'], SGBC: ["SOCIETE GENERALE COTE D'IVOIRE", 'SGCI'], ETIT: ['ECOBANK TRANSNATIONAL', 'ETI '], ECOC: ["ECOBANK COTE D'IVOIRE", 'ECOBANK CI'], NSBC: ['NSIA BANQUE'], BBGC: ['BRIDGE BANK'], SDCC: ['SODECI'], CIEC: ['CIE CI', "COMPAGNIE IVOIRIENNE D'ELECTRICITE"], CBIBF: ['CORIS BANK'], SIBC: ['SIB CI', 'SOCIETE IVOIRIENNE DE BANQUE'], PALC: ['PALMCI', 'PALM CI'], SPHC: ['SAPH'], SOGC: ['SOGB'], NTLC: ['NESTLE CI', "NESTLE COTE D'IVOIRE"], UNLC: ['UNILEVER CI', "UNILEVER COTE D'IVOIRE"], SMBC: ['SMB CI', 'SOCIETE MULTINATIONALE DE BITUMES'], ONTBF: ['ONATEL', 'MOOV AFRICA BURKINA'], SICC: ['SICOR'], STBC: ['SITAB'], CFAC: ['CFAO MOTORS CI', 'CFAO CI'], PRSC: ['TRACTAFRIC'], BOAC: ["BANK OF AFRICA COTE D'IVOIRE", 'BOA CI', 'BOA COTE'], BOAS: ['BANK OF AFRICA SENEGAL', 'BOA SENEGAL'], BOABF: ['BANK OF AFRICA BURKINA', 'BOA BURKINA'], BOAM: ['BANK OF AFRICA MALI', 'BOA MALI'], BOAN: ['BANK OF AFRICA NIGER', 'BOA NIGER'], BOAB: ['BANK OF AFRICA BENIN', 'BOA BENIN'], ORGT: ['ORAGROUP'], SAFC: ['SAFCA'], SEMC: ['EVIOSYS', 'SEM CI'], SLBC: ['SOLIBRA'], FTSC: ['FILTISAC'], ABJC: ['SERVAIR'], SHEC: ['VIVO ENERGY CI', 'VIVO ENERGY'], LNBB: ['LOTERIE NATIONALE DU BENIN', 'LNB'], SIVC: ['ERIUM', 'AIR LIQUIDE CI'], NEIC: ['NEI-CEDA', 'NEI CEDA'], CABC: ['SICABLE'], STAC: ['SETAO'], UNXC: ['UNIWAX'], SCRC: ['SUCRIVOIRE'] };
+const normT = s => ' ' + String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’`]/g, "'").replace(/[^A-Z0-9' ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+function mediaKeys(quotes) {
+  const K = {};
+  for (const q of quotes) { if (!q.symbol || q.market === 'INDEX') continue;
+    const nm = normT(q.name).replace(/ (SA|CI|SN|BF|TG|ML|NG|BN|S A) $/, ' ').trim();
+    K[q.symbol] = [...new Set([...(MEDIA_ALIAS[q.symbol] || []).map(x => normT(x).trim()), ...(nm.length >= 6 && nm.split(' ').length >= 1 ? [nm] : [])])].filter(Boolean); }
+  return K;
+}
+const symOfTitle = (t, K) => { const T = normT(t); for (const [s, ks] of Object.entries(K)) if (ks.some(k => T.includes(' ' + k + ' '))) return s; return null; };
+const xmlText = s => strip(String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
+async function fetchText(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'patrimoine-perso/1.0 (lecteur RSS personnel)', Accept: 'application/rss+xml, application/xml, text/html' }, signal: AbortSignal.timeout(25000) });
+  if (!r.ok) throw new Error(url.split('/')[2] + ' -> ' + r.status); return r.text();
+}
+function rssItems(xml) {
+  return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => { const g = t => (m[1].match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)) || [])[1];
+    let title = xmlText(g('title')), src = xmlText(g('source')); if (src && title.endsWith(' - ' + src)) title = title.slice(0, -(src.length + 3));
+    const pd = g('pubDate'); return { title, url: xmlText(g('link')), d: pd ? new Date(pd).toISOString().slice(0, 10) : null, src }; }).filter(x => x.title && /^https:\/\//.test(x.url));
+}
+const MEDIA_SRC = [ // pages publiques des sites : liens d'articles et leur titre
+  { name: 'Sika Finance', url: 'https://www.sikafinance.com/', re: /href="((?:https:\/\/www\.sikafinance\.com)?\/marches\/[a-z0-9-]+_\d+)"[^>]*>([\s\S]{8,300}?)<\/a>/gi, base: 'https://www.sikafinance.com' },
+  { name: 'Agence Ecofin', url: 'https://www.agenceecofin.com/finance', re: /href="((?:https:\/\/www\.agenceecofin\.com)?\/actualites-finance\/[^"#?]+)"[^>]*>([\s\S]{8,300}?)<\/a>/gi, base: 'https://www.agenceecofin.com' },
+];
+async function media(quotes, positions = []) {
+  const last = await getMeta('media_last'); if (last && now - new Date(last) < 100 * 60e3 && process.env.GITHUB_EVENT_NAME !== 'workflow_dispatch') return;
+  const K = mediaKeys(quotes), rows = [], ok = [], ko = [];
+  const mine = new Set([...(positions || []).filter(p => +p.qty > 0).map(p => (p.symbol || '').toUpperCase()), ...(await rest('alerts?select=symbol&kind=eq.watch').catch(() => [])).map(a => a.symbol)].filter(s => K[s]));
+  for (const S of MEDIA_SRC) {
+    try { const html = await fetchText(S.url); let n = 0;
+      for (const m of html.matchAll(S.re)) { const title = strip(m[2]).replace(/\s+/g, ' '); if (title.length < 15) continue; rows.push({ title, url: m[1].startsWith('http') ? m[1] : S.base + m[1], d: today, src: S.name }); n++; }
+      (n ? ok : ko).push(S.name + (n ? ` (${n})` : ' (page lue, aucun article reconnu)'));
+    } catch (e) { ko.push(S.name + ' : ' + e.message); }
+  }
+  // Google Actualités (flux RSS public) : articles récents de toute la presse, dont Sika Finance, Agence Ecofin, Trading Economics
+  const gq = ['BRVM', 'BRVM bourse résultats', 'site:sikafinance.com', 'site:agenceecofin.com BRVM OR UEMOA OR bourse', 'site:tradingeconomics.com "Ivory Coast" OR Senegal OR BRVM',
+    ...[...mine].map(s => `"${(MEDIA_ALIAS[s] || [])[0] || K[s][0]}"`)];
+  let gn = 0;
+  for (const q of gq) { try { const it = rssItems(await fetchText(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:7d')}&hl=fr&gl=CI&ceid=CI:fr`)); for (const x of it) rows.push({ ...x, src: x.src || 'Presse' }); gn += it.length; } catch (e) { ko.push('Google Actualités : ' + e.message); break; } await new Promise(r => setTimeout(r, 800)); }
+  if (gn) ok.push(`Google Actualités (${gn})`);
+  console.log('Veille presse : OK ' + (ok.join(', ') || 'aucune') + (ko.length ? ' | échecs : ' + ko.join(' ; ') : ''));
+  const lim = new Date(now.getTime() - 7 * 864e5).toISOString().slice(0, 10), seenT = new Set();
+  const uniq = [];
+  for (const r of rows) { const key = normT(r.title).slice(0, 80); if (seenT.has(key) || (r.d && r.d < lim)) continue; seenT.add(key);
+    uniq.push({ url: r.url.slice(0, 900), kind: 'media', title: r.title.slice(0, 300), d: r.d && r.d <= today ? r.d : today, issuer: r.src, symbol: symOfTitle(r.title, K) }); }
+  const known = new Set((await rest(`publications?select=url&kind=eq.media&d=gte.${lim}&limit=5000`).catch(() => [])).map(x => x.url));
+  const first = !(await getMeta('media_init'));
+  const fresh = uniq.filter(r => !known.has(r.url));
+  if (fresh.length) await upsert('publications', fresh, 'url');
+  if (first) { await upsert('meta', [{ k: 'media_init', v: today }], 'k'); console.log(`Veille presse : ${fresh.length} articles enregistrés (premier passage, sans alerte)`); }
+  else {
+    const hit = fresh.filter(r => r.symbol && mine.has(r.symbol));
+    if (hit.length) await telegram(`📰 <b>Presse : ${hit.length > 1 ? hit.length + ' articles sur tes titres' : 'un article sur ton titre'}</b>\n` + hit.slice(0, 8).map(r => `• <b>${esc(r.symbol)}</b> ${esc(r.title.slice(0, 160))} <i>(${esc(r.issuer || '')})</i>\n${r.url}`).join('\n'));
+  }
+  // Résumé quotidien de la presse BRVM, le soir (une fois par jour)
+  if (!first && now.getUTCHours() >= 18 && (await getMeta('media_digest')) !== today) {
+    const day = await rest(`publications?select=title,url,issuer,symbol,d&kind=eq.media&d=gte.${new Date(now.getTime() - 864e5).toISOString().slice(0, 10)}&order=created_at.desc&limit=200`).catch(() => []);
+    const rel = day.filter(r => r.symbol || /BRVM|bourse|UEMOA|BCEAO|dividende|résultat|resultat|OAT|emprunt obligataire/i.test(r.title));
+    rel.sort((a, b) => (mine.has(b.symbol) - mine.has(a.symbol)) || (!!b.symbol - !!a.symbol));
+    if (rel.length && await telegram(`🗞️ <b>La presse BRVM du jour</b> (${rel.length} article${rel.length > 1 ? 's' : ''})\n` + rel.slice(0, 10).map(r => `• ${r.symbol ? '<b>' + esc(r.symbol) + '</b>' + (mine.has(r.symbol) ? ' ★' : '') + ' ' : ''}<a href="${esc(r.url)}">${esc(r.title.slice(0, 140))}</a> <i>(${esc(r.issuer || '')})</i>`).join('\n') + `\n\nTout est dans l'app, onglet Publications, filtre « Presse ».`)) await upsert('meta', [{ k: 'media_digest', v: today }], 'k');
+  }
+  await upsert('meta', [{ k: 'media_last', v: now.toISOString() }], 'k');
+}
 async function publications(brvmQuotes, positions = []) {
   const rows = [];
   rows.push(...pdfRows(await get(BASE + '/fr/bulletins-officiels-de-la-cote')).slice(0, 30).map(r => ({ ...r, kind: 'boc' })));
@@ -606,6 +671,7 @@ async function main() {
   try { await fundamentals(bq0); } catch (e) { if (inWin) errors.push('ratios BOC : ' + e.message); console.error(e); }
   // Communiqués et rapports des sociétés : relus à chaque passage pour être prévenu vite
   try { await publications(bq0, positions); } catch (e) { if (inWin) errors.push('publications : ' + e.message); console.error(e); }
+  try { await media(await rest("latest_quotes?select=symbol,name,market&market=eq.BRVM"), positions); } catch (e) { console.warn('Veille presse : ' + e.message); }
   if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || (hour >= 15 && hour < 18)) {
     const bq = await rest("latest_quotes?select=symbol,name&market=eq.BRVM");
     try { await umoa(); } catch (e) { console.warn('UMOA : ' + e.message); }

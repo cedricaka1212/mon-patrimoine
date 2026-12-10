@@ -111,7 +111,7 @@ dialog#dlgTx{width:min(1000px,96vw)}
 .pub:last-child{border-bottom:0}
 .pub a{color:var(--ink);font-weight:600;text-decoration:none}.pub a:hover{color:var(--acc);text-decoration:underline}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin-right:6px;color:#fff}
-.b-boc{background:var(--acc)}.b-avis{background:var(--olive)}.b-rapport{background:#A8794A}
+.b-boc{background:var(--acc)}.b-avis{background:var(--olive)}.b-rapport{background:#A8794A}.b-media{background:#5E7FA8}
 .stars{color:var(--acc);letter-spacing:1px;white-space:nowrap}
 
 .ticker{overflow:hidden;white-space:nowrap;background:var(--card);border-bottom:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
@@ -620,7 +620,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <p class="st">Source : calendrier de paiement des dividendes publié par la BRVM, relu chaque jour par le robot. Tu reçois un message Telegram quand un dividende est annoncé sur un de tes titres, puis un rappel avant la date de détachement. (*) Montant brut : l'IRVM sera retenu.</p>
 </div></section></div>
 <div class="view" id="v-publications"><section class="band"><div class="in">
-  <div class="top"><h2>Publications officielles</h2><input id="pubSearch" placeholder="Rechercher (société, sujet…)" style="max-width:300px"></div>
+  <div class="top"><h2>Publications et presse</h2><input id="pubSearch" placeholder="Rechercher (société, sujet…)" style="max-width:300px"></div>
   <p class="st">Bulletins officiels de la cote, avis de la BRVM et rapports des sociétés cotées (états financiers, rapports d'activité). Le robot les récupère chaque jour sur brvm.org.</p>
   <div class="chips" id="pubChips"></div>
   <div class="box" id="pubList"></div>
@@ -1077,12 +1077,12 @@ $('saveUsd').onclick=async()=>{const v=+$('usd').value;if(!v)return;S.cfg=chk(aw
 
 
 // ---------- Publications ----------
-let PUBS=[],pubKind='all';const KIND={boc:'Bulletin de la cote',avis:'Avis BRVM',rapport:'Rapport société'};
+let PUBS=[],pubKind='all';const KIND={boc:'Bulletin de la cote',avis:'Avis BRVM',rapport:'Rapport société',media:'Presse'};
 const safeUrl=u=>/^https:\/\//.test(u||'')?u:'#';
 const pubRow=x=>`<div class="pub"><span class="st">${x.d?esc(new Date(x.d+'T12:00').toLocaleDateString('fr-FR')):''}</span><span><span class="badge b-${esc(x.kind)}">${esc(KIND[x.kind]||x.kind)}</span>${x.symbol?`<span class="tag">${esc(x.symbol)}</span> `:''}<a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.issuer?`<small class="st" style="display:block">${esc(x.issuer)}</small>`:''}</span></div>`;
-async function loadPubs(){const r=await sb.from('publications').select('*').order('d',{ascending:false,nullsFirst:false}).limit(600);if(r.error){$('pubList').innerHTML='<p class="st">Les publications ne sont pas encore disponibles.</p>';return}PUBS=r.data;renderPubs()}
+async function loadPubs(){const r=await sb.from('publications').select('*').order('d',{ascending:false,nullsFirst:false}).limit(900);if(r.error){$('pubList').innerHTML='<p class="st">Les publications ne sont pas encore disponibles.</p>';return}PUBS=r.data;renderPubs()}
 function renderPubs(){const mine=new Set(S.pos.map(p=>(p.symbol||'').toUpperCase()).filter(Boolean));
-  $('pubChips').innerHTML=[['all','Tout'],['mine','Mes titres'],['boc','Bulletins de la cote'],['avis','Avis'],['rapport','Rapports des sociétés']].map(([k,l])=>`<button data-pk="${k}" aria-pressed="${pubKind===k}">${l}</button>`).join('');
+  $('pubChips').innerHTML=[['all','Tout'],['mine','Mes titres'],['boc','Bulletins de la cote'],['avis','Avis'],['rapport','Rapports des sociétés'],['media','Presse']].map(([k,l])=>`<button data-pk="${k}" aria-pressed="${pubKind===k}">${l}</button>`).join('');
   const q=($('pubSearch').value||'').toLowerCase();
   const list=PUBS.filter(x=>(pubKind==='all'||(pubKind==='mine'?mine.has(x.symbol):x.kind===pubKind))&&(!q||(x.title+' '+(x.issuer||'')+' '+(x.symbol||'')).toLowerCase().includes(q))).slice(0,150);
   $('pubList').innerHTML=list.map(pubRow).join('')||'<p class="st">Aucune publication pour ce filtre.</p>'}
