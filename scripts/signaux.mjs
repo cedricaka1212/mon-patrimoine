@@ -73,15 +73,23 @@ function volumesFor(all, cfg, nDays = 10) {
   }
   return out;
 }
-async function volumeAlert(v, etat) {
+async function volumeAlert(v, etat, all = []) {
   if (!v || etat.vol_envoyes?.includes(v.d)) return;
-  let x = 3, scope = 'all', mine = new Set();
-  try { const st = await rest('settings?select=targets&limit=5'); const T = st.find(r => r.targets?.volx || r.targets?.vol_scope)?.targets || {}; x = +T.volx || 3; scope = T.vol_scope || 'all'; if (T.vol_off) return; } catch (e) { console.warn('Réglages gros volumes : ' + e.message); }
+  let x = 3, scope = 'all', off = false, mine = new Set();
+  try { const st = await rest('settings?select=targets&limit=5'); const T = st.find(r => r.targets?.volx || r.targets?.vol_scope || r.targets?.vol_off)?.targets || {}; x = +T.volx || 3; scope = T.vol_scope || 'all'; off = !!T.vol_off; } catch (e) { console.warn('Réglages gros volumes : ' + e.message); }
+  // Watchlist : seuil propre au titre (plan.vol, en nombre de titres) sinon 2 fois la médiane des 20 séances
+  const wl = []; try { const day = all.find(d => d.date === v.d), i = all.indexOf(day);
+    for (const w of await rest('alerts?select=symbol,plan&kind=eq.watch&plan=not.is.null')) { const a = day?.actions?.find(z => z.symbol === w.symbol); if (!a || !(a.volume > 0)) continue;
+      const h = []; for (let k = i - 1; k >= 0 && h.length < 20; k--) { const y = (all[k].actions || []).find(z => z.symbol === w.symbol); if (y && !y.suspended) h.push(y.volume || 0); }
+      const med = h.length ? [...h].sort((p, q) => p - q)[Math.floor(h.length / 2)] : 0, lim = +w.plan?.vol || (med > 0 ? 2 * med : null);
+      if (lim && a.volume > lim) wl.push({ symbol: a.symbol, name: w.plan?.name || a.name, volume: a.volume, lim, own: !!w.plan?.vol, var: a.var }); } } catch (e) { if (!/400|42703/.test(e.message)) console.warn('Volumes watchlist : ' + e.message); }
+  if (off && !wl.length) return;
   try { for (const p of await rest('positions?select=symbol&qty=gt.0')) mine.add(p.symbol); for (const a of await rest('alerts?select=symbol&kind=eq.watch')) mine.add(a.symbol); } catch (e) { console.warn('Titres suivis : ' + e.message); }
-  const hit = v.items.filter(a => a.vx >= x), my = hit.filter(a => mine.has(a.symbol)), oth = hit.filter(a => !mine.has(a.symbol)).slice(0, 5);
-  if (!my.length && (scope === 'mine' || !oth.length)) { console.log(`Gros volumes : rien au-dessus de ${x}x le ${v.d}`); etat.vol_envoyes = [...(etat.vol_envoyes || []), v.d]; return; }
+  const wls = new Set(wl.map(a => a.symbol)), hit = off ? [] : v.items.filter(a => a.vx >= x && !wls.has(a.symbol)), my = hit.filter(a => mine.has(a.symbol)), oth = hit.filter(a => !mine.has(a.symbol)).slice(0, 5);
+  if (!wl.length && !my.length && (scope === 'mine' || !oth.length)) { console.log(`Gros volumes : rien au-dessus de ${x}x le ${v.d}`); etat.vol_envoyes = [...(etat.vol_envoyes || []), v.d]; return; }
   const ln = a => `• <b>${a.symbol}</b> ${a.name ? '(' + a.name + ') ' : ''}: ${a.volume.toLocaleString('fr-FR')} titres, <b>${String(a.vx).replace('.', ',')}x</b> sa moyenne · cours ${a.var >= 0 ? '+' : ''}${String(a.var ?? 0).replace('.', ',')} %`;
   let t = `📊 <b>Gros volumes · séance du ${v.d.slice(8, 10)}/${v.d.slice(5, 7)}</b>\n(au moins ${x} fois la moyenne des 20 dernières séances)`;
+  if (wl.length) t += `\n\n<b>Ta watchlist : volume anormal</b>\n` + wl.map(a => `• <b>${a.symbol}</b> ${a.name ? '(' + a.name + ') ' : ''}: ${a.volume.toLocaleString('fr-FR')} titres, au-dessus de ${a.own ? 'ton seuil de ' : '2 fois la médiane, soit '}${Math.round(a.lim).toLocaleString('fr-FR')} · cours ${a.var >= 0 ? '+' : ''}${String(a.var ?? 0).replace('.', ',')} %`).join('\n');
   if (my.length) t += `\n\n<b>Tes titres et ta liste de surveillance</b>\n` + my.map(ln).join('\n');
   if (scope !== 'mine' && oth.length) t += `\n\n<b>Ailleurs sur la cote</b>\n` + oth.map(ln).join('\n');
   t += `\n\nUn gros volume montre qu'un acteur achète ou vend beaucoup : regarde si le cours confirme avant d'agir.\nhttps://cedricaka1212.github.io/mon-patrimoine/#signaux`;
@@ -160,7 +168,7 @@ async function main() {
     if ((wd === 5 && !etat.semaines.includes(monday)) || (TEST && wd === 5)) { if (await telegram(weekMessage(sigs, st, monday, last.date, cfg))) etat.semaines.push(monday); }
     if (ok && !TEST) etat.envoyes.push(last.date);
   }
-  { const lv = out.volumes[out.volumes.length - 1]; if (lv && lv.d === last.date && ((lastDone && (now - new Date(last.date)) / 864e5 <= 4) || TEST)) { if (TEST) etat.vol_envoyes = (etat.vol_envoyes || []).filter(d => d !== lv.d); await volumeAlert(lv, etat); } }
+  { const lv = out.volumes[out.volumes.length - 1]; if (lv && lv.d === last.date && ((lastDone && (now - new Date(last.date)) / 864e5 <= 4) || TEST)) { if (TEST) etat.vol_envoyes = (etat.vol_envoyes || []).filter(d => d !== lv.d); await volumeAlert(lv, etat, all); } }
   etat.vol_envoyes = (etat.vol_envoyes || []).slice(-30);
   etat.envoyes = etat.envoyes.slice(-30); etat.illisibles = etat.illisibles.slice(-30); etat.semaines = etat.semaines.slice(-10);
   writeFileSync(SIG, JSON.stringify(out));

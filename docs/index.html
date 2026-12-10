@@ -415,7 +415,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
 <div class="ticker" aria-label="Cours de la dernière séance"><div class="tr" id="ticker"></div></div>
 <section class="band hero" style="padding-bottom:16px"><div class="in">
   <div class="top"><h1 id="title">Mon patrimoine</h1><span class="acts"><span class="st" id="sync"></span><button class="ghost" id="privBtn" data-priv aria-pressed="false">👁 Masquer</button><button class="ghost" id="theme">Mode sombre</button><button class="ghost" id="logout">Se déconnecter</button></span></div>
-  <nav class="tabs"><a href="#accueil">Accueil</a><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#signaux">Signaux</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
+  <nav class="tabs"><a href="#accueil">Accueil</a><a href="#portefeuille">Portefeuille</a><a href="#selection">Sélection</a><a href="#marche">Marché BRVM</a><a href="#signaux">Signaux</a><a href="#watchlist">Watchlist</a><a href="#analyse">Analyse technique</a><a href="#valorisation">Valorisation</a><a href="#dividendes">Dividendes</a><a href="#emissions">Émissions UEMOA</a><a href="#alertes">Alertes</a><a href="#publications">Publications</a><a href="#sgi">SGI</a></nav>
 </div></section>
 
 <div class="view" id="v-accueil">
@@ -553,11 +553,18 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <div id="simOut"></div>
   <p class="st">Les titres publics de l'UEMOA sont en général exonérés d'impôt pour les résidents : vérifie la note d'information. Une obligation revendue avant l'échéance passe par le marché secondaire de la BRVM, peu liquide : le prix n'est pas garanti.</p></div>
 </div></section></div>
+<div class="view" id="v-watchlist"><section class="band"><div class="in">
+  <div class="top"><h2>Watchlist</h2><span class="acts"><button class="pri" id="wlPaste">📋 Coller ma liste (CSV)</button><button id="wlAdd">Ajouter un titre</button><button class="ghost" id="wlCsv">Exporter CSV</button></span></div>
+  <p class="st">Tes titres à acheter ou à vendre, avec zone d'achat, invalidation (sur la clôture), objectif et seuil de volume. Telegram te prévient une seule fois à chaque déclenchement : quand le cours entre dans la zone ou passe sous ton seuil d'alerte, quand une clôture passe sous l'invalidation, quand l'objectif est atteint, et en cas de volume anormal. L'alerte se réarme si le cours sort puis revient.</p>
+  <div class="chips" id="wlChips" style="margin:10px 0"></div>
+  <div class="box" id="wlList"></div>
+  <p class="st" id="wlSql" hidden>Pour enregistrer les zones et objectifs, exécute une fois le fichier <b>supabase/v14-watchlist.sql</b> dans Supabase (SQL Editor, puis Run).</p>
+</div></section></div>
 <div class="view" id="v-alertes"><section class="band"><div class="in" style="max-width:820px">
   <div class="top"><h2>Alertes de prix</h2><button class="pri" id="addAl">Nouvelle alerte</button></div>
   <p class="st">Le robot vérifie vos alertes après chaque séance BRVM et toutes les 3 heures pour la crypto, puis vous écrit sur Telegram.</p>
-  <div class="box" style="margin-bottom:20px"><div class="top"><h2>Liste de surveillance</h2><button class="pri" id="addWatch">Ajouter un titre</button></div>
-  <p class="st">Les titres que tu veux acheter, avec ton prix d'entrée visé. Telegram te prévient dès que le cours passe à ton prix ou en dessous.</p><div id="watchList"></div></div>
+  <div class="box" style="margin-bottom:20px"><div class="top"><h2>Liste de surveillance</h2><a class="btn" href="#watchlist">Ouvrir la Watchlist</a></div>
+  <p class="st">Ta liste de surveillance (zones d'achat, invalidation, objectifs, volumes) est maintenant dans l'onglet <a href="#watchlist">Watchlist</a>.</p><div id="watchList" hidden></div><button id="addWatch" hidden></button></div>
   <div class="box" style="margin-bottom:20px"><div class="top"><h2>Alerte rendement du dividende</h2></div>
   <p class="st">Quand un cours baisse, le rendement du dividende monte (dividende ÷ cours). Fixe ton rendement visé : Telegram te prévient dès qu'un titre l'atteint, avec le cours d'achat correspondant.</p>
   <div class="acts" style="margin:8px 0"><label class="st">Rendement visé <input id="yldMin" type="number" step="0.1" min="0" max="30" placeholder="ex. 6,9" style="width:90px;min-height:36px"> %</label>
@@ -731,6 +738,20 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <label class="full"><span><input type="checkbox" name="cash" style="width:auto;min-height:0" checked> Mettre aussi à jour le solde espèces du compte</span></label>
   <p class="full st">Un versement est de l'argent que tu ajoutes à ton patrimoine (salaire placé, virement vers FGI, Djamo…). Un retrait en sort. Les dividendes et coupons ne sont pas des versements : c'est de la performance.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelFlow">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
+<dialog id="dlgWl"><form class="f" id="fWl"><h2 class="full" id="wlTitle">Titre de ma watchlist</h2>
+  <label>Titre (code BRVM)<input name="sym" list="wlSyms" required placeholder="ex. SNTS" style="text-transform:uppercase"></label><label>Poche<input name="poche" placeholder="ex. Long terme, Swing"></label>
+  <label class="full">Action prévue<input name="action" placeholder="ex. Accumuler, Acheter sur repli, Vendre"></label>
+  <label>Zone d'achat min<input name="zmin" type="number" step="any"></label><label>Zone d'achat max<input name="zmax" type="number" step="any"></label>
+  <label>Alerte si cours ≤<input name="alert" type="number" step="any"></label><label>Invalidation (clôture <)<input name="inv" type="number" step="any"></label>
+  <label>Objectif<input name="obj" type="number" step="any"></label><label>Objectif haut (facultatif)<input name="obj2" type="number" step="any"></label>
+  <label class="full">Alerte volume si plus de … titres dans la séance (vide = 2 fois la médiane des 20 séances)<input name="vol" type="number" step="1" min="0"></label>
+  <label class="full">Note<input name="note" maxlength="300"></label>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" class="ghost" id="wlDel">Retirer</button><button type="button" id="wlCancel">Annuler</button><button class="pri">Enregistrer</button></div></form><datalist id="wlSyms"></datalist></dialog>
+<dialog id="dlgWlPaste"><form class="f" id="fWlPaste"><h2 class="full">Coller ma watchlist (CSV)</h2>
+  <p class="full st">Colle le tableau avec l'en-tête : <b>ticker,nom,poche,action,zone_achat_min,zone_achat_max,alerte_si_cours_inf_ou_egal,invalidation_cloture_inf,objectif,note</b>. Un objectif peut être une fourchette (ex. 4600-4800). Les titres déjà présents sont mis à jour, les autres ajoutés.</p>
+  <label class="full">Liste<textarea id="wlTxt" rows="9" style="width:100%;font:inherit" required></textarea></label>
+  <div class="full" id="wlPrev"></div>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="wlPCancel">Annuler</button><button class="pri" id="wlPOk">Importer</button></div></form></dialog>
 <dialog id="dlgWatch"><form class="f" id="fWatch"><h2 class="full">Ajouter à ma liste de surveillance</h2>
   <label>Titre<select name="sym" id="watchSym" required></select></label><label>Prix d'entrée visé (F CFA)<input name="px" type="number" step="any" required></label>
   <label class="full">Pourquoi ce titre ? (facultatif)<input name="note" placeholder="ex. rendement 8 %, décote sur valorisation"></label>
@@ -1038,7 +1059,7 @@ async function openHist(sym){histSym=sym;const q=Q[sym]||{};$('hT').textContent=
 $('closeHist').onclick=()=>{$('dlgHist').close();histSym=null};
 $('hAlert').onclick=()=>{const s=histSym;$('dlgHist').close();histSym=null;openAl(s)};
 
-function renderAlerts(){renderWatch();try{renderYld()}catch(e){}const w=$('alerts');const AL=S.al.filter(a=>a.kind!=='watch');if(!AL.length){w.innerHTML='<p class="st">Aucune alerte pour l\'instant.</p>';return}
+function renderAlerts(){renderWatch();try{renderWl()}catch(e){}try{renderYld()}catch(e){}const w=$('alerts');const AL=S.al.filter(a=>a.kind!=='watch');if(!AL.length){w.innerHTML='<p class="st">Aucune alerte pour l\'instant.</p>';return}
   w.innerHTML=[...AL].sort((a,b)=>(b.triggered_at?1:0)-(a.triggered_at?1:0)).map(a=>{const q=Q[a.symbol]||{},u=unit(q.cur||'XOF');
     return `<div class="alert${a.triggered_at?' hit':''}"><span><b>${esc(a.symbol)}</b> ${a.kind==='plan_stop'?'proche de l\'invalidation (alerte à '+nf2.format(a.target)+'&nbsp;'+esc(u)+')':a.kind==='plan_tgt'?'proche de l\'objectif (alerte à '+nf2.format(a.target)+'&nbsp;'+esc(u)+')':a.kind==='val'?'sous sa valorisation ('+nf2.format(a.target)+'&nbsp;'+esc(u)+')':(a.dir==='above'?'au-dessus de':'en dessous de')+' '+nf2.format(a.target)+'&nbsp;'+esc(u)}<small class="st" style="display:block">${a.triggered_at?'Déclenchée le '+esc(new Date(a.triggered_at).toLocaleDateString('fr-FR'))+' à '+nf2.format(a.triggered_px)+' '+esc(u):'En attente · cours actuel '+(q.close!=null?nf2.format(q.close)+' '+esc(u):'inconnu')}</small></span><span class="acts">${a.triggered_at?`<button data-rearm="${esc(a.id)}">Réarmer</button>`:''}<button class="ghost" data-delal="${esc(a.id)}">Supprimer</button></span></div>`}).join('')}
 
@@ -2114,6 +2135,58 @@ $('fWatch').addEventListener('submit',async e=>{e.preventDefault();const f=e.tar
   const base={symbol:sym,dir:'below',target:px,kind:'watch'};let r=await sb.from('alerts').insert({...base,note}).select().single();
   if(r.error&&/note/.test(r.error.message))r=await sb.from('alerts').insert(base).select().single();
   if(r.error){toast(/kind/.test(r.error.message)?'Exécute d\'abord le fichier SQL v7':'Erreur : '+r.error.message);return}S.al.push(r.data);renderWatch();renderAlerts();toast(sym+' ajouté à ta liste')});
+// ---------- Watchlist : zones d'achat, invalidation, objectif, volume (alerts kind 'watch' + plan jsonb, SQL v14) ----------
+let wlF='all';
+const wlNum=v=>{const t=String(v??'').replace(/&nbsp;|\s/g,'').replace(',','.');return t===''?null:(isFinite(+t)?+t:null)};
+const htmlDec=t=>String(t||'').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
+function csvSplit(l,sep=','){const out=[];let cur='',q=false;for(let i=0;i<l.length;i++){const c=l[i];if(c==='"'){if(q&&l[i+1]==='"'){cur+='"';i++}else q=!q}else if(c===sep&&!q){out.push(cur);cur=''}else cur+=c}out.push(cur);return out.map(x=>x.trim())}
+const WL_SYM={SUCRIVOIRE:'SCRC','AGL CI':'SDSC',AGL:'SDSC','CIE CI':'CIEC',BICICI:'BICC'};
+function parseWatchCsv(txt){const L=htmlDec(txt).split(/\r?\n/).map(l=>l.trim()).filter(Boolean);if(!L.length)return[];
+  const sep=L[0].includes('\t')?'\t':L[0].split(',').length>=L[0].split(';').length?',':';';let h=csvSplit(L[0],sep).map(x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''));const hasH=h.some(x=>/ticker|symbol/.test(x));if(!hasH)h=['ticker','nom','poche','action','zone_achat_min','zone_achat_max','alerte','invalidation','objectif','note'];
+  const col=re=>h.findIndex(x=>re.test(x));const C={sym:col(/ticker|symbol|code/),nom:col(/^nom|name/),poche:col(/poche/),action:col(/action/),zmin:col(/zone.*min/),zmax:col(/zone.*max/),alert:col(/alerte/),inv:col(/invalid/),obj:col(/objectif|target/),vol:col(/volume|vol_/),note:col(/note/)};
+  const rows=[];for(const l of L.slice(hasH?1:0)){let c=csvSplit(l,sep);if(C.note===h.length-1&&c.length>h.length)c=[...c.slice(0,h.length-1),c.slice(h.length-1).join(sep)];const g=k=>C[k]>=0?(c[C[k]]??''):'';let sym=g('sym').toUpperCase().trim();if(!sym)continue;sym=WL_SYM[sym]||sym;
+    const om=String(g('obj')).replace(/\s/g,'').match(/^(\d+(?:[.,]\d+)?)(?:-(\d+(?:[.,]\d+)?))?$/);let zmin=wlNum(g('zmin')),zmax=wlNum(g('zmax'));if(zmin===0)zmin=null;
+    rows.push({symbol:sym,note:g('note')||null,plan:{name:g('nom')||null,poche:g('poche')||null,action:g('action')||null,zmin,zmax,alert:wlNum(g('alert')),inv:wlNum(g('inv')),obj:om?wlNum(om[1]):null,obj2:om&&om[2]?wlNum(om[2]):null,vol:wlNum(g('vol'))}})}
+  return rows}
+// Statut d'une ligne : 'inv' (clôture sous l'invalidation), 'obj' (objectif atteint), 'zone', 'alert' (cours ≤ seuil d'alerte), 'wait'
+// L'objectif ne compte que pour un titre détenu ou une action de vente (sinon c'est juste un cours encore trop haut)
+function watchStatus(P,px,held){P=P||{};const sell=held||/vend|sortie|sell|all[eé]ger/i.test(P.action||'');if(px==null||!(px>0))return{st:'nd',gap:null};const zmax=P.zmax??P.alert,zmin=P.zmin;
+  const gap=zmax!=null?(px>zmax?(px/zmax-1)*100:(zmin!=null&&px<zmin?(px/zmin-1)*100:0)):null;
+  if(P.inv!=null&&px<P.inv)return{st:'inv',gap};if(sell&&P.obj!=null&&px>=P.obj)return{st:'obj',gap};
+  if(zmax!=null&&px<=zmax&&(zmin==null||px>=zmin))return{st:'zone',gap};if(P.alert!=null&&px<=P.alert)return{st:'alert',gap};return{st:'wait',gap}}
+const WL_ST={wait:['En attente','st'],zone:["Dans la zone d'achat",'up'],alert:['Sous ton seuil d\'alerte','up'],inv:['Invalidé (clôture)','dn'],obj:['Objectif atteint','up'],nd:['Cours inconnu','st']};
+const wlRows=()=>S.al.filter(a=>a.kind==='watch').map(a=>({a,P:a.plan||{alert:+a.target},q:Q[a.symbol]||{}}));
+function renderWl(){const box=$('wlList');if(!box)return;const held=new Set(S.pos.filter(p=>+p.qty>0&&p.symbol).map(p=>p.symbol.toUpperCase()));const R=wlRows().map(r=>({...r,s:watchStatus(r.P,r.q.close!=null?+r.q.close:null,held.has(r.a.symbol))}));
+  const pocs=[...new Set(R.map(r=>r.P.poche).filter(Boolean))];
+  $('wlChips').innerHTML=[['all','Tout'],['act','À surveiller de près'],...pocs.map(p=>['p:'+p,p])].map(([k,l])=>`<button data-wlf="${esc(k)}" aria-pressed="${wlF===k}">${esc(l)}</button>`).join('');
+  const L=R.filter(r=>wlF==='all'||(wlF==='act'?['zone','alert','obj','inv'].includes(r.s.st)||(r.s.gap!=null&&r.s.gap<=3):r.P.poche===wlF.slice(2)));
+  const ord={zone:0,alert:1,obj:2,inv:3,wait:4,nd:5};L.sort((a,b)=>(ord[a.s.st]-ord[b.s.st])||((a.s.gap??99)-(b.s.gap??99)));
+  if(!R.length){box.innerHTML='<p class="st">Ta watchlist est vide. Touche « Coller ma liste (CSV) » pour l\'importer d\'un coup.</p>';return}
+  const n=v=>v==null?'—':nf2.format(v),zone=P=>P.zmin!=null&&P.zmax!=null&&P.zmin!==P.zmax?n(P.zmin)+' – '+n(P.zmax):P.zmax!=null?'≤ '+n(P.zmax):P.alert!=null?'≤ '+n(P.alert):'—';
+  box.innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>Titre</th><th class="num">Cours</th><th class="num">Zone d'achat</th><th class="num">Écart</th><th>Statut</th><th class="num">Invalid. / Objectif</th></tr></thead><tbody>${L.map(({a,P,q,s})=>`<tr data-wl="${esc(a.id)}" style="cursor:pointer">
+   <td data-l="Titre"><b>${esc(a.symbol)}</b> <small class="st">${esc(P.name||q.name||'')}</small>${P.poche||P.action?`<small class="st" style="display:block">${esc([P.poche,P.action].filter(Boolean).join(' · '))}</small>`:''}${a.note?`<small style="display:block">${esc(a.note)}</small>`:''}</td>
+   <td class="num" data-l="Cours">${q.close!=null?n(+q.close):'—'}${q.var!=null?`<small class="${q.var>0?'up':q.var<0?'dn':'st'}" style="display:block">${q.var>0?'+':''}${nf2.format(q.var)} %</small>`:''}</td>
+   <td class="num" data-l="Zone d'achat">${zone(P)}</td>
+   <td class="num" data-l="Écart">${s.gap==null?'—':s.gap===0?'<b class="up">0 %</b>':(s.gap>0?'+':'')+nf2.format(s.gap)+' %'}</td>
+   <td data-l="Statut"><b class="${WL_ST[s.st][1]}">${WL_ST[s.st][0]}</b>${P.vol?`<small class="st" style="display:block">volume &gt; ${nf.format(P.vol)}</small>`:''}</td>
+   <td class="num" data-l="Invalid. / Objectif">${n(P.inv)} / ${P.obj!=null?n(P.obj)+(P.obj2?' – '+n(P.obj2):''):'—'}</td></tr>`).join('')}</tbody></table></div>
+   <p class="st">Écart = distance entre le cours et le haut de ta zone d'achat (0 % = dans la zone). Touche une ligne pour la modifier.</p>`}
+function wlOpen(a){const f=$('fWl'),P=a?.plan||(a?{alert:+a.target}:{});$('wlSyms').innerHTML=Object.values(Q).filter(x=>x.market==='BRVM'&&!/^BRVM/.test(x.symbol)).map(x=>`<option value="${esc(x.symbol)}">${esc(x.name||'')}</option>`).join('');
+  f.dataset.id=a?.id||'';f.sym.value=a?.symbol||'';f.sym.readOnly=!!a;for(const k of['poche','action','zmin','zmax','alert','inv','obj','obj2','vol'])f[k].value=P[k]??'';f.note.value=a?.note||'';$('wlDel').hidden=!a;$('wlTitle').textContent=a?a.symbol+' · ma watchlist':'Ajouter à ma watchlist';$('dlgWl').showModal()}
+async function wlSave(rows){let ok=0,miss=false;for(const r of rows){const ex=S.al.find(a=>a.kind==='watch'&&a.symbol===r.symbol);const P=r.plan;const target=P.alert??P.zmax??P.zmin??P.obj??0;
+    const body={symbol:r.symbol,dir:'below',target,kind:'watch',note:r.note,plan:P,triggered_at:null};let q=ex?await sb.from('alerts').update(body).eq('id',ex.id).select().single():await sb.from('alerts').insert(body).select().single();
+    if(q.error&&/plan|state/.test(q.error.message)){miss=true;break}if(q.error){toast('Erreur : '+q.error.message);break}S.al=ex?S.al.map(x=>x.id===ex.id?q.data:x):[...S.al,q.data];ok++}
+  $('wlSql').hidden=!miss;if(miss)toast('Exécute d\'abord le fichier SQL v14 (voir en bas de la Watchlist)');renderWl();return ok}
+document.addEventListener('click',async e=>{const t=e.target;const f=t.closest('[data-wlf]');if(f){wlF=f.dataset.wlf;renderWl();return}
+  const tr=t.closest('[data-wl]');if(tr){wlOpen(S.al.find(a=>String(a.id)===tr.dataset.wl));return}
+  if(t.id==='wlAdd')wlOpen(null);if(t.id==='wlCancel')$('dlgWl').close();if(t.id==='wlPaste'){$('wlTxt').value='';$('wlPrev').innerHTML='';$('dlgWlPaste').showModal()}if(t.id==='wlPCancel')$('dlgWlPaste').close();
+  if(t.id==='wlDel'){const id=$('fWl').dataset.id;if(!confirm('Retirer ce titre de la watchlist ?'))return;const r=await sb.from('alerts').delete().eq('id',id);if(!r.error){S.al=S.al.filter(a=>String(a.id)!==id);$('dlgWl').close();renderWl();toast('Retiré')}}
+  if(t.id==='wlCsv'){const H='ticker,nom,poche,action,zone_achat_min,zone_achat_max,alerte_si_cours_inf_ou_egal,invalidation_cloture_inf,objectif,volume_min,note';const c=v=>v==null?'':/[",;\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+    const rows=wlRows().map(({a,P})=>[a.symbol,P.name,P.poche,P.action,P.zmin,P.zmax,P.alert,P.inv,P.obj!=null?(P.obj2?P.obj+'-'+P.obj2:P.obj):null,P.vol,a.note].map(c).join(','));const b=new Blob([H+'\n'+rows.join('\n')],{type:'text/csv'});const u=URL.createObjectURL(b);const l=document.createElement('a');l.href=u;l.download='watchlist.csv';l.click();URL.revokeObjectURL(u)}});
+$('wlTxt').addEventListener('input',()=>{const R=parseWatchCsv($('wlTxt').value);$('wlPrev').innerHTML=R.length?`<p class="st">${R.length} titre${R.length>1?'s':''} reconnu${R.length>1?'s':''} : ${R.map(r=>`<b>${esc(r.symbol)}</b>${Q[r.symbol]?'':' <span class="dn">(code inconnu)</span>'}`).join(', ')}</p>`:''});
+$('fWlPaste').addEventListener('submit',async e=>{e.preventDefault();const R=parseWatchCsv($('wlTxt').value);if(!R.length){toast('Aucune ligne reconnue');return}$('dlgWlPaste').close();const n=await wlSave(R);if(n)toast(n+' titre'+(n>1?'s':'')+' dans ta watchlist')});
+$('fWl').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,sym=f.sym.value.trim().toUpperCase();if(!sym)return;const P={name:(S.al.find(a=>String(a.id)===f.dataset.id)?.plan||{}).name||Q[sym]?.name||null,poche:f.poche.value.trim()||null,action:f.action.value.trim()||null};
+  for(const k of['zmin','zmax','alert','inv','obj','obj2','vol'])P[k]=wlNum(f[k].value);$('dlgWl').close();if(await wlSave([{symbol:WL_SYM[sym]||sym,note:f.note.value.trim()||null,plan:P}]))toast(sym+' enregistré')});
 // ---------- Évolution mois par mois ----------
 function monthRows(){const all=perfSeries();if(!all.length)return[];const by={};for(const x of all)by[x.d.slice(0,7)]=x;const ms=Object.keys(by).sort();
   return ms.map((m,i)=>{const e=by[m],p=i?by[ms[i-1]]:null;const fl=p?netFlows(p.d,e.d):0;return{m,d:e.d,v:e.v,ch:p?e.v-p.v:null,fl,mk:p?e.v-p.v-fl:null}})}
@@ -2277,7 +2350,7 @@ function renderSells(){if(!$('sellList'))return;const sells=TX.filter(t=>t.kind=
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-reason]');if(!b)return;const t=TX.find(x=>x.id===b.dataset.reason);const v=prompt('Pourquoi es-tu sorti de cette position ?',t.reason||'');if(v==null)return;
   const r=await sb.from('transactions').update({reason:v.trim()||null}).eq('id',t.id).select().single();if(r.error){toast(/reason/.test(r.error.message)?'Exécute d\'abord le fichier SQL v8':'Erreur : '+r.error.message);return}Object.assign(t,r.data);renderSells()});
 
-function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','signaux','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
+function route(){const v=(location.hash||'#accueil').slice(1);const ok=['accueil','portefeuille','marche','signaux','watchlist','alertes','emissions','selection','analyse','valorisation','dividendes','publications','sgi'].includes(v)?v:'accueil';
   for(const el of document.querySelectorAll('.view'))el.classList.toggle('on',el.id==='v-'+ok);
   for(const a of document.querySelectorAll('nav.tabs a'))a.setAttribute('aria-current',a.getAttribute('href')==='#'+ok?'page':'false');
   if(ok==='analyse')setTimeout(taEnter,50);
@@ -2309,7 +2382,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

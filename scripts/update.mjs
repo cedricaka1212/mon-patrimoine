@@ -532,6 +532,29 @@ async function yieldAlerts(settings, q, positions) {
   else if (lines.length) return; // envoi raté : on réessaiera au prochain passage
   if (changed) await upsert('meta', [{ k: 'yld_state', v: JSON.stringify(state) }], 'k');
 }
+// Watchlist (alerts kind 'watch' + plan) : zone d'achat, seuil d'alerte, invalidation sur clôture, objectif.
+// Une alerte par déclenchement ; elle se réarme quand la condition redevient fausse (état dans alerts.state).
+function watchStatusR(P, px, held) { // même logique que watchStatus() dans l'app
+  const sell = held || /vend|sortie|sell|all[eé]ger/i.test(P.action || ''), zmax = P.zmax ?? P.alert, zmin = P.zmin;
+  return { zone: zmax != null && px <= zmax && (zmin == null || px >= zmin), alert: P.alert != null && px <= P.alert, inv: P.inv != null && px < P.inv, obj: sell && P.obj != null && px >= P.obj };
+}
+async function watchPlans(q, positions = []) {
+  const held = new Set(positions.filter(p => +p.qty > 0 && p.symbol).map(p => p.symbol.toUpperCase()));
+  let rows; try { rows = await rest('alerts?select=*&kind=eq.watch&plan=not.is.null'); } catch (e) { if (/400|42703/.test(e.message)) return; throw e; }
+  const msgs = [];
+  for (const a of rows) {
+    const x = q[a.symbol], P = a.plan || {}; if (!x || !(x.close > 0)) continue;
+    const closed = (x.d && x.d < today) || now.getUTCHours() >= 16, c = +x.close, cond = watchStatusR(P, c, held.has(a.symbol)), st = { ...(a.state || {}) }; let ch = false;
+    const nm = `<b>${esc(a.symbol)}</b>${P.name || x.name ? ' (' + esc(P.name || x.name) + ')' : ''}`, why = a.note ? `\n   Ta note : ${esc(a.note)}` : '';
+    const fire = (k, txt) => { if (cond[k] && !st[k]) { st[k] = today; ch = true; msgs.push(txt + why); } else if (!cond[k] && st[k]) { delete st[k]; ch = true; } };
+    fire('zone', `🟢 ${nm} entre dans ta zone d'achat (${P.zmin != null && P.zmin !== P.zmax ? fmt(P.zmin) + ' – ' : '≤ '}${fmt(P.zmax ?? P.alert)} F) : cours <b>${fmt(c)} F</b>${P.action ? ' · ' + esc(P.action) : ''}`);
+    if (!cond.zone) fire('alert', `🔔 ${nm} passe sous ton seuil d'alerte ${fmt(P.alert)} F : cours <b>${fmt(c)} F</b>`); else if (st.alert && !cond.alert) { delete st.alert; ch = true; }
+    if (closed) fire('inv', `🛑 ${nm} : clôture <b>${fmt(c)} F</b> sous ton invalidation ${fmt(P.inv)} F. Ton scénario d'achat ne tient plus, revois-le.`);
+    fire('obj', `🎯 ${nm} atteint ton objectif ${fmt(P.obj)}${P.obj2 ? ' – ' + fmt(P.obj2) : ''} F : cours <b>${fmt(c)} F</b>. Prépare ta sortie.`);
+    if (ch) await rest(`alerts?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify({ state: st }), headers: { Prefer: 'return=minimal' } });
+  }
+  if (msgs.length) await telegram(`👁️ <b>Watchlist</b>\n${msgs.join('\n')}\n\nhttps://cedricaka1212.github.io/mon-patrimoine/#watchlist`);
+}
 async function planReminder(settings, det, tot) {
   for (const [uid, st] of Object.entries(settings)) {
     const T = st.targets, P = T?.plan; if (!P?.amount || !tot[uid] || !det[uid]) continue;
@@ -679,10 +702,11 @@ async function main() {
   }
   await crypto([...positions.filter(p => p.cls === 'cry').map(p => (p.symbol || '').toUpperCase()), ...alerts.map(a => a.symbol)]).catch(e => errors.push(e.message));
 
-  const q = Object.fromEntries((await rest('latest_quotes?select=symbol,close,cur,name')).map(x => [x.symbol, x]));
+  const q = Object.fromEntries((await rest('latest_quotes?select=symbol,close,cur,name,d')).map(x => [x.symbol, x]));
 
   // Alertes
   for (const a of alerts) {
+    if (a.kind === 'watch' && a.plan) continue; // watchlist avec zones : traitée par watchPlans (réarmement)
     const x = q[a.symbol]; if (!x || x.close == null) continue;
     const hit = a.dir === 'above' ? x.close >= a.target : x.close <= a.target;
     if (!hit) continue;
@@ -704,6 +728,8 @@ async function main() {
       ? `📉 <b>${esc(a.symbol)}</b>${nm} passe SOUS ta valorisation\nCours : <b>${fmt(x.close)} ${unit}</b> · valeur estimée ${fmt(a.target)} ${unit}, soit une décote de ${fmt((1 - x.close / a.target) * 100)} %.\nVoir l'onglet Valorisation : https://cedricaka1212.github.io/mon-patrimoine/#valorisation`
       : `🔔 <b>${esc(a.symbol)}</b>${nm} ${a.dir === 'above' ? 'a dépassé' : 'est passé sous'} ${fmt(a.target)} ${unit}\nCours : <b>${fmt(x.close)} ${unit}</b>`);
   }
+
+  try { await watchPlans(q, positions); } catch (e) { console.warn('Watchlist : ' + e.message); }
 
   // Historique du patrimoine de chaque utilisateur
   const settings = Object.fromEntries((await rest('settings?select=*')).map(s => [s.user_id, s]));

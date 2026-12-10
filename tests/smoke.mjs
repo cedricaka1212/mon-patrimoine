@@ -101,6 +101,10 @@ try {
   ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
   ok(await E(() => { S.cfg.targets = { ...(S.cfg.targets || {}), poc: { Croissance: 60, Rente: 40 } }; const sp = planSplit(100000, 'poc'); return sp.length > 0 && sp.reduce((a, x) => a + x.amt, 0) === 100000; }), 'plan mensuel : répartition = apport');
   ok(await E(() => !planMonth({ amount: 1e12 }).done), 'plan mensuel : mois non fait sans versement');
+  // Watchlist (données fictives)
+  ok(await E(() => { const R = parseWatchCsv('ticker,nom,poche,action,zone_achat_min,zone_achat_max,alerte_si_cours_inf_ou_egal,invalidation_cloture_inf,objectif,note\nAAAC,Test,Swing,Acheter,1000,1100,1050,950,1300-1400,Note &gt;1000; essai\nsucrivoire,Sucre,,Acheter,,,500,,,'); return R.length === 2 && R[0].plan.zmin === 1000 && R[0].plan.obj === 1300 && R[0].plan.obj2 === 1400 && R[0].note === 'Note >1000; essai' && R[1].symbol === 'SCRC' && R[1].plan.alert === 500 && R[1].plan.zmax === null; }), 'watchlist : import CSV (fourchette, entités, alias de ticker)');
+  ok(await E(() => { const P = { zmin: 1000, zmax: 1100, alert: 1050, inv: 950, obj: 1300 }; return watchStatus(P, 1200).st === 'wait' && Math.round(watchStatus(P, 1210).gap) === 10 && watchStatus(P, 1080).st === 'zone' && watchStatus(P, 1080).gap === 0 && watchStatus(P, 940).st === 'inv' && watchStatus(P, 1300, true).st === 'obj' && watchStatus(P, 1300).st === 'wait' && watchStatus({ ...P, action: 'Vendre 6 titres' }, 1300).st === 'obj' && watchStatus({ alert: 500 }, 480).st === 'zone'; }), 'watchlist : statuts et écart à la zone');
+  ok(await E(() => watchStatus({ zmin: 1000, zmax: 1000, alert: 1020 }, 1010).st === 'alert'), 'watchlist : seuil d\'alerte hors zone');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 } catch (e) { console.log('✗ ' + e.message); fail++; }
 await b.close(); srv.close();
