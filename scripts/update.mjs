@@ -445,13 +445,24 @@ async function planReminder(settings, det, tot) {
   for (const [uid, st] of Object.entries(settings)) {
     const T = st.targets, P = T?.plan; if (!P?.amount || !tot[uid] || !det[uid]) continue;
     const ym = today.slice(0, 7), k = 'plan_m_' + uid.slice(0, 8);
-    if (now.getUTCDate() < (+P.day || 5) || (await getMeta(k)) === ym) continue;
+    if (now.getUTCDate() < (+P.day || 5)) continue;
+    if ((await getMeta(k)) === ym) {
+      // relance douce si l'apport n'est toujours pas noté 3 jours après
+      const k2 = 'plan_r_' + uid.slice(0, 8);
+      if (now.getUTCDate() < (+P.day || 5) + 3 || (await getMeta(k2)) === ym) continue;
+      const fl = await rest(`flows?select=amount,note&user_id=eq.${uid}&kind=eq.dep&d=gte.${ym}-01`).catch(() => null);
+      if (!fl) continue;
+      const done = fl.some(f => /Plan mensuel/.test(f.note || '')) || fl.reduce((a, f) => a + (+f.amount || 0), 0) >= 0.9 * P.amount;
+      if (!done && await telegram(`⏰ Petit rappel : ton apport de ${fmt(+P.amount)} F de ce mois n'est pas encore noté.\nUne fois versé, touche « J'ai versé mon apport » sur l'Accueil : https://cedricaka1212.github.io/mon-patrimoine/#accueil`)) await upsert('meta', [{ k: k2, v: ym }], 'k');
+      else if (done) await upsert('meta', [{ k: k2, v: ym }], 'k');
+      continue;
+    }
     const dim = P.dim === 'cls' ? 'cls' : 'poc', tg = T[dim] || {}, act = det[uid][dim] || {}, C = +P.amount, N = tot[uid] + C;
     const keys = Object.keys(tg).filter(x => tg[x] !== '' && tg[x] != null); if (!keys.length) continue;
     const need = Object.fromEntries(keys.map(x => [x, Math.max(0, tg[x] / 100 * N - (act[x] || 0))])), sN = Object.values(need).reduce((a, x) => a + x, 0), sT = keys.reduce((a, x) => a + (+tg[x] || 0), 0) || 1;
     const put = Object.fromEntries(keys.map(x => [x, sN > C ? (sN ? C * need[x] / sN : 0) : need[x] + (C - sN) * (tg[x] / sT)]));
     const lines = keys.filter(x => put[x] >= 500).sort((a, b) => put[b] - put[a]).map(x => `• <b>${esc(dim === 'cls' ? (CLS_NM[x] || x) : x)}</b> : ${fmt(Math.round(put[x] / 1000) * 1000)} F`);
-    const ok = await telegram(`🗓️ <b>Ton apport du mois : ${fmt(C)} F</b>\nPour te rapprocher de tes cibles sans rien vendre :\n${lines.join('\n') || 'Place-le selon tes pourcentages cibles.'}\n\nEnregistre le versement dans l'app une fois fait : https://cedricaka1212.github.io/mon-patrimoine/#accueil`);
+    const ok = await telegram(`🗓️ <b>Ton apport du mois : ${fmt(C)} F</b>\nPour te rapprocher de tes cibles sans rien vendre :\n${lines.join('\n') || 'Place-le selon tes pourcentages cibles.'}\n\nUne fois versé, touche « J'ai versé mon apport » sur l'Accueil : https://cedricaka1212.github.io/mon-patrimoine/#accueil`);
     if (ok) await upsert('meta', [{ k, v: ym }], 'k');
   }
 }

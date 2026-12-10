@@ -99,6 +99,8 @@ try {
   ok(pf3 === 'FCP TEST:3:3:10500:11250;Societe Test:12:10:1050:1200', 'page Portefeuille : chaque bloc lu séparément, même si un champ change de nom (VL) : ' + pf3);
   // Objectif
   ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
+  ok(await E(() => { S.cfg.targets = { ...(S.cfg.targets || {}), poc: { Croissance: 60, Rente: 40 } }; const sp = planSplit(100000, 'poc'); return sp.length > 0 && sp.reduce((a, x) => a + x.amt, 0) === 100000; }), 'plan mensuel : répartition = apport');
+  ok(await E(() => !planMonth({ amount: 1e12 }).done), 'plan mensuel : mois non fait sans versement');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));
 } catch (e) { console.log('✗ ' + e.message); fail++; }
 await b.close(); srv.close();

@@ -427,6 +427,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
     <div class="chips hm-rng" id="hmRng"></div>
     <p class="st" id="hmSplit" style="margin:0 0 4px"></p><p class="st" style="margin:0 0 6px"><span class="sw" style="background:var(--acc)"></span>Patrimoine <span class="sw" style="background:var(--olive);margin-left:10px"></span>Apports cumulés (versements − retraits)</p><div class="fig" id="hmFig" style="min-height:230px"><svg id="hmSvg" role="img" aria-label="Évolution du patrimoine net"></svg><div class="hm-tip" id="hmTip" hidden></div></div>
   </div>
+  <div class="hcard" id="planCard"><div class="top"><h2>Mon plan du mois</h2></div><div id="planBody" style="margin-top:10px"></div></div>
   <div class="hcard" id="objCard"><div class="top"><h2>Mon objectif</h2></div><div id="objBody" style="margin-top:10px"></div></div>
   <div class="acts" style="margin:0 0 12px"><button class="pri" id="pfQuick">📋 Mettre à jour depuis FGI (coller ma page)</button></div>
   <div class="hm-kpis" id="hmKpis"></div>
@@ -734,6 +735,12 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <label>Échéance<input name="due" type="date" required></label><label>Rendement annuel supposé (%)<input name="rate" type="number" step="1" min="0" max="30"></label>
   <p class="full st">La trajectoire part de ton patrimoine du jour où tu fixes l'objectif. Les montants restent dans ta base privée.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" class="ghost" id="objDel">Retirer</button><button type="button" id="cancelObj">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
+<dialog id="dlgPlan"><form class="f" id="fPlan"><h2 class="full">Mon plan d'investissement mensuel</h2>
+  <label>Montant chaque mois (F CFA)<input name="amt" type="number" step="any" min="0" required></label><label>Jour du rappel<input name="day" type="number" min="1" max="28" required></label>
+  <label>Compte où tu verses<input name="acc" list="accList" placeholder="FGI"></label><label>Répartir par<select name="dim"><option value="poc">Poche (Croissance, Rente…)</option><option value="cls">Classe (Actions, Obligations…)</option></select></label>
+  <div class="full" id="planTg" style="--c:2"></div>
+  <p class="full st">Chaque mois, l'app calcule où placer ton apport pour te rapprocher de ces cibles sans rien vendre. Telegram te le rappelle le jour choisi, puis une seconde fois quelques jours après si l'apport n'est pas noté.</p>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" class="ghost" id="planDel">Arrêter le plan</button><button type="button" id="cancelPlan">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
 <dialog id="dlgPaste"><form class="f" id="fPaste"><h2 class="full">Coller une liste ou une page FGI</h2>
   <p class="full st"><b>Page « Portefeuille » de FGI</b> : sur fgi-bourseenligne.com, appuie longuement sur la page, « Tout sélectionner », « Copier », puis colle ici. L'app met à jour d'un coup tes titres, tes PRU, ton solde et ton montant à recevoir.<br>Marche aussi avec la page « Mouvements financiers », ou une liste : <b>28/03/2025 Versement 99 000</b></p>
   <label class="full">Liste<textarea id="pasteTxt" rows="8" style="width:100%;font:inherit" required></textarea></label>
@@ -951,6 +958,40 @@ function renderObj(){const box=$('objBody');if(!box)return;const o=(S.cfg.target
   $('objRate').oninput=e=>{$('objRateV').textContent=e.target.value+' %';const c2=objCalc({...o,rate:+e.target.value},V);const k=box.querySelectorAll('.obj-k b');k[0].textContent=c2.needL?short(c2.needL)+' F':'atteint ✓';k[1].textContent=c2.needH?short(c2.needH)+' F':'atteint ✓'};
   $('objRate').onchange=e=>saveObj({...o,rate:+e.target.value},true)}
 async function saveObj(o,quiet){const T={...(S.cfg.targets||{})};if(o)T.obj=o;else delete T.obj;const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast('Erreur : '+r.error.message);return}S.cfg=r.data;renderObj();if(!quiet)toast(o?'Objectif enregistré':'Objectif retiré')}
+// ---------- Plan d'investissement mensuel (carte Accueil) ----------
+const PLAN_CLS=['Actions BRVM','Obligations','FCP / OPCVM','Liquidités et épargne'];
+function planSplit(C,dim){const T=S.cfg.targets||{},tg=T[dim]||{},keys=Object.keys(tg).filter(k=>+tg[k]>0);if(!keys.length||!C)return[];
+  const act=alActual(dim),N=(totals().v||0)+C,sT=keys.reduce((a,k)=>a+(+tg[k]||0),0)||1,need=Object.fromEntries(keys.map(k=>[k,Math.max(0,tg[k]/100*N-(act[k]||0))])),sN=Object.values(need).reduce((a,x)=>a+x,0);
+  const put=Object.fromEntries(keys.map(k=>[k,sN>C?(sN?C*need[k]/sN:0):need[k]+(C-sN)*(tg[k]/sT)]));
+  let out=keys.map(k=>({k,amt:Math.round(put[k]/5000)*5000,pct:(act[k]||0)/((totals().v||1))*100,tg:+tg[k]})).filter(x=>x.amt>0).sort((a,b)=>b.amt-a.amt);
+  const diff=C-out.reduce((a,x)=>a+x.amt,0);if(out.length)out[0].amt+=diff;return out}
+function planMonth(P,ym=today().slice(0,7)){const fl=S.flows.filter(f=>f.kind==='dep'&&f.d.slice(0,7)===ym),tag=fl.find(f=>/Plan mensuel/.test(f.note||''));const sum=fl.reduce((a,f)=>a+(+f.amount||0),0);
+  return tag?{done:true,d:tag.d}:sum>=.9*P.amount?{done:true,d:fl[fl.length-1].d}:{done:false,sum}}
+function planStreak(P){let n=0,d=new Date();if(!planMonth(P).done)d.setMonth(d.getMonth()-1);for(let i=0;i<60;i++){const ym=d.toISOString().slice(0,7);if(!planMonth(P,ym).done)break;n++;d.setMonth(d.getMonth()-1)}return n}
+function renderPlan(){const box=$('planBody');if(!box)return;const P=(S.cfg.targets||{}).plan;
+  if(!P?.amount){box.innerHTML=`<p class="st">Fixe un apport chaque mois : l'app te dit où le placer (poches ou obligations) pour suivre tes cibles, te le rappelle sur Telegram et compte tes mois réussis.</p><button class="pri" id="planEdit">Créer mon plan</button>`;return}
+  const m=planMonth(P),mo=new Date().toLocaleDateString('fr-FR',{month:'long'}),dim=P.dim==='cls'?'cls':'poc',sp=planSplit(P.amount,dim),st=planStreak(P),day=+P.day||5,dd=new Date().getDate();
+  const lbl=k=>esc(k),acc=esc(P.acc||'FGI');
+  box.innerHTML=`<div class="acts" style="justify-content:space-between;align-items:baseline"><div><b style="font-size:22px">${F(P.amount)}</b> <span class="st">en ${mo}, rappel le ${day}</span></div>
+   <span class="${m.done?'up':dd>day?'dn':'st'}" style="font-weight:700">${m.done?'✓ Fait le '+new Date(m.d+'T12:00').toLocaleDateString('fr-FR'):dd>day?'À faire (en retard)':'À faire'}</span></div>
+   ${sp.length?`<p class="st" style="margin:10px 0 4px">${m.done?'Répartition conseillée (si pas encore placée) :':'Où le placer pour te rapprocher de tes cibles, sans rien vendre :'}</p>
+   <ul style="margin:0 0 6px;padding-left:18px">${sp.map(x=>`<li><b>${lbl(x.k)}</b> : ${F(x.amt)} <span class="st">(${x.pct.toFixed(0)} % aujourd'hui, cible ${x.tg} %)</span>${/Obligation/i.test(x.k)?' · <a href="#emissions">voir les émissions</a>':''}</li>`).join('')}</ul>`:`<p class="st">Ajoute tes cibles (bouton Modifier) pour que l'app répartisse ton apport.</p>`}
+   ${st?`<p class="st">🔥 ${st} mois d'affilée réussi${st>1?'s':''}.</p>`:''}
+   <div class="acts">${m.done?'':`<button class="pri" id="planDone">✓ J'ai versé mon apport (${acc})</button>`}<button class="ghost" id="planEdit">Modifier</button></div>`}
+function planTgUi(){const f=$('fPlan'),dim=f.dim.value,tg=(S.cfg.targets||{})[dim]||{},keys=dim==='poc'?POCKETS:PLAN_CLS;
+  $('planTg').innerHTML=`<p class="st" style="margin:4px 0">Tes cibles en % (total 100) :</p><div class="tfg" style="grid-template-columns:1fr 1fr">${keys.map(k=>`<label class="st">${esc(k)}<input type="number" min="0" max="100" step="1" data-ptg="${esc(k)}" value="${tg[k]??''}"></label>`).join('')}</div><p class="st" id="planSum"></p>`;planSumUi()}
+function planSumUi(){const t=[...document.querySelectorAll('[data-ptg]')].reduce((a,i)=>a+(+i.value||0),0);$('planSum').innerHTML=`Total : <b class="${Math.abs(t-100)<.5?'up':'dn'}">${t} %</b>`}
+document.addEventListener('click',async e=>{const id=e.target.id;
+  if(id==='planEdit'){const P=(S.cfg.targets||{}).plan||{},f=$('fPlan');f.amt.value=P.amount||'';f.day.value=P.day||5;f.acc.value=P.acc||'FGI';f.dim.value=P.dim||'poc';planTgUi();$('planDel').hidden=!P.amount;$('dlgPlan').showModal()}
+  if(id==='cancelPlan')$('dlgPlan').close();
+  if(id==='planDel'){if(!confirm('Arrêter le plan mensuel ?'))return;$('dlgPlan').close();const T={...(S.cfg.targets||{})};delete T.plan;await saveTargets(T);renderPlan();renderAlloc();toast('Plan arrêté')}
+  if(id==='planDone'){const P=(S.cfg.targets||{}).plan,acc=P.acc||'FGI';if(!confirm(`Noter un versement de ${F(P.amount)} sur ${acc} aujourd'hui ? Ton solde espèces ${acc} augmentera d'autant.`))return;
+    const r=await sb.from('flows').insert({kind:'dep',amount:P.amount,d:today(),account:acc,note:'Plan mensuel'}).select().single();if(r.error){toast('Erreur : '+r.error.message);return}
+    S.flows.push(r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1);await cashAdd(+P.amount,null,acc);toast('Apport noté 👍');render()}});
+$('fPlan').dim.onchange=planTgUi;$('fPlan').addEventListener('input',e=>{if(e.target.dataset.ptg!=null)planSumUi()});
+$('fPlan').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,a=+f.amt.value||0,d=Math.min(28,Math.max(1,+f.day.value||5)),dim=f.dim.value;if(!a)return;
+  const tg={};document.querySelectorAll('[data-ptg]').forEach(i=>{if(i.value!=='')tg[i.dataset.ptg]=+i.value});const T={...(S.cfg.targets||{})};T[dim]={...(T[dim]||{}),...tg};
+  T.plan={amount:a,day:d,dim,acc:(f.acc.value||'FGI').trim()};$('dlgPlan').close();await saveTargets(T);renderPlan();renderAlloc();toast('Plan mensuel enregistré')});
 document.addEventListener('click',e=>{if(e.target.id!=='objEdit')return;const o=(S.cfg.targets||{}).obj||{low:25e6,high:30e6,due:'2027-12-31',rate:10};const f=$('fObj');f.low.value=o.low;f.high.value=o.high;f.due.value=o.due;f.rate.value=o.rate||10;$('objDel').hidden=!(S.cfg.targets||{}).obj;$('dlgObj').showModal()});
 $('fObj').addEventListener('submit',e=>{e.preventDefault();const f=e.target,lo=+f.low.value,hi=Math.max(lo,+f.high.value||lo);if(!lo||!f.due.value)return;$('dlgObj').close();const old=(S.cfg.targets||{}).obj;
   saveObj({low:lo,high:hi,due:f.due.value,rate:+f.rate.value||10,start_v:old?.start_v??Math.round(totals().v),start_d:old?.start_d??today()})});
@@ -1582,7 +1623,7 @@ function renderHome(){if(!$('hmTotal'))return;const t=totals(),v=t.v,td=today();
     kp('Liquidités libres',F(cash).replace(' F CFA',' F'),'bloquées : '+short(S.pos.filter(p=>p.cls==='eng'&&!isRecv(p)).reduce((a,p)=>a+val(p),0))+' F (souscriptions, ordres)'+(S.pos.some(isRecv)?' · à recevoir : '+short(S.pos.filter(isRecv).reduce((a,p)=>a+val(p),0))+' F (ventes en règlement)':''),cash<0?'dn':'')+
     kp('Exposition banques',nf.format(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0)/(v||1)*100)+' %',short(S.pos.filter(p=>sectorOf(p)===SECT2.FIN).reduce((a,p)=>a+val(p),0))+' F en direct, hors FCP','','#accueil')+
     (bp?kp('Face au BRVM Composite',(bp.p-bp.i>=0?'+':'')+nf2.format(bp.p-bp.i)+' pts',`moi ${pct(bp.p)} · indice ${pct(bp.i)}`,bp.p-bp.i>=0?'up':'dn'):kp('Positions suivies',String(S.pos.filter(p=>!isCash(p)).length),'hors liquidités'));
-  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}try{renderObj()}catch(e){}
+  renderEx();renderPerf();renderLines();renderAlloc();renderGoals();try{renderMonths()}catch(e){}try{renderProj()}catch(e){}try{renderObj()}catch(e){}try{renderPlan()}catch(e){}
   const neg=S.pos.filter(p=>isCash(p)&&+p.qty<0);$('hmWarn').innerHTML=neg.map(p=>`<p class="hit" style="margin:0 0 10px">⚠️ Solde espèces négatif sur <b>${esc(accOf(p))}</b> (${F(+p.qty)}) : un achat a sans doute été enregistré sans le versement correspondant. Corrige le solde avec le bouton « Solde » dans Mes comptes.</p>`).join('');
   // répartition
   const ent=hmSeg==='acc'?accounts().map((a,i)=>[a.name,a.v,PAL[i%PAL.length]]):Object.entries(t.by).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]).map(([k,x])=>[(CLS[k]||CLS.aut).l,x,(CLS[k]||CLS.aut).c]);
@@ -1994,7 +2035,7 @@ function renderReb(tg,act,v){const box=$('rebBox');if(!box)return;const keys=Obj
    ${P.amount?`<p class="st">Actif : ${F(P.amount)} le ${P.day} de chaque mois, réparti ${P.dim==='cls'?'par classe':'par poche'}.</p>`:''}</div>`);
   $('rebIn').onchange=e=>{rebC=+e.target.value||0;renderAlloc()};
   const savePlan=async plan=>{const T={...(S.cfg.targets||{})};if(plan)T.plan=plan;else delete T.plan;const r=await sb.from('settings').upsert({user_id:uid,usd:S.cfg.usd||600,targets:T},{onConflict:'user_id'}).select().single();if(r.error){toast('Erreur : '+r.error.message);return}S.cfg=r.data;renderAlloc();toast(plan?'Plan mensuel enregistré':'Plan mensuel arrêté')};
-  $('planSave').onclick=()=>{const a=+$('planAmt').value||0,d=Math.min(28,Math.max(1,+$('planDay').value||5));if(!a){toast('Indique un montant');return}rebC=a;savePlan({amount:a,day:d,dim:alDim})};
+  $('planSave').onclick=()=>{const a=+$('planAmt').value||0,d=Math.min(28,Math.max(1,+$('planDay').value||5));if(!a){toast('Indique un montant');return}rebC=a;savePlan({...((S.cfg.targets||{}).plan||{}),amount:a,day:d,dim:alDim})};
   if($('planOff'))$('planOff').onclick=()=>savePlan(null)}
 
 // ---------- Bilan fiscal annuel ----------
@@ -2226,7 +2267,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------
