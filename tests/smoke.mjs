@@ -94,6 +94,9 @@ try {
     const b = a.replace(/\n(?=[\d+-])/g, '\t'); const A = parsePfFgi(a), B = parsePfFgi(b);
     const f = x => x.cash + '|' + x.pend + '|' + x.blk + '|' + x.lines.map(l => [l.name, l.qty, l.disp, l.cmp, l.px, l.val].join(':')).join(';'); return { a: f(A), b: f(B) }; });
   ok(pf.a === '120500|9000|0|Société test:12:10:1050:1200:14400;FCP TEST CROISSANCE:3:3:10500:11250:33750' && pf.b === pf.a, 'page Portefeuille FGI lue (espèces, crédit en attente, titres, FCP) : ' + pf.a);
+  const pf3 = await E(() => { const t = "Solde espèce 50 000 FCFA\nTitre\tFCP TEST\nQté\t3\nQté disp.\t3\nCMP\t10 500\nVL\t11 250\nValorisation\t33 750\nTitre\tSociete Test\nQté\t12\nQté disp.\t10\nQté Nantie\t0\nCMP\t1 050\nMt d'acquisition\t12 600\nCours de clôture\t1 200\n+/- Value\t-1 800\nPerf.\t-3%\nInt. courus\t0\nValorisation\t14 400";
+    return parsePfFgi(t).lines.map(l => [l.name, l.qty, l.disp, l.cmp, l.px].join(':')).join(';'); });
+  ok(pf3 === 'FCP TEST:3:3:10500:11250;Societe Test:12:10:1050:1200', 'page Portefeuille : chaque bloc lu séparément, même si un champ change de nom (VL) : ' + pf3);
   // Objectif
   ok(await E(() => { const c = objCalc({ low: 2e6, high: 3e6, due: '2030-12-31', rate: 10 }, 1e6); return c.needL > 0 && c.needH > c.needL; }), 'objectif : apport mensuel calculé');
   ok(errs.length === 0, 'aucune erreur JavaScript' + (errs.length ? ' : ' + errs.join(' | ') : ''));

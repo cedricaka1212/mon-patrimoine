@@ -1837,8 +1837,11 @@ const PF_ALIAS={SODECI:'SDCC',SODE:'SDCC',SONATEL:'SNTS',ORANGE:'ORAC',NSIA:'NSB
 function parsePfFgi(text){const t=text.replace(/\u00a0|\u202f/g,' ').replace(/\r/g,'');const num=s=>+String(s).replace(/\s/g,'').replace(',','.');
   const g=re=>{const m=t.match(re);return m?num(m[1]):null};
   const cash=g(/Solde esp[èe]ces?\s*([\d ]+?)\s*F\s*CFA/i)??g(/Esp[èe]ces\s*([\d ]+?)\s*F\s*CFA/i),blk=g(/bloqu[ée] en achat\s*([\d ]+?)\s*F\s*CFA/i),pend=g(/cr[ée]dit en attente\s*([\d ]+?)\s*F\s*CFA/i);
-  const L=[];const N='(\\d{1,3}(?: \\d{3})*(?:,\\d+)?)';const B=new RegExp('Titre\\s+([^\\n\\t]+?)\\s*Qt[ée]\\s+'+N+'\\s+Qt[ée] disp\\.?\\s+'+N+'[\\s\\S]*?CMP\\s+'+N+'[\\s\\S]*?Cours de cl[ôo]ture\\s+'+N+'[\\s\\S]*?Valorisation\\s+'+N,'gi');let m;
-  while((m=B.exec(t)))L.push({name:m[1].trim(),qty:num(m[2]),disp:num(m[3]),cmp:num(m[4]),px:num(m[5]),val:num(m[6])});
+  // découpe par bloc « Titre » puis lecture de chaque champ, dans n'importe quel ordre (plus tolérant aux copies de page)
+  const N='(-?\\d{1,3}(?:[ .]\\d{3})*(?:,\\d+)?|-?\\d+(?:,\\d+)?)',fld=(b,re)=>{const m=b.match(new RegExp(re+'\\s*[:\\t ]?\\s*'+N,'i'));return m?num(m[1].replace(/\./g,'')):null};const L=[];
+  for(const b of t.split(/(?=(?:^|\n|\t| )Titre\b)/)){const nm=b.match(/Titre\s*[:\t ]?\s*\n?\s*([^\n\t]+?)\s*(?:\n|\t|Qt[ée]\b|Quantit[ée]\b|$)/i);if(!nm)continue;
+    const qty=fld(b,'(?:Qt[ée]|Quantit[ée])(?! ?(?:disp|nanti))');if(qty==null)continue;const disp=fld(b,'Qt[ée] ?disp\\.?');
+    L.push({name:nm[1].trim(),qty,disp:disp??qty,cmp:fld(b,'(?:CMP|PRU|Co[uû]t moyen)'),px:fld(b,'(?:Cours de cl[ôo]ture|Cours|VL)'),val:fld(b,'Valorisation')})}
   return L.length||cash!=null?{cash,blk,pend,lines:L}:null}
 function pfSym(name){const w=[...words(name)];for(const x of w)if(PF_ALIAS[x]&&Q[PF_ALIAS[x]])return PF_ALIAS[x];return matchSym(name)}
 let PF=null;
@@ -1853,10 +1856,10 @@ function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].inc
   const bk=blkOf(acc);if(d.blk!=null&&Math.abs(bk-d.blk)>1)rows.push({k:'blk',v:d.blk,a:bk,ch:false});
   PF={rows,acc};const nch=rows.filter(r=>r.ch).length;
   $('pfMsg').innerHTML=`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`;
-  const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&r.k!=='blk'?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
+  const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&!['blk','gone'].includes(r.k)?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
   $('pfRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Ligne</th><th class="num">Dans l'app</th><th class="num">Chez FGI</th></tr></thead><tbody>${rows.map((r,i)=>
     r.k==='pos'?row(r,i,esc(r.p?r.p.name:r.l.name)+(r.p?'':' <small>(nouvelle ligne)</small>'),r.p?`${nf2.format(+r.p.qty)} · PRU ${nf.format(Math.round(+r.p.pru))}${r.fcp?' · VL '+nf.format(Math.round(+(r.p.px??0))):''}`:'—',`${nf2.format(r.l.qty)}${r.l.disp!==r.l.qty?` <small>(${nf2.format(r.l.disp)} dispo.)</small>`:''} · PRU ${nf.format(r.l.cmp)}${r.fcp?' · VL '+nf.format(r.l.px):''}`)
-    :r.k==='gone'?row(r,i,esc(r.p.name)+' <small>absent chez FGI → mettre à 0</small>',nf2.format(+r.p.qty),'0')
+    :r.k==='gone'?row(r,i,esc(r.p.name)+' <small>pas trouvé dans le texte collé : coche seulement si tu l\'as vendu</small>',nf2.format(+r.p.qty),'0')
     :r.k==='cash'?row(r,i,'Espèces (solde)',F(r.a),F(r.v))
     :r.k==='recv'?row(r,i,'À recevoir (ventes en règlement)',F(r.a),F(r.v))
     :row(r,i,'Cash bloqué'+(r.v===0?' <small>(coche pour le retirer de l\'app si ta souscription ou ton ordre est terminé)</small>':' <small>(à vérifier toi-même)</small>'),F(r.a),F(r.v))).join('')}</tbody></table>`;
@@ -1864,7 +1867,7 @@ function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].inc
 $('cancelPf').onclick=()=>$('dlgPf').close();
 $('fPf').addEventListener('submit',async e=>{e.preventDefault();if(!PF)return;const pick=[...document.querySelectorAll('[data-pfx]')].filter(c=>c.checked).map(c=>PF.rows[+c.dataset.pfx]);$('dlgPf').close();const acc=PF.acc;let n=0;
   try{for(const r of pick){
-    if(r.k==='pos'){const upd={qty:r.l.qty,pru:r.l.cmp};if(r.fcp||!r.sym)upd.px=r.l.px;
+    if(r.k==='pos'){const upd={qty:r.l.qty};if(r.l.cmp!=null)upd.pru=r.l.cmp;if(r.fcp||!r.sym)upd.px=r.l.px;
       if(r.p){const row=chk(await sb.from('positions').update(upd).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
       else{const q=r.sym?Q[r.sym]:null;const row=chk(await sb.from('positions').insert({name:q?.name||r.l.name,symbol:r.sym||null,cls:r.fcp?'fcp':bondLike(r.sym,r.l.name)?'obl':'act',cur:'XOF',div:0,account:acc,...upd}).select().single());S.pos.push(row)}n++}
     else if(r.k==='gone'){const row=chk(await sb.from('positions').update({qty:0}).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);n++}
