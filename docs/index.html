@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="theme-color" content="#0B1220">
+<meta name="theme-color" content="#2B0B16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -255,24 +255,24 @@ input,select,textarea,button{background:var(--card)}
 @media(prefers-reduced-motion:reduce){.sto .sl.on .rise{animation:none;opacity:1;transform:none}.sto .sl.on svg.sp path{animation:none;stroke-dashoffset:0}.sto .gb i{transition:none}}
 </style>
 <style>
-/* Thème « Or & Nuit » : bleu nuit profond, accents dorés, titres en serif ; sombre par défaut, clair ivoire au choix */
-:root,:root[data-theme=dark]{color-scheme:dark;--bg:#0A111E;--ink:#EEF1F6;--mut:#93A0B5;--line:#1F2A3D;--soft:#151F31;--pru:#3FBF7F;--car:#F0645A;--card:#111A2B;--acc:#C9A24A;--olive:#6E8FBF;--gold2:#E3C98F;--hero:none}
-:root[data-theme=light]{color-scheme:light;--bg:#F6F2EA;--ink:#142033;--mut:#5E6B80;--line:#E4DCCB;--soft:#ECE5D6;--pru:#1E8A57;--car:#C0392B;--card:#FFFDF8;--acc:#A8842F;--olive:#3E5F8A;--gold2:#8A6A2A}
+/* Thème « Bordeaux cerise & Or » : bordeaux profond, accents dorés, titres en serif ; sombre par défaut, clair ivoire au choix */
+:root,:root[data-theme=dark]{color-scheme:dark;--bg:#16080E;--ink:#F6ECEF;--mut:#BC9DA7;--line:#3A1C28;--soft:#2A121C;--pru:#3FBF7F;--car:#FF6B6B;--card:#200D16;--acc:#C9A24A;--olive:#D9798E;--gold2:#E3C98F;--hero:none}
+:root[data-theme=light]{color-scheme:light;--bg:#F8F1EC;--ink:#2B0E18;--mut:#7B5A64;--line:#EAD8D1;--soft:#F1E4DE;--pru:#1E8A57;--car:#C0392B;--card:#FFFCFA;--acc:#A8842F;--olive:#9B2C46;--gold2:#8A6A2A}
 body{background:var(--bg);font-family:"Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,.login h1,.hcard h2,.box h2,.pick h3{font-family:Fraunces,"Libre Caslon Text",Georgia,serif;font-weight:600;letter-spacing:0}
 .total,.hm-total,.kp b{font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-weight:800;letter-spacing:-.02em}
-/* bandeau du haut : bleu nuit, fin liseré doré */
-.hero{background:radial-gradient(120% 80% at 100% 0%,rgba(201,162,74,.10),transparent 60%),linear-gradient(180deg,#0D1626,#0A111E)!important;border-bottom:1px solid rgba(201,162,74,.25);color:#EEF1F6}
-:root[data-theme=light] .hero{background:linear-gradient(180deg,#0F1A2D,#14223A)!important}
-.hero .st,.hero .kpis{color:#A9B4C6}.hero .kpis b{color:#fff}.hero h1{color:#F3E4BE}
+/* bandeau du haut : bordeaux cerise, fin liseré doré */
+.hero{background:radial-gradient(120% 80% at 100% 0%,rgba(201,162,74,.10),transparent 60%),linear-gradient(180deg,#3A0E1E,#1E0911)!important;border-bottom:1px solid rgba(201,162,74,.28);color:#F6ECEF}
+:root[data-theme=light] .hero{background:linear-gradient(180deg,#5C1328,#7A1B35)!important}
+.hero .st,.hero .kpis{color:#D8B9C2}.hero .kpis b{color:#fff}.hero h1{color:#F3E4BE}
 .hero .kpis span{background:rgba(255,255,255,.05);border:1px solid rgba(201,162,74,.18)}
 .hero .kpis b.up{color:#6FE0A6!important}.hero .kpis b.dn{color:#FF9A90!important}
 .hero button,.hero button.ghost{color:#E3C98F;background:transparent;border:1px solid rgba(201,162,74,.35);border-radius:999px}
 /* onglets en pilule */
 .hero nav.tabs{background:rgba(255,255,255,.04);border:1px solid rgba(201,162,74,.15);border-radius:999px;padding:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .hero nav.tabs::-webkit-scrollbar{display:none}
-.hero nav.tabs a{flex:none;color:#A9B4C6;background:transparent;border-radius:999px;white-space:nowrap;min-height:38px;font-size:14px;padding:8px 14px}
-.hero nav.tabs a[aria-current=page]{background:#C9A24A;color:#0A111E;font-weight:700}
+.hero nav.tabs a{flex:none;color:#D8B9C2;background:transparent;border-radius:999px;white-space:nowrap;min-height:38px;font-size:14px;padding:8px 14px}
+.hero nav.tabs a[aria-current=page]{background:#C9A24A;color:#2A0A14;font-weight:700}
 /* cartes discrètes */
 .box,.hcard,.kp,.pick,.login,.mcard{background:var(--card);border:1px solid var(--line);border-top:1px solid var(--line);box-shadow:none;border-radius:20px}
 .box{border-top:1px solid var(--line)}.grid>.box:first-child,.tops .box:nth-child(n){border-top-color:var(--line)}
@@ -285,20 +285,20 @@ td{border-bottom:1px solid var(--line)}
 .hcard h2::before,.box>.top>h2::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc);margin:0 8px 3px 0;vertical-align:middle}
 /* boutons */
 button,.btn,input,select,textarea{background:var(--soft);border-color:var(--line);border-radius:12px}
-button.pri{background:var(--acc);border-color:var(--acc);color:#0A111E;font-weight:700}
+button.pri{background:var(--acc);border-color:var(--acc);color:#2A0A14;font-weight:700}
 :root[data-theme=light] button.pri{color:#fff}
 button.ghost{background:transparent}
 .seg{background:var(--soft);border:1px solid var(--line)}
-.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#0A111E;box-shadow:none}
+.seg button[aria-pressed=true],.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2A0A14;box-shadow:none}
 :root[data-theme=light] .seg button[aria-pressed=true],:root[data-theme=light] .chips button[aria-pressed=true]{color:#fff}
 .hm-chg span{background:var(--soft);border:1px solid var(--line)}
 .hit{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px}
-dialog::backdrop{background:rgba(5,9,16,.7);backdrop-filter:blur(3px)}
+dialog::backdrop{background:rgba(18,4,9,.72);backdrop-filter:blur(3px)}
 .login{border-top:2px solid var(--acc)}.login h1{color:var(--acc)}
 a{color:var(--acc)}
 .installTip{background:var(--card);border-color:rgba(201,162,74,.35);color:var(--ink)}
-.toast{background:#C9A24A;color:#0A111E}
+.toast{background:#C9A24A;color:#2A0A14}
 #hist polyline,#hSvg polyline{stroke:var(--acc)}#hist polygon,#hSvg polygon{fill:var(--acc)}#hist circle,#hSvg circle{fill:var(--acc)}
 </style>
 <style>
