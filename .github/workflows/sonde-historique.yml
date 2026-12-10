@@ -18,6 +18,6 @@ jobs:
         env: { FROM: '2010-01-01', TO: '2025-11-03' }
       - name: Publier les textes sur la branche historique-boc-textes
         run: |
-          cd /tmp/out && ls | head; du -sh .
+          cd /tmp/out && du -sh . && for y in */; do y=${y%/}; tar czf $y.tgz $y && rm -rf $y; done && ls -la
           git init -q -b historique-boc-textes && git add -A && git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "Textes BOC archivés"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" historique-boc-textes
