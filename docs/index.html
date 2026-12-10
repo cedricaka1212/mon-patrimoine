@@ -338,6 +338,22 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
 [hidden]{display:none!important}
 .tfg{display:grid;gap:6px;margin-top:8px}.tfg>div{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:8px 12px}.tfg small{display:block;color:var(--mut);font-size:12px}.tfg input{padding:6px 8px}.tfi{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}.tfi label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.tfi select{padding:5px 6px;font-size:13px}.cust{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}.cust h3{font-size:15px;margin:0 0 6px}
 </style>
+<style>
+/* Ambiance « Noël » : vert sapin profond, bordeaux cerise et or, neige légère (activée du 1er décembre au 6 janvier ou au choix dans Réglages) */
+:root[data-season=xmas],:root[data-season=xmas][data-theme=dark]{--bg:#0A1712;--card:#0F2219;--soft:#142C21;--line:#1F3D2E;--mut:#9DB5A8;--ink:#F1F4EF;--olive:#5FAE83}
+:root[data-season=xmas][data-theme=light]{--bg:#F7F2E7;--card:#FFFDF7;--soft:#EEE7D6;--line:#E0D6C0;--mut:#5C6E62;--ink:#13261C;--olive:#1F5A3A}
+:root[data-season=xmas] .hero{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 40'%3E%3Cg fill='%231F5A3A' stroke='%23C9A24A' stroke-width='.8'%3E%3Cpath d='M30 22c-6-2-10-8-20-6 3 2 2 5 5 6-3 1-4 4-7 5 9 3 15-1 22-5z'/%3E%3Cpath d='M34 22c6-2 10-8 20-6-3 2-2 5-5 6 3 1 4 4 7 5-9 3-15-1-22-5z'/%3E%3C/g%3E%3Cg fill='%23D23A55'%3E%3Ccircle cx='29' cy='25' r='3.4'/%3E%3Ccircle cx='35' cy='25' r='3.4'/%3E%3Ccircle cx='32' cy='20' r='3.4'/%3E%3C/g%3E%3C/svg%3E") no-repeat right 14px top 12px/64px 40px,radial-gradient(90% 70% at 100% 0%,rgba(201,162,74,.16),transparent 60%),linear-gradient(180deg,#6A1630,#3A0C1C)!important;border-bottom:2px solid #C9A24A;box-shadow:inset 0 -6px 0 -4px #1F5A3A}
+:root[data-season=xmas] .hero h1::after{content:" ✦";color:#E8C76A;font-size:.6em;vertical-align:.45em;text-shadow:0 0 10px rgba(232,199,106,.7)}
+:root[data-season=xmas] .hero nav.tabs a[aria-current=page]{box-shadow:0 0 0 2px rgba(31,90,58,.9)}
+:root[data-season=xmas] .mcard{border-left-color:#1F5A3A}
+:root[data-season=xmas] .hcard h2::before,:root[data-season=xmas] .box>.top>h2::before{background:#D23A55;box-shadow:8px 0 0 -1px #1F8A5A;margin-right:16px}
+:root[data-season=xmas] dialog::backdrop{background:rgba(4,12,8,.72)}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+#snow i{position:absolute;top:-12px;width:var(--s);height:var(--s);border-radius:50%;background:#fff;opacity:var(--o);filter:blur(.4px);animation:snowf var(--d) linear var(--w) infinite}
+:root[data-theme=light] #snow i{background:#C9A24A}
+@keyframes snowf{0%{transform:translate(0,-10px)}50%{transform:translate(var(--x),50vh)}100%{transform:translate(0,105vh)}}
+@media(prefers-reduced-motion:reduce){#snow{display:none}}
+</style>
 </head>
 <body>
 <div id="login" class="login" hidden>
@@ -422,6 +438,8 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
     <label class="st">Widget iPhone (app gratuite Scriptable) : affiche ton patrimoine, la variation du jour et ton cash libre sur l'écran d'accueil</label>
     <div class="acts" style="margin:6px 0 6px"><button id="wgScript">1. Copier le script</button><button id="wgNew">2. Créer mon code</button><button class="ghost" id="wgOff">Désactiver le widget</button></div>
     <div id="wgBox" class="st" style="margin-bottom:12px"></div>
+    <label class="st" for="season">Ambiance de l'app</label>
+    <div class="acts" style="margin:6px 0 12px"><select id="season" style="max-width:320px"><option value="auto">Automatique (Noël du 1er décembre au 6 janvier)</option><option value="xmas">Noël 🎄</option><option value="off">Bleu nuit, cerise et or</option></select><label class="st" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="snowOn" checked style="width:auto"> Neige</label></div>
     <div id="feeBox" style="margin-bottom:12px"></div>
     <div id="irvmBox" style="margin-bottom:12px"></div>
     <div id="holBox" style="margin-bottom:12px"></div>
@@ -2146,6 +2164,20 @@ $('fLogin').addEventListener('submit',async e=>{e.preventDefault();const email=e
   $('loginMsg').textContent=error?'Erreur : '+error.message:'Lien envoyé. Ouvrez votre boîte mail et cliquez dessus.'});
 const applyTheme=t=>{document.documentElement.dataset.theme=t;$('theme').textContent=t==='dark'?'Mode clair':'Mode sombre';try{localStorage.setItem('theme2',t)}catch(e){}};
 applyTheme((()=>{try{return localStorage.getItem('theme2')}catch(e){}})()||'dark');
+const lsG=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+function isXmas(d=new Date()){const m=d.getMonth(),j=d.getDate();return m===11||(m===0&&j<=6)}
+function applySeason(){const v=lsG('season')||'auto',on=v==='xmas'||(v==='auto'&&isXmas()),sn=lsG('snow')!=='0';
+  if(on)document.documentElement.dataset.season='xmas';else delete document.documentElement.dataset.season;
+  let el=document.getElementById('snow');
+  if(on&&sn&&!el){el=document.createElement('div');el.id='snow';el.setAttribute('aria-hidden','true');
+    for(let i=0;i<22;i++){const f=document.createElement('i'),r=Math.random;f.style.cssText=`left:${(r()*100).toFixed(1)}%;--s:${(2+r()*3).toFixed(1)}px;--o:${(.25+r()*.45).toFixed(2)};--d:${(9+r()*10).toFixed(1)}s;--w:-${(r()*18).toFixed(1)}s;--x:${(r()*40-20).toFixed(0)}px`;el.appendChild(f)}
+    document.body.appendChild(el)}
+  else if((!on||!sn)&&el)el.remove();
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=on?'#3A0C1C':'#0A111E';
+  const se=$('season'),so=$('snowOn');if(se)se.value=v;if(so)so.checked=sn}
+applySeason();
+$('season').onchange=e=>{lsS('season',e.target.value);applySeason()};
+$('snowOn').onchange=e=>{lsS('snow',e.target.checked?'1':'0');applySeason()};
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
