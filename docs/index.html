@@ -670,11 +670,14 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <label>Échéance<input name="due" type="date" required></label><label>Rendement annuel supposé (%)<input name="rate" type="number" step="1" min="0" max="30"></label>
   <p class="full st">La trajectoire part de ton patrimoine du jour où tu fixes l'objectif. Les montants restent dans ta base privée.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" class="ghost" id="objDel">Retirer</button><button type="button" id="cancelObj">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
-<dialog id="dlgPaste"><form class="f" id="fPaste"><h2 class="full">Coller une liste</h2>
-  <p class="full st">Une ligne par opération : la date, le type (Versement, Retrait ou Dividendes) puis le montant. Exemple : <b>28/03/2025 Versement 99 000</b></p>
+<dialog id="dlgPaste"><form class="f" id="fPaste"><h2 class="full">Coller une liste ou une page FGI</h2>
+  <p class="full st"><b>Page « Portefeuille » de FGI</b> : sur fgi-bourseenligne.com, appuie longuement sur la page, « Tout sélectionner », « Copier », puis colle ici. L'app met à jour d'un coup tes titres, tes PRU, ton solde et ton montant à recevoir.<br>Marche aussi avec la page « Mouvements financiers », ou une liste : <b>28/03/2025 Versement 99 000</b></p>
   <label class="full">Liste<textarea id="pasteTxt" rows="8" style="width:100%;font:inherit" required></textarea></label>
   <label class="full">Compte<input id="pasteAcc" list="accList" placeholder="ex. Daba Finance"></label>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelPaste">Annuler</button><button class="pri">Vérifier</button></div></form></dialog>
+<dialog id="dlgPf"><form class="f" id="fPf"><h2 class="full">Mettre l'app à jour avec FGI</h2>
+  <p class="full st" id="pfMsg"></p><div class="full scroll" id="pfRows" style="max-height:58vh;overflow:auto"></div>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelPf">Annuler</button><button class="pri">Mettre à jour</button></div></form></dialog>
 <dialog id="dlgRel"><form class="f" id="fRel"><h2 class="full" id="relT">Relevé</h2>
   <p class="full st" id="relMsg"></p><div class="full scroll" id="relRows" style="max-height:55vh;overflow:auto"></div>
   <label class="full"><span><input type="checkbox" id="relDiv" style="width:auto;min-height:0" checked> Enregistrer aussi les dividendes encaissés (revenus passifs)</span></label>
@@ -1828,8 +1831,51 @@ async function showRel(rows,acc){REL_ACC=acc;const fk=new Set(S.flows.map(x=>x.k
   $('relRows').insertAdjacentHTML('beforebegin','');{const old=document.querySelector('#fRel .relchk');if(old)old.remove();const h=relCheckHtml(acc);if(h)$('relRows').insertAdjacentHTML('beforebegin',h)}
   $('dlgRel').showModal()}
 // Coller une liste (ex. relevés Daba en captures d'écran) : « 28/03/2025 Versement 99 000 »
+// ---------- Page « Portefeuille » de la bourse en ligne FGI : mise à jour en un geste ----------
+const PF_ALIAS={SODECI:'SDCC',SODE:'SDCC',SONATEL:'SNTS',ORANGE:'ORAC',NSIA:'NSBC',BRIDGE:'BBGC',SGBCI:'SGBC',SIB:'SIBC',ECOBANK:'ECOC',SOLIBRA:'SLBC',SAPH:'SPHC',SOGB:'SOGC',PALMCI:'PALC',ORAGROUP:'ORGT',CORIS:'CBIBF',ONATEL:'ONTBF',TOTAL:'TTLC',CFAO:'CFAC'};
+function parsePfFgi(text){const t=text.replace(/\u00a0|\u202f/g,' ').replace(/\r/g,'');const num=s=>+String(s).replace(/\s/g,'').replace(',','.');
+  const g=re=>{const m=t.match(re);return m?num(m[1]):null};
+  const cash=g(/Solde esp[èe]ces?\s*([\d ]+?)\s*F\s*CFA/i)??g(/Esp[èe]ces\s*([\d ]+?)\s*F\s*CFA/i),blk=g(/bloqu[ée] en achat\s*([\d ]+?)\s*F\s*CFA/i),pend=g(/cr[ée]dit en attente\s*([\d ]+?)\s*F\s*CFA/i);
+  const L=[];const N='(\\d{1,3}(?: \\d{3})*(?:,\\d+)?)';const B=new RegExp('Titre\\s+([^\\n\\t]+?)\\s*Qt[ée]\\s+'+N+'\\s+Qt[ée] disp\\.?\\s+'+N+'[\\s\\S]*?CMP\\s+'+N+'[\\s\\S]*?Cours de cl[ôo]ture\\s+'+N+'[\\s\\S]*?Valorisation\\s+'+N,'gi');let m;
+  while((m=B.exec(t)))L.push({name:m[1].trim(),qty:num(m[2]),disp:num(m[3]),cmp:num(m[4]),px:num(m[5]),val:num(m[6])});
+  return L.length||cash!=null?{cash,blk,pend,lines:L}:null}
+function pfSym(name){const w=[...words(name)];for(const x of w)if(PF_ALIAS[x]&&Q[PF_ALIAS[x]])return PF_ALIAS[x];return matchSym(name)}
+let PF=null;
+function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].includes(p.cls)),used=new Set(),rows=[];
+  for(const l of d.lines){const fcp=/\bFCP\b|OPCVM|SICAV/i.test(l.name),sym=fcp?null:pfSym(l.name);
+    let p=sym?mine.find(x=>(x.symbol||'').toUpperCase()===sym&&accOf(x)===acc)||mine.find(x=>(x.symbol||'').toUpperCase()===sym&&!used.has(x.id)&&!x.account):null;
+    if(!p){const w=nameWords(l.name);p=mine.find(x=>!used.has(x.id)&&(fcp?x.cls==='fcp':accOf(x)===acc)&&[...nameWords(x.name)].some(t=>w.has(t)))}
+    if(p)used.add(p.id);const ch=!p||Math.abs(+p.qty-l.qty)>1e-6||Math.abs(+p.pru-l.cmp)>=1||(fcp&&Math.abs(+(p.px??0)-l.px)>=1);rows.push({k:'pos',l,p,sym,fcp,ch})}
+  for(const p of mine)if(!used.has(p.id)&&accOf(p)===acc&&+p.qty>0&&['act','obl'].includes(p.cls))rows.push({k:'gone',p,ch:true});
+  const cp=cashPos(acc),ca=cp?+cp.qty:0;if(d.cash!=null)rows.push({k:'cash',v:d.cash,a:ca,ch:Math.abs(ca-d.cash)>1});
+  const rc=S.pos.filter(p=>isRecv(p)&&accOf(p)===acc).reduce((a,p)=>a+val(p),0);if(d.pend!=null)rows.push({k:'recv',v:d.pend,a:rc,ch:Math.abs(rc-d.pend)>1});
+  const bk=blkOf(acc);if(d.blk!=null&&Math.abs(bk-d.blk)>1)rows.push({k:'blk',v:d.blk,a:bk,ch:false});
+  PF={rows,acc};const nch=rows.filter(r=>r.ch).length;
+  $('pfMsg').innerHTML=`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`;
+  const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&r.k!=='blk'?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
+  $('pfRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Ligne</th><th class="num">Dans l'app</th><th class="num">Chez FGI</th></tr></thead><tbody>${rows.map((r,i)=>
+    r.k==='pos'?row(r,i,esc(r.p?r.p.name:r.l.name)+(r.p?'':' <small>(nouvelle ligne)</small>'),r.p?`${nf2.format(+r.p.qty)} · PRU ${nf.format(Math.round(+r.p.pru))}${r.fcp?' · VL '+nf.format(Math.round(+(r.p.px??0))):''}`:'—',`${nf2.format(r.l.qty)}${r.l.disp!==r.l.qty?` <small>(${nf2.format(r.l.disp)} dispo.)</small>`:''} · PRU ${nf.format(r.l.cmp)}${r.fcp?' · VL '+nf.format(r.l.px):''}`)
+    :r.k==='gone'?row(r,i,esc(r.p.name)+' <small>absent chez FGI → mettre à 0</small>',nf2.format(+r.p.qty),'0')
+    :r.k==='cash'?row(r,i,'Espèces (solde)',F(r.a),F(r.v))
+    :r.k==='recv'?row(r,i,'À recevoir (ventes en règlement)',F(r.a),F(r.v))
+    :row(r,i,'Cash bloqué'+(r.v===0?' <small>(coche pour le retirer de l\'app si ta souscription ou ton ordre est terminé)</small>':' <small>(à vérifier toi-même)</small>'),F(r.a),F(r.v))).join('')}</tbody></table>`;
+  $('dlgPf').showModal()}
+$('cancelPf').onclick=()=>$('dlgPf').close();
+$('fPf').addEventListener('submit',async e=>{e.preventDefault();if(!PF)return;const pick=[...document.querySelectorAll('[data-pfx]')].filter(c=>c.checked).map(c=>PF.rows[+c.dataset.pfx]);$('dlgPf').close();const acc=PF.acc;let n=0;
+  try{for(const r of pick){
+    if(r.k==='pos'){const upd={qty:r.l.qty,pru:r.l.cmp};if(r.fcp||!r.sym)upd.px=r.l.px;
+      if(r.p){const row=chk(await sb.from('positions').update(upd).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
+      else{const q=r.sym?Q[r.sym]:null;const row=chk(await sb.from('positions').insert({name:q?.name||r.l.name,symbol:r.sym||null,cls:r.fcp?'fcp':bondLike(r.sym,r.l.name)?'obl':'act',cur:'XOF',div:0,account:acc,...upd}).select().single());S.pos.push(row)}n++}
+    else if(r.k==='gone'){const row=chk(await sb.from('positions').update({qty:0}).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);n++}
+    else if(r.k==='cash'){await cashAdd(0,r.v,acc);n++}
+    else if(r.k==='blk'&&r.v===0){for(const p of S.pos.filter(p=>p.cls==='eng'&&!isRecv(p)&&(p.account?p.account===acc:/^FGI/i.test(acc)))){await sb.from('positions').delete().eq('id',p.id);S.pos=S.pos.filter(x=>x.id!==p.id)}n++}
+    else if(r.k==='recv'){const old=S.pos.filter(p=>isRecv(p)&&accOf(p)===acc);const due=old.map(p=>p.symbol.slice(5)).sort()[0];for(const p of old){await sb.from('positions').delete().eq('id',p.id);S.pos=S.pos.filter(x=>x.id!==p.id)}
+      if(r.v>0){const d=due&&due>today()?due:addBiz(today(),2);const row=chk(await sb.from('positions').insert({name:`Vente à recevoir le ${fdate(d)}`,symbol:'RECV:'+d,cls:'eng',qty:r.v,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(row)}n++}}
+  }catch(err){console.warn(err)}
+  await snapshot();render();toast(n?n+' ligne(s) mise(s) à jour avec FGI':'Rien à changer')});
 $('relPaste').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='';$('dlgPaste').showModal()};$('cancelPaste').onclick=()=>$('dlgPaste').close();
 $('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];REL_SUB=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
+  const pf=/Cours de cl[ôo]ture|Qt[ée] disp|Solde esp[èe]ce/i.test(t)?parsePfFgi($('pasteTxt').value):null;if(pf){showPf(pf,acc);return}
   const rows=parseMvt(t);if(!rows.length){toast('Aucune ligne reconnue. Format : 28/03/2025 Versement 99 000');return}await showRel(rows,acc)});
 $('cancelRel').onclick=()=>$('dlgRel').close();
 $('fRel').addEventListener('submit',async e=>{e.preventDefault();await custRecon(REL_ACC).catch(err=>console.warn(err));await subRecon(REL_ACC).catch(err=>console.warn(err));const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
@@ -2099,7 +2145,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},custAccrued,holidays,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------
