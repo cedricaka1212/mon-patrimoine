@@ -1,0 +1,23 @@
+name: Sonde historique BOC (temporaire)
+on:
+  push:
+    branches: [sonde-historique]
+    paths: ['.github/workflows/sonde-historique.yml', 'tmp/sonde.mjs']
+permissions:
+  contents: write
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: which pdftotext || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils)
+      - run: node tmp/sonde.mjs
+        env: { FROM: '2010-01-01', TO: '2025-11-03' }
+      - name: Publier les textes sur la branche historique-boc-textes
+        run: |
+          cd /tmp/out && ls | head; du -sh .
+          git init -q -b historique-boc-textes && git add -A && git -c user.name=robot -c user.email=robot@users.noreply.github.com commit -qm "Textes BOC archivés"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" historique-boc-textes
