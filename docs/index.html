@@ -368,10 +368,11 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
     <p class="st" id="hmSplit" style="margin:0 0 4px"></p><p class="st" style="margin:0 0 6px"><span class="sw" style="background:var(--acc)"></span>Patrimoine <span class="sw" style="background:var(--olive);margin-left:10px"></span>Apports cumulés (versements − retraits)</p><div class="fig" id="hmFig" style="min-height:230px"><svg id="hmSvg" role="img" aria-label="Évolution du patrimoine net"></svg><div class="hm-tip" id="hmTip" hidden></div></div>
   </div>
   <div class="hcard" id="objCard"><div class="top"><h2>Mon objectif</h2></div><div id="objBody" style="margin-top:10px"></div></div>
+  <div class="acts" style="margin:0 0 12px"><button class="pri" id="pfQuick">📋 Mettre à jour depuis FGI (coller ma page)</button></div>
   <div class="hm-kpis" id="hmKpis"></div>
   <div class="hcard" id="perfCard"><div class="top"><h2>Performance réelle</h2><div class="seg" id="pfSeg"><button data-pf="1m" aria-pressed="false">1M</button><button data-pf="ytd" aria-pressed="true">YTD</button><button data-pf="1a" aria-pressed="false">1A</button><button data-pf="all" aria-pressed="false">Origine</button></div></div>
     <div id="perfBody" style="margin-top:12px"></div>
-    <div class="acts" style="margin-top:12px"><button id="flowAdd">+ Versement ou retrait</button><button id="relImp" title="Lit les versements, retraits et dividendes de ton relevé FGI (PDF) ou BOA Capital (Excel). Le fichier reste sur ton téléphone.">Importer un relevé</button><button class="ghost" id="relPaste" title="Colle une liste de versements, retraits et dividendes (une ligne par opération)">Coller une liste</button><input type="file" id="relFile" accept="application/pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><button id="snapAdd">+ Photo à une date passée</button><button class="ghost" id="flowList">Mes versements</button><button class="ghost" id="histCsv">Exporter l'historique (CSV)</button></div>
+    <div class="acts" style="margin-top:12px"><button id="flowAdd">+ Versement ou retrait</button><button id="relImp" title="Lit les versements, retraits et dividendes de ton relevé FGI (PDF) ou BOA Capital (Excel). Le fichier reste sur ton téléphone.">Importer un relevé</button><button id="relPaste" title="Colle ta page Portefeuille FGI, tes mouvements financiers ou une liste">Coller une liste</button><input type="file" id="relFile" accept="application/pdf,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden><button id="snapAdd">+ Photo à une date passée</button><button class="ghost" id="flowList">Mes versements</button><button class="ghost" id="histCsv">Exporter l'historique (CSV)</button></div>
     <div id="flowBox" hidden style="margin-top:10px"></div>
   </div>
   <div class="hcard" id="moCard"><div class="top"><h2>Évolution mois par mois</h2><button class="pri" id="pdfRep" title="Bilan complet à enregistrer en PDF ou partager">Bilan PDF</button></div>
@@ -427,7 +428,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   </div>
 </div></section>
 <section class="band" style="padding-top:0"><div class="in"><div class="box">
-  <div class="top"><h2>Positions</h2><span class="acts"><button id="expCsv" title="Télécharger mes positions et liquidités (CSV, lisible dans Excel)">Exporter CSV</button><button id="expJson" title="Sauvegarde complète : positions, opérations, historique, alertes (JSON)">Exporter JSON</button><button id="cashBtn">Compte espèces</button><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
+  <div class="top"><h2>Positions</h2><span class="acts"><button class="pri" id="pfQuick2">📋 Coller ma page FGI</button><button id="expCsv" title="Télécharger mes positions et liquidités (CSV, lisible dans Excel)">Exporter CSV</button><button id="expJson" title="Sauvegarde complète : positions, opérations, historique, alertes (JSON)">Exporter JSON</button><button id="cashBtn">Compte espèces</button><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
   <div class="chips" id="chips"></div><div id="posWrap"></div>
 </div></div></section>
 </div>
@@ -1873,6 +1874,7 @@ $('fPf').addEventListener('submit',async e=>{e.preventDefault();if(!PF)return;co
       if(r.v>0){const d=due&&due>today()?due:addBiz(today(),2);const row=chk(await sb.from('positions').insert({name:`Vente à recevoir le ${fdate(d)}`,symbol:'RECV:'+d,cls:'eng',qty:r.v,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(row)}n++}}
   }catch(err){console.warn(err)}
   await snapshot();render();toast(n?n+' ligne(s) mise(s) à jour avec FGI':'Rien à changer')});
+$('pfQuick').onclick=$('pfQuick2').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='FGI';$('dlgPaste').showModal();setTimeout(()=>$('pasteTxt').focus(),50)};
 $('relPaste').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='';$('dlgPaste').showModal()};$('cancelPaste').onclick=()=>$('dlgPaste').close();
 $('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];REL_SUB=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
   const pf=/Cours de cl[ôo]ture|Qt[ée] disp|Solde esp[èe]ce/i.test(t)?parsePfFgi($('pasteTxt').value):null;if(pf){showPf(pf,acc);return}
