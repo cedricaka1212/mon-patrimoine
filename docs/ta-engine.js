@@ -9,7 +9,11 @@ const DEFAULTS = {
   marche: { fenetre: 120, hausse_pct: 8, baisse_pct: -8, sortie_pct: 4 },          // régime du BRVM Composite sur ~6 mois, avec hystérésis
   cassure: { fenetre: 20, duree: 1, marge_atr: 0.5 },                                // clôture au-dessus du plus haut des 20 séances précédentes (à jouer à la séance suivante)
   plafond: { seuil_pct: 7.4, duree: 1 },                                             // clôture à la limite de +7,5 %
-  repli: { min_pct: 3, max_pct: 7.4, duree: 1, marge_atr: 1, regimes: ['hausse'] },  // baisse de 3 à 7 % en une séance (hors plancher et détachement), seulement en marché haussier
+  repli: { min_pct: 3, max_pct: 7.4, duree: 1, marge_atr: 1 },                       // baisse de 3 à 7 % en une séance (hors plancher et détachement)
+  gap: { min_pct: 2, volume_x: 2, duree: 1 },                                         // ouverture ≥ +2 % au-dessus de la veille, clôture ≥ ouverture
+  // phases du BRVM Composite où chaque signal battait (plafond seul : non, il n'apporte rien sans gap)
+  // un titre pris au hasard (test 2016-2026, sous-périodes 2016-2020 et 2021-2026)
+  phases: { gap_volume: ['hausse', 'plat', 'baisse'], gap_cassure: ['hausse'], gap: ['hausse'], plafond: [], cassure: ['hausse'], repli: ['hausse'] },
   volume: { fenetre: 20, x_bonus: 2 },
   liquidite: { fenetre: 20, part_sans_echange_max: 0.5 },
   atr: { n: 14 },
@@ -18,8 +22,10 @@ const DEFAULTS = {
 // Résultats du test 2016-2026 de CE moteur, achat à la clôture de la séance qui suit le signal, revente 20 séances plus tard :
 // ex = écart moyen vs BRVM Composite (points), net = part des achats gagnants après ~2,8 % de frais aller-retour, n = nombre de cas.
 const STATS = {
-  MOMENTUM_ACHAT: { hausse: { ex: 2.4, net: 49, n: 4184 }, plat: { ex: 1.7, net: 31, n: 1895 } },
-  REBOND_ACHAT: { hausse: { ex: 1.5, net: 44, n: 2353 } },
+  gap_volume: { hausse: { ex: 3.6, net: 53, n: 519 }, plat: { ex: 7.7, net: 39, n: 380 }, baisse: { ex: 6.5, net: 35, n: 345 } },
+  gap_cassure: { hausse: { ex: 8.1, net: 55, n: 386 } },
+  cassure: { hausse: { ex: 1.7, net: 49, n: 3267 } },
+  repli: { hausse: { ex: 1.5, net: 44, n: 2344 } },
   REFERENCE: { hausse: { ex: 1.1, net: 42 }, plat: { ex: 0.0, net: 30 }, baisse: { ex: 0.6, net: 28 } },
 };
 const LABELS = { MOMENTUM_ACHAT: 'Momentum Achat', REBOND_ACHAT: 'Rebond Achat', INVALIDATION_NE_PAS_ACHETER: 'Invalidation / Ne pas acheter', ATTENTE: 'Pas de signal' };
@@ -70,7 +76,7 @@ function evaluate(barsIn, tf, opts) {
     invalidation_rule: "Aucun scénario tant que l'historique est insuffisant", invalidation_price: null, confidence_score: 0, confidence_label: 'Faible', warnings: [], market: null, regime: null, since: null, history: [], track_record: null };
   const A = atr(B, p.atr.n), MK = opts.market && !Array.isArray(opts.market) && opts.market.at ? opts.market : Array.isArray(opts.market) && opts.market.length ? marketRegimes(opts.market, p) : null, ex = new Set(opts.exDates || []);
   let st = { signal: 'ATTENTE', since: null, inv: null, age: 0, trig: null, hard: false, causes: [] }, out = null; const hist = [];
-  const dur = k => k === 'repli' ? p.repli.duree : k === 'plafond' ? p.plafond.duree : p.cassure.duree;
+  const dur = k => k === 'repli' ? p.repli.duree : k === 'plafond' ? p.plafond.duree : /^gap/.test(k) ? p.gap.duree : p.cassure.duree;
   for (let k = Math.max(p.cassure.fenetre, 1, n - (opts.lookback || 120)); k < n; k++) {
     const b = B[k], c = b.c, prev = B[k - 1].c, a = A[k] ?? Math.abs(c - prev), varPct = (c / prev - 1) * 100, warn = [], causes = []; let res = null;
     const F = B.slice(Math.max(1, k - p.liquidite.fenetre + 1), k + 1), hasVol = F.some(x => x.v != null), noTrade = hasVol ? F.filter(x => !(x.v > 0)).length / F.length : null;
@@ -82,38 +88,48 @@ function evaluate(barsIn, tf, opts) {
     else if (st.hard && st.age + 1 < 3) { res = st.why; causes.push(...st.causes.filter(x => x === 'invalidation_atteinte')); }   // hystérésis : 3 clôtures avant de réarmer
     // 2. setups du jour : plafond +7,5 %, cassure du plus haut de 20 séances, repli de 3 à 7 %
     const W = B.slice(k - p.cassure.fenetre, k).map(x => x.c), hi = Math.max(...W), lo = Math.min(...W);
-    let setup = null;
+    let setup = null, skipped = null;
     if (!res) {
-      if (varPct >= p.plafond.seuil_pct) setup = { signal: 'MOMENTUM_ACHAT', kind: 'plafond', inv: prev, why: [`clôture au plafond de +7,5 % (${fmt(varPct)} %) : à la BRVM la hausse continue souvent par paliers`], rule: v => `Clôture sous ${fmt(v)} F (cours d'avant le plafond)` };
-      else if (c > hi) setup = { signal: 'MOMENTUM_ACHAT', kind: 'cassure', inv: hi - p.cassure.marge_atr * a, why: [`clôture au-dessus du plus haut des ${p.cassure.fenetre} dernières ${tf === 'S' ? 'semaines' : 'séances'} (${fmt(hi)} F)`], rule: v => `Clôture sous ${fmt(v)} F (retour sous l'ancien plus haut, moins ${fmt(p.cassure.marge_atr)} ATR)` };
-      else if (-varPct >= p.repli.min_pct && -varPct < p.repli.max_pct && !ex.has(b.t) && (!regime || p.repli.regimes.includes(regime))) setup = { signal: 'REBOND_ACHAT', kind: 'repli', inv: c - p.repli.marge_atr * a, why: [`repli de ${fmt(-varPct)} % en une séance : à la BRVM ces excès se corrigent souvent dans les semaines suivantes`], rule: v => `Clôture sous ${fmt(v)} F (nouvelle baisse de plus d'un ATR)` };
+      const gap = b.o >= prev * (1 + p.gap.min_pct / 100) && c >= b.o, gapPct = (b.o / prev - 1) * 100, gapTxt = `ouverture en gap de +${fmt(gapPct)} % tenue jusqu'à la clôture`;
+      const C = [];   // candidats, du plus fort au plus faible (résultats 2016-2026)
+      if (gap && volX != null && volX >= p.gap.volume_x) C.push({ kind: 'gap_volume', inv: prev, why: [`${gapTxt}, avec un volume ${fmt(volX)} fois la normale : le signal le plus solide sur 10 ans, toutes phases du marché`], rule: v => `Clôture sous ${fmt(v)} F (gap refermé)` });
+      if (gap && c > hi) C.push({ kind: 'gap_cassure', inv: prev, why: [`${gapTxt} et clôture au-dessus du plus haut des ${p.cassure.fenetre} dernières séances (${fmt(hi)} F)`], rule: v => `Clôture sous ${fmt(v)} F (gap refermé)` });
+      if (gap && !hasVol) C.push({ kind: 'gap', inv: prev, why: [gapTxt], rule: v => `Clôture sous ${fmt(v)} F (gap refermé)` });
+      if (varPct >= p.plafond.seuil_pct) C.push({ kind: 'plafond', inv: prev, why: [`clôture au plafond de +7,5 % (${fmt(varPct)} %) : à la BRVM la hausse continue souvent par paliers`], rule: v => `Clôture sous ${fmt(v)} F (cours d'avant le plafond)` });
+      if (c > hi) C.push({ kind: 'cassure', inv: hi - p.cassure.marge_atr * a, why: [`clôture au-dessus du plus haut des ${p.cassure.fenetre} dernières ${tf === 'S' ? 'semaines' : 'séances'} (${fmt(hi)} F)`], rule: v => `Clôture sous ${fmt(v)} F (retour sous l'ancien plus haut, moins ${fmt(p.cassure.marge_atr)} ATR)` });
+      if (-varPct >= p.repli.min_pct && -varPct < p.repli.max_pct && !ex.has(b.t)) C.push({ kind: 'repli', signal: 'REBOND_ACHAT', inv: c - p.repli.marge_atr * a, why: [`repli de ${fmt(-varPct)} % en une séance : à la BRVM ces excès se corrigent souvent dans les semaines suivantes`], rule: v => `Clôture sous ${fmt(v)} F (nouvelle baisse de plus d'un ATR)` });
+      // chaque signal n'est retenu que dans les phases du marché où il battait le hasard sur 2016-2026
+      const okReg = x => !regime || (p.phases[x.kind] || []).includes(regime);
+      setup = C.find(okReg) || null; if (setup) setup.signal = setup.signal || 'MOMENTUM_ACHAT';
+      if (!setup && C.length && regime !== 'baisse') skipped = `${C[0].why[0]}, mais en marché ${regime === 'plat' ? 'plat' : regime} ce signal n'a pas battu le hasard sur 2016-2026`;
+      if (!setup && C.length && regime === 'baisse') { setup = { ...C[0], signal: C[0].signal || 'MOMENTUM_ACHAT', blocked: true }; }
       if (setup) { setup.t = b.t; setup.volX = volX; st.trig = setup; }
       // maintien du scénario (hystérésis) : valable plusieurs séances tant que l'invalidation tient
       else if (st.trig && st.trig.signal && !st.hard && st.age + 1 < dur(st.trig.kind) && c >= (st.inv ?? st.trig.inv) && (buyNow || st.causes.every(x => x === 'marche_baissier'))) setup = { ...st.trig, kept: true };
     }
     // 1 + 4. filtres de sécurité : titre illiquide, marché baissier
     if (noTrade != null && noTrade > p.liquidite.part_sans_echange_max) { causes.push('illiquide'); res = (res || []).concat(`titre illiquide : aucun échange sur ${Math.round(noTrade * 100)} % des ${p.liquidite.fenetre} dernières séances`); }
-    if (regime === 'baisse' && setup) { causes.push('marche_baissier'); res = (res || []).concat(`${setup.why[0]}, mais le BRVM Composite est en phase baissière (${fmt(mk.perf)} % sur 6 mois) : sur 2016-2026, aucun signal d'achat n'y couvrait les frais`); }
+    if (regime === 'baisse' && setup && setup.blocked) { causes.push('marche_baissier'); res = (res || []).concat(`${setup.why[0]}, mais le BRVM Composite est en phase baissière (${fmt(mk.perf)} % sur 6 mois)  : sur 2016-2026, ce signal ne battait pas le hasard en marché baissier`); }
     else if (regime === 'baisse' && res) causes.push('marche_baissier');
     if (!MK && tf === 'J') warn.push('Tendance du BRVM Composite indisponible : filtre de marché non appliqué');
     let sig, why, inv = null, rule = null, score, stat = null;
     if (res) { sig = 'INVALIDATION_NE_PAS_ACHETER'; why = res; score = 60 + 10 * Math.min(3, new Set(causes).size); }
     else if (setup) { sig = setup.signal; inv = setup.kept && st.inv != null ? Math.max(st.inv, setup.inv) : setup.inv; rule = setup.rule(inv);
-      why = [...setup.why]; if (setup.volX != null && setup.volX >= p.volume.x_bonus) why.push(`volume ${fmt(setup.volX)} fois la médiane`); if (setup.kept) why.push('signal du ' + dfr(setup.t));
+      why = [...setup.why]; if (setup.kind !== 'gap_volume' && setup.volX != null && setup.volX >= p.volume.x_bonus) why.push(`volume ${fmt(setup.volX)} fois la médiane`); if (setup.kept) why.push('signal du ' + dfr(setup.t));
       if (setup.volX != null && setup.volX < 1) warn.push('Volume faible le jour du signal');
-      score = setup.kind === 'repli' ? 50 : regime === 'hausse' ? 70 : regime === 'plat' ? 55 : 50; if (setup.kind === 'plafond' && regime === 'hausse') score += 5; if (setup.volX >= p.volume.x_bonus) score += 5; score -= 10 * warn.length; stat = (STATS[sig] || {})[regime] || null; }
-    else { sig = 'ATTENTE'; score = 30; why = [regime === 'baisse' ? `BRVM Composite en phase baissière (${fmt(mk.perf)} % sur 6 mois) : pas d'achat conseillé` : `ni cassure du plus haut de ${p.cassure.fenetre} ${tf === 'S' ? 'semaines' : 'séances'} (${fmt(hi)} F), ni plafond, ni repli marqué`]; if (regime === 'baisse') causes.push('marche_baissier'); }
+      score = { gap_volume: 80, gap_cassure: 80, gap: 65, plafond: 65, cassure: 60, repli: 45 }[setup.kind] ?? 50; if (setup.kind !== 'gap_volume' && setup.volX >= p.volume.x_bonus) score += 5; score -= 10 * warn.length; stat = ((STATS[setup.kind] || {})[regime]) || null; if (stat) stat = { ...stat, kind: setup.kind }; }
+    else { sig = 'ATTENTE'; score = 30; why = skipped ? [skipped] : [regime === 'baisse' ? `BRVM Composite en phase baissière (${fmt(mk.perf)} % sur 6 mois) : pas d'achat conseillé` : `ni cassure du plus haut de ${p.cassure.fenetre} ${tf === 'S' ? 'semaines' : 'séances'} (${fmt(hi)} F), ni plafond, ni repli marqué`]; if (regime === 'baisse') causes.push('marche_baissier'); }
     const changed = sig !== st.signal, cs = [...new Set(causes)];
     st = { signal: sig, since: changed ? b.t : st.since, inv, age: changed ? 0 : st.age + 1, trig: st.trig, why, causes: cs, hard: sig === 'INVALIDATION_NE_PAS_ACHETER' && (changed ? cs.includes('invalidation_atteinte') : st.hard) };
     if (changed) hist.push({ t: b.t, signal: sig });
-    if (opts.onBar) opts.onBar(b.t, sig, regime);   // utilisé par le test historique
+    if (opts.onBar) opts.onBar(b.t, sig, regime, setup && !res ? setup.kind : null);   // utilisé par le test historique
     out = { b, sig, why, inv, rule, warn, causes: cs, score: Math.max(5, Math.min(95, Math.round(score))), regime, mk, hi, lo, a, stat };
   }
   const o = out, ruleInv = o.sig === 'INVALIDATION_NE_PAS_ACHETER'
     ? (o.causes.includes('marche_baissier') ? `Attendre que le BRVM Composite remonte (au-dessus de ${fmt(-p.marche.sortie_pct)} % sur 6 mois)` : o.causes.includes('illiquide') ? 'Attendre le retour des échanges réguliers' : `Blocage levé après 3 clôtures, puis à la prochaine cassure du plus haut de ${p.cassure.fenetre} séances`)
     : o.sig === 'ATTENTE' ? `Signal d'achat si clôture au-dessus de ${fmt(o.hi)} F (plus haut de ${p.cassure.fenetre} ${tf === 'S' ? 'semaines' : 'séances'})` + (o.regime === 'baisse' ? ' et marché redevenu porteur' : '') : o.rule;
   const ref = STATS.REFERENCE[o.regime];
-  const track = o.stat && ref ? `Sur 2016-2026, en marché ${o.regime === 'hausse' ? 'haussier' : 'plat'}, acheter le lendemain de ce signal a fait en moyenne ${o.stat.ex >= 0 ? '+' : ''}${fmt(o.stat.ex)} points de mieux que le Composite en 20 séances (titre pris au hasard : ${ref.ex >= 0 ? '+' : ''}${fmt(ref.ex)}) ; ${o.stat.net} % de ces achats gagnaient après frais.` : null;
+  const track = o.stat && ref ? `Sur 2016-2026, en marché ${{ hausse: 'haussier', plat: 'plat', baisse: 'baissier' }[o.regime]}, acheter le lendemain de ce signal a fait en moyenne ${o.stat.ex >= 0 ? '+' : ''}${fmt(o.stat.ex)} points de mieux que le Composite en 20 séances (titre pris au hasard : ${ref.ex >= 0 ? '+' : ''}${fmt(ref.ex)}) ; ${o.stat.net} % de ces achats gagnaient après frais.` : null;
   return { ...base, signal: o.sig, label: LABELS[o.sig], reason: o.why.join(' ; ').replace(/^./, m => m.toUpperCase()), invalidation_rule: ruleInv, invalidation_price: r2(o.inv),
     confidence_score: o.score, confidence_label: o.score >= 70 ? 'Élevée' : o.score >= 45 ? 'Moyenne' : 'Faible', warnings: o.warn, causes: o.causes, regime: o.regime,
     market: o.mk ? { regime: o.mk.regime, perf_6m_pct: r2(o.mk.perf) } : null, since: st.since, track_record: track,

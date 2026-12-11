@@ -114,14 +114,16 @@ try {
   const mkt = g => Array.from({ length: 200 }, (_, i) => ({ t: tday(i), c: 200 * Math.pow(1 + g, i) }));
   const up = mkt(0.002), down = mkt(-0.002), flatM = mkt(0);
   const base = mkB(i => 1000 + 20 * Math.sin(i / 2));                        // titre sans tendance
-  const brk = [...base.slice(0, 199), { t: tday(199), o: 1000, c: 1030, v: 3000 }]; // cassure du plus haut de 20 séances avec volume
+  const brk = [...base.slice(0, 199), { t: tday(199), o: base[198].c, c: 1030, v: 3000 }]; // cassure du plus haut de 20 séances avec volume
   const vB = TE.analyze(brk, { symbol: 'AAAC', market: up });
   ok(vB.signal === 'MOMENTUM_ACHAT' && vB.verdict.code === 'acheter' && vB.invalidation_price > 0 && vB.invalidation_price < vB.close && /plus haut/.test(vB.reason) && vB.track_record, 'verdict : cassure du plus haut de 20 séances en marché haussier = « Acheter », avec invalidation et résultats 2016-2026');
   ok(schema.required.every(k => k in vB) && schema.properties.signal.enum.includes(vB.signal) && vB.confidence_score >= 0 && vB.confidence_score <= 100, 'verdict : sortie conforme au schéma JSON');
   ok(TE.analyze(brk, { market: down }).signal === 'INVALIDATION_NE_PAS_ACHETER' && TE.analyze(brk, { market: down }).causes.includes('marche_baissier'), 'verdict : même cassure en marché baissier = « Ne pas acheter »');
   ok(TE.analyze(brk, { market: up, held: true }).verdict.code === 'conserver', 'verdict : titre détenu = « Conserver »');
-  const lim = [...base.slice(0, 199), { t: tday(199), o: 1000, c: Math.round(base[198].c * 1.075), v: 900 }];
-  const vL = TE.analyze(lim, { market: flatM }); ok(vL.signal === 'MOMENTUM_ACHAT' && /plafond/.test(vL.reason) && vL.invalidation_price === base[198].c, 'verdict : plafond de +7,5 % = Momentum, invalidé sous le cours d\'avant');
+  const gapB = [...base.slice(0, 199), { t: tday(199), o: Math.round(base[198].c * 1.03), c: Math.round(base[198].c * 1.035), v: 2500 }];
+  const vG = TE.analyze(gapB, { market: down }); ok(vG.signal === 'MOMENTUM_ACHAT' && /gap/.test(vG.reason) && vG.invalidation_price === base[198].c && vG.confidence_score >= 70, 'verdict : gap d\'ouverture + volume ≥ 2× = « Acheter », même en marché baissier, invalidé si le gap se referme');
+  ok(TE.analyze(gapB.map((x, i) => i === 199 ? { ...x, v: 900 } : x), { market: down }).signal !== 'MOMENTUM_ACHAT', 'verdict : gap sans volume en marché baissier = pas d\'achat');
+  ok(TE.analyze(brk, { market: flatM }).signal === 'ATTENTE' && /pas battu le hasard/.test(TE.analyze(brk, { market: flatM }).reason), 'verdict : cassure seule en marché plat = pas de signal (expliqué)');
   const dip = [...base.slice(0, 199), { t: tday(199), o: base[198].c, c: Math.round(base[198].c * 0.95), v: 1000 }];
   ok(TE.analyze(dip, { market: up }).signal === 'REBOND_ACHAT' && TE.analyze(dip, { market: flatM }).signal === 'ATTENTE', 'verdict : repli de 5 % = Rebond en marché haussier seulement');
   ok(TE.analyze(dip, { market: up, exDates: [tday(199)] }).signal === 'ATTENTE', 'verdict : baisse due au détachement du dividende ignorée');
