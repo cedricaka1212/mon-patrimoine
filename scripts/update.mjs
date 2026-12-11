@@ -137,7 +137,15 @@ function mediaKeys(quotes) {
     K[q.symbol] = [...new Set([...(MEDIA_ALIAS[q.symbol] || []).map(x => normT(x).trim()), ...(nm.length >= 6 && nm.split(' ').length >= 1 ? [nm] : [])])].filter(Boolean); }
   return K;
 }
-const symOfTitle = (t, K) => { const T = normT(t); for (const [s, ks] of Object.entries(K)) if (ks.some(k => T.includes(' ' + k + ' '))) return s; return null; };
+// Noms ambigus (ex. « Saph », groupe français homonyme de SAPH CI) : rattachés seulement avec un contexte BRVM / Afrique de l'Ouest
+// (pays ou mot-clé dans le titre, ou média spécialisé). Les noms qui contiennent déjà le pays, ou uniques, passent directement.
+const MEDIA_UNIQUE = new Set(['SONATEL', 'SODECI', 'SUCRIVOIRE', 'PALMCI', 'ORAGROUP', 'ONATEL', 'SITAB', 'SICOR', 'FILTISAC', 'SOLIBRA', 'SETAO', 'UNIWAX', 'SAFCA', 'NEI-CEDA', 'NEI CEDA', 'CORIS BANK', 'NSIA BANQUE', 'SICABLE', 'SOGB', 'AFRICA GLOBAL LOGISTICS', 'ECOBANK TRANSNATIONAL', 'MOOV AFRICA BURKINA', 'LOTERIE NATIONALE DU BENIN', 'SOCIETE MULTINATIONALE DE BITUMES', 'SOCIETE IVOIRIENNE DE BANQUE', "COMPAGNIE IVOIRIENNE D'ELECTRICITE"].map(x => normT(x).trim()));
+const MEDIA_CTX = /\b(BRVM|UEMOA|BCEAO|ABIDJAN|DAKAR|OUAGADOUGOU|BAMAKO|COTONOU|LOME|NIAMEY|COTE D'IVOIRE|IVOIRIEN\w*|SENEGAL\w*|BURKINA\w*|MALI(EN\w*)?|BENIN\w*|TOGO\w*|NIGER(IEN\w*)?|AFRIQUE DE L'OUEST|HEVEA|CAOUTCHOUC|SIFCA|CACAO|ANACARDE)\b/;
+const MEDIA_AFR_SRC = /sika|ecofin|abidjan|fraternit|financial afrik|jeune afrique|richbourse|brvm|lefaso|senego|seneweb|apanews|aip|linfodrome|koaci|connectionivoirienne|lebabi|lesoleil|burkina24|wakatsera|maliweb|banouto|republicoftogo|ivoire|investir au cameroun/i;
+const COUNTRY_TOK = / (CI|SN|BF|ML|NG|BN|TG|COTE D'IVOIRE|SENEGAL|BURKINA|MALI|NIGER|BENIN|TOGO|ABIDJAN)( |$)/;
+const symOfTitle = (t, K, src = '') => { const T = normT(t), ctx = MEDIA_CTX.test(T) || MEDIA_AFR_SRC.test(src || '');
+  for (const [s, ks] of Object.entries(K)) for (const k of ks) if (T.includes(' ' + k + ' ') && (ctx || MEDIA_UNIQUE.has(k) || COUNTRY_TOK.test(' ' + k + ' '))) return s;
+  return null; };
 const xmlText = s => strip(String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
 async function fetchText(url) {
   const r = await fetch(url, { headers: { 'User-Agent': 'patrimoine-perso/1.0 (lecteur RSS personnel)', Accept: 'application/rss+xml, application/xml, text/html' }, signal: AbortSignal.timeout(25000) });
@@ -164,7 +172,7 @@ async function media(quotes, positions = []) {
   }
   // Google Actualités (flux RSS public) : articles récents de toute la presse, dont Sika Finance, Agence Ecofin, Trading Economics
   const gq = ['BRVM', 'BRVM bourse résultats', 'site:sikafinance.com', 'site:agenceecofin.com BRVM OR UEMOA OR bourse', 'site:tradingeconomics.com "Ivory Coast" OR Senegal OR BRVM',
-    ...[...mine].map(s => `"${(MEDIA_ALIAS[s] || [])[0] || K[s][0]}"`)];
+    ...[...mine].map(s => `"${(MEDIA_ALIAS[s] || [])[0] || K[s][0]}" (BRVM OR "Côte d'Ivoire" OR Abidjan OR Sénégal OR Dakar OR UEMOA OR Burkina OR Mali OR Bénin OR Togo OR Niger)`)];
   let gn = 0;
   for (const q of gq) { try { const it = rssItems(await fetchText(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:7d')}&hl=fr&gl=CI&ceid=CI:fr`)); for (const x of it) rows.push({ ...x, src: x.src || 'Presse' }); gn += it.length; } catch (e) { ko.push('Google Actualités : ' + e.message); break; } await new Promise(r => setTimeout(r, 800)); }
   if (gn) ok.push(`Google Actualités (${gn})`);
@@ -172,8 +180,11 @@ async function media(quotes, positions = []) {
   const lim = new Date(now.getTime() - 7 * 864e5).toISOString().slice(0, 10), seenT = new Set();
   const uniq = [];
   for (const r of rows) { const key = normT(r.title).slice(0, 80); if (seenT.has(key) || (r.d && r.d < lim)) continue; seenT.add(key);
-    uniq.push({ url: r.url.slice(0, 900), kind: 'media', title: r.title.slice(0, 300), d: r.d && r.d <= today ? r.d : today, issuer: r.src, symbol: symOfTitle(r.title, K) }); }
+    uniq.push({ url: r.url.slice(0, 900), kind: 'media', title: r.title.slice(0, 300), d: r.d && r.d <= today ? r.d : today, issuer: r.src, symbol: symOfTitle(r.title, K, r.src) }); }
   const known = new Set((await rest(`publications?select=url&kind=eq.media&d=gte.${lim}&limit=5000`).catch(() => [])).map(x => x.url));
+  // Corrige les rattachements déjà enregistrés si la règle a changé (ex. faux « SAPH »)
+  try { const fix = (await rest(`publications?select=url,kind,title,d,issuer,symbol&kind=eq.media&symbol=not.is.null&d=gte.${new Date(now.getTime() - 30 * 864e5).toISOString().slice(0, 10)}&limit=2000`)).filter(r => symOfTitle(r.title, K, r.issuer) !== r.symbol).map(r => ({ ...r, symbol: symOfTitle(r.title, K, r.issuer) }));
+    if (fix.length) { await upsert('publications', fix, 'url'); console.log(`Veille presse : ${fix.length} rattachement(s) corrigé(s)`); } } catch (e) { console.warn('Correction des rattachements : ' + e.message); }
   const first = !(await getMeta('media_init'));
   const fresh = uniq.filter(r => !known.has(r.url));
   if (fresh.length) await upsert('publications', fresh, 'url');
