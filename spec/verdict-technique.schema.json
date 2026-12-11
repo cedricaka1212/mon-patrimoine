@@ -3,37 +3,224 @@
   "$id": "verdict-technique.schema.json",
   "title": "Verdict technique renvoyé par docs/ta-engine.js (TAEngine.analyze)",
   "type": "object",
-  "required": ["schema_version", "symbol", "timeframe", "signal", "label", "reason", "invalidation_rule", "invalidation_price", "confidence_score", "warnings", "verdict"],
+  "required": [
+    "schema_version",
+    "symbol",
+    "timeframe",
+    "signal",
+    "label",
+    "reason",
+    "invalidation_rule",
+    "invalidation_price",
+    "confidence_score",
+    "warnings",
+    "verdict"
+  ],
   "properties": {
-    "schema_version": { "const": 1 },
-    "symbol": { "type": ["string", "null"], "description": "Ticker BRVM, ex. SNTS" },
-    "timeframe": { "enum": ["J", "S"], "description": "J = journalier, S = hebdomadaire" },
-    "timeframe_label": { "enum": ["Journalier", "Hebdomadaire"] },
-    "asof": { "type": ["string", "null"], "format": "date", "description": "Date de la dernière clôture analysée" },
-    "close": { "type": ["number", "null"] },
-    "signal": { "enum": ["MOMENTUM_ACHAT", "REBOND_ACHAT", "INVALIDATION_NE_PAS_ACHETER", "ATTENTE"] },
-    "label": { "type": "string", "description": "Libellé de l'état : Momentum Achat, Rebond Achat, Invalidation / Ne pas acheter, Pas de signal" },
-    "reason": { "type": "string", "description": "Justification courte" },
-    "invalidation_rule": { "type": "string", "description": "Ce qui annule le scénario (ou lève le blocage)" },
-    "invalidation_price": { "type": ["number", "null"], "description": "Clôture sous ce prix = scénario annulé" },
-    "confidence_score": { "type": "integer", "minimum": 0, "maximum": 100 },
-    "confidence_label": { "enum": ["Faible", "Moyenne", "Élevée"] },
-    "warnings": { "type": "array", "items": { "type": "string" } },
-    "causes": { "type": "array", "items": { "enum": ["historique", "illiquide", "marche_plat", "volatilite", "invalidation_atteinte", "cassure_support", "extension", "resistance", "contradiction", "invalidation_watchlist", "tendance_baissiere"] } },
-    "regime": { "enum": ["hausse", "baisse", "range", null] },
-    "since": { "type": ["string", "null"], "format": "date", "description": "Date d'entrée dans l'état actuel" },
-    "indicators": { "type": "object", "properties": { "ema_rapide": {}, "ema_moyenne": {}, "ema_lente": {}, "rsi": {}, "atr": {}, "atr_pct": {} } },
-    "levels": { "type": "object", "properties": { "support": { "type": ["number", "null"] }, "resistance": { "type": ["number", "null"] } } },
-    "history": { "type": "array", "items": { "type": "object", "required": ["t", "signal"], "properties": { "t": { "type": "string" }, "signal": { "type": "string" } } }, "description": "Derniers changements d'état (marqueurs du graphique)" },
-    "verdict": {
-      "type": "object", "required": ["code", "label", "tone"],
-      "properties": {
-        "code": { "enum": ["acheter", "conserver", "alleger", "ne_pas_acheter", "attendre"] },
-        "label": { "type": "string", "description": "Libellé simple affiché, ex. Acheter (rebond), Conserver, Alléger" },
-        "tone": { "enum": ["up", "dn", "st"] }
+    "schema_version": {
+      "const": 2
+    },
+    "symbol": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Ticker BRVM, ex. SNTS"
+    },
+    "timeframe": {
+      "enum": [
+        "J",
+        "S"
+      ],
+      "description": "J = journalier, S = hebdomadaire"
+    },
+    "timeframe_label": {
+      "enum": [
+        "Journalier",
+        "Hebdomadaire"
+      ]
+    },
+    "asof": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "Date de la dernière clôture analysée"
+    },
+    "close": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "signal": {
+      "enum": [
+        "MOMENTUM_ACHAT",
+        "REBOND_ACHAT",
+        "INVALIDATION_NE_PAS_ACHETER",
+        "ATTENTE"
+      ]
+    },
+    "label": {
+      "type": "string",
+      "description": "Libellé de l'état : Momentum Achat, Rebond Achat, Invalidation / Ne pas acheter, Pas de signal"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Justification courte"
+    },
+    "invalidation_rule": {
+      "type": "string",
+      "description": "Ce qui annule le scénario (ou lève le blocage)"
+    },
+    "invalidation_price": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Clôture sous ce prix = scénario annulé"
+    },
+    "confidence_score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "confidence_label": {
+      "enum": [
+        "Faible",
+        "Moyenne",
+        "Élevée"
+      ]
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     },
-    "weekly": { "type": "object", "description": "Résumé de l'analyse hebdomadaire : signal, label, regime, confidence_score, reason, verdict" },
-    "disclaimer": { "type": "string" }
+    "causes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "historique",
+          "illiquide",
+          "marche_baissier",
+          "invalidation_atteinte",
+          "invalidation_watchlist"
+        ]
+      }
+    },
+    "regime": {
+      "enum": [
+        "hausse",
+        "baisse",
+        "plat",
+        null
+      ],
+      "description": "Phase du BRVM Composite (variation sur 120 séances)"
+    },
+    "since": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "Date d'entrée dans l'état actuel"
+    },
+    "indicators": {
+      "type": "object",
+      "properties": {
+        "plus_haut_20": {},
+        "plus_bas_20": {},
+        "atr": {},
+        "variation_jour_pct": {}
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "t",
+          "signal"
+        ],
+        "properties": {
+          "t": {
+            "type": "string"
+          },
+          "signal": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Derniers changements d'état (marqueurs du graphique)"
+    },
+    "verdict": {
+      "type": "object",
+      "required": [
+        "code",
+        "label",
+        "tone"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "acheter",
+            "conserver",
+            "alleger",
+            "ne_pas_acheter",
+            "attendre"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "description": "Libellé simple affiché, ex. Acheter (rebond), Conserver, Alléger"
+        },
+        "tone": {
+          "enum": [
+            "up",
+            "dn",
+            "st"
+          ]
+        }
+      }
+    },
+    "weekly": {
+      "type": "object",
+      "description": "Contexte hebdomadaire (mêmes règles, sans filtre de marché) : signal, label, confidence_score, reason, verdict"
+    },
+    "disclaimer": {
+      "type": "string"
+    },
+    "market": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "regime": {
+          "enum": [
+            "hausse",
+            "baisse",
+            "plat",
+            null
+          ]
+        },
+        "perf_6m_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "track_record": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Résultat moyen du signal sur 2016-2026 (texte affiché)"
+    }
   }
 }

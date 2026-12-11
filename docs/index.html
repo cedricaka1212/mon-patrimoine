@@ -1268,7 +1268,7 @@ async function applyTx(r){r={...r,account:matchAcc(r.account)};const q=Q[r.symbo
 
 // ---------- Benchmark BRVM Composite ----------
 let IDX=[];
-let IDX30=[];async function loadIdx(){const r=await sb.from('quotes').select('d,close').eq('symbol','BRVMC').order('d').limit(5000);IDX=r.error?[]:r.data.map(x=>({d:x.d,v:+x.close}));{const r3=await sb.from('quotes').select('d,close').eq('symbol','BRVM30').order('d').limit(5000);IDX30=r3.error?[]:r3.data.map(x=>({d:x.d,v:+x.close}))}renderPerf();renderBench();renderSessHead()}
+let IDX30=[];async function loadIdx(){const r=await sb.from('quotes').select('d,close').eq('symbol','BRVMC').order('d').limit(5000);IDX=r.error?[]:r.data.map(x=>({d:x.d,v:+x.close}));{const r3=await sb.from('quotes').select('d,close').eq('symbol','BRVM30').order('d').limit(5000);IDX30=r3.error?[]:r3.data.map(x=>({d:x.d,v:+x.close}))}renderPerf();renderBench();renderSessHead();try{renderWl()}catch(e){}if(TA.bars&&taSym){TA.res=techVerdict(taSym,TA.bars);renderTaVerdict()}}
 function renderBench(){const s=$('benchSvg');const rets=S.snap.filter(x=>x.ret!=null).sort((a,b)=>a.d<b.d?-1:1);
   if(!IDX.length||!rets.length){$('benchK').innerHTML='';$('benchD').textContent='';line(s,[],'La comparaison démarre dès la prochaine séance enregistrée.');return}
   const start=rets[0].d;const idx=IDX.filter(x=>x.d>=start);if(!idx.length){line(s,[],'La comparaison démarre dès la prochaine séance enregistrée.');return}
@@ -1417,7 +1417,7 @@ async function taLoad(){if(!taSym)return;const sym=taSym,{adj,bars}=await qBars(
 // ---------- Verdict technique (moteur docs/ta-engine.js) : acheter / conserver / alléger ----------
 const TV={};let tvBusy=false;
 function techVerdict(sym,bars){if(!window.TAEngine)return null;const P=(S.al.find(a=>a.kind==='watch'&&a.symbol===sym&&a.plan)||{}).plan||null;
-  try{const r=TAEngine.analyze(bars,{symbol:sym,held:heldQty(sym)>0,plan:P,params:SIGC&&SIGC.verdict_technique});TV[sym]={r,at:today()};return r}catch(e){TV[sym]={r:null,at:today()};return null}}
+  try{const r=TAEngine.analyze(bars,{symbol:sym,held:heldQty(sym)>0,plan:P,params:SIGC&&SIGC.verdict_technique,market:IDX.map(x=>({t:x.d,c:x.v})),exDates:DIVS.filter(x=>x.symbol===sym&&x.ex_date).map(x=>x.ex_date)});TV[sym]={r,at:today()};return r}catch(e){TV[sym]={r:null,at:today()};return null}}
 function renderTaVerdict(){const box=$('taVerdict');if(!box)return;const r=TA.res;if(!r){box.innerHTML='<p class="st">Verdict indisponible pour ce titre.</p>';return}
   const v=r.verdict,w=r.weekly,dd=t=>t?fdate(t):'';
   box.innerHTML=`<div class="lab">Verdict technique · ${esc(r.timeframe_label)}${r.asof?' · clôture du '+esc(dd(r.asof)):''}</div>
@@ -1425,11 +1425,12 @@ function renderTaVerdict(){const box=$('taVerdict');if(!box)return;const r=TA.re
   <p class="st" style="margin:0 0 8px">${esc(r.label)} · fiabilité <b>${r.confidence_score}/100</b> (${esc(r.confidence_label.toLowerCase())})${r.since&&r.signal!=='ATTENTE'?' · depuis le '+esc(dd(r.since)):''}</p>
   <div class="vr"><b>Pourquoi</b><span>${esc(r.reason)}</span></div>
   <div class="vr"><b>Ce qui l'annule</b><span>${esc(r.invalidation_rule)}</span></div>
-  <div class="vr"><b>Hebdomadaire</b><span>${esc(w.verdict.label)} · ${esc(w.label)}${w.regime?' · tendance '+esc(w.regime):''}</span></div>
+  <div class="vr"><b>Marché BRVM</b><span>${r.market?`Composite ${r.market.perf_6m_pct>=0?'+':''}${nf2.format(r.market.perf_6m_pct)} % sur 6 mois : phase ${esc({hausse:'haussière',baisse:'baissière',plat:'plate'}[r.market.regime]||'—')}`:'tendance indisponible'}</span></div>
+  ${r.track_record?`<div class="vr"><b>Sur 10 ans</b><span>${esc(r.track_record)}</span></div>`:''}
   ${r.warnings.length?`<p class="st" style="margin:8px 0 0">${r.warnings.map(x=>'⚠️ '+esc(x)).join('<br>')}</p>`:''}
   <p class="st" style="margin:8px 0 0;font-size:12px">${esc(r.disclaimer)}</p>`}
 // Verdict des titres de la watchlist : calculé à la demande, une fois par jour et par titre
-async function wlTechLoad(){if(tvBusy||!window.TAEngine)return;const syms=[...new Set(S.al.filter(a=>a.kind==='watch').map(a=>a.symbol))].filter(s=>!TV[s]||TV[s].at!==today());if(!syms.length)return;tvBusy=true;
+async function wlTechLoad(){if(tvBusy||!window.TAEngine||!IDX.length)return;const syms=[...new Set(S.al.filter(a=>a.kind==='watch').map(a=>a.symbol))].filter(s=>!TV[s]||TV[s].at!==today());if(!syms.length)return;tvBusy=true;
   try{for(const s of syms){try{const{bars}=await qBars(s);techVerdict(s,bars)}catch(e){TV[s]={r:null,at:today()}}}}finally{tvBusy=false}renderWl()}
 function taDraw(){loadLwc().then(L=>{for(const c of TA.charts)c.remove();TA.charts=[];
   const q=Q[taSym]||{};$('taTitle').textContent='Analyse technique · '+taSym+(q.name?' · '+q.name:'');
@@ -2211,7 +2212,7 @@ function renderWl(){const box=$('wlList');if(!box)return;const held=new Set(S.po
    <td class="num" data-l="Écart">${s.gap==null?'—':s.gap===0?'<b class="up">0 %</b>':(s.gap>0?'+':'')+nf2.format(s.gap)+' %'}</td>
    <td data-l="Statut"><b class="${WL_ST[s.st][1]}">${WL_ST[s.st][0]}</b>${TV[a.symbol]&&TV[a.symbol].r?`<span class="wlvd ${TV[a.symbol].r.verdict.tone}" title="${esc(TV[a.symbol].r.reason)}">Technique : ${esc(TV[a.symbol].r.verdict.label)} · ${TV[a.symbol].r.confidence_score}/100</span>`:''}${P.vol?`<small class="st" style="display:block">volume &gt; ${nf.format(P.vol)}</small>`:''}</td>
    <td class="num" data-l="Invalid. / Objectif">${n(P.inv)} / ${P.obj!=null?n(P.obj)+(P.obj2?' – '+n(P.obj2):''):'—'}</td></tr>`).join('')}</tbody></table></div>
-   <p class="st">Écart = distance entre le cours et le haut de ta zone d'achat (0 % = dans la zone). « Technique » = verdict journalier de l'onglet Analyse technique. Touche une ligne pour la modifier.</p>`;wlTechLoad()}
+   <p class="st">Écart = distance entre le cours et le haut de ta zone d'achat (0 % = dans la zone). « Technique » = verdict de l'onglet Analyse technique (règles testées sur 2016-2026). Touche une ligne pour la modifier.</p>`;wlTechLoad()}
 function wlOpen(a){const f=$('fWl'),P=a?.plan||(a?{alert:+a.target}:{});$('wlSyms').innerHTML=Object.values(Q).filter(x=>x.market==='BRVM'&&!/^BRVM/.test(x.symbol)).map(x=>`<option value="${esc(x.symbol)}">${esc(x.name||'')}</option>`).join('');
   f.dataset.id=a?.id||'';f.sym.value=a?.symbol||'';f.sym.readOnly=!!a;for(const k of['poche','action','zmin','zmax','alert','inv','obj','obj2','vol'])f[k].value=P[k]??'';f.note.value=a?.note||'';$('wlDel').hidden=!a;$('wlTitle').textContent=a?a.symbol+' · ma watchlist':'Ajouter à ma watchlist';$('dlgWl').showModal()}
 async function wlSave(rows){let ok=0,miss=false;for(const r of rows){const same=S.al.filter(a=>a.kind==='watch'&&a.symbol===r.symbol),ex=same.find(a=>(a.plan?.name||'')===(r.plan?.name||''))||(same.length===1&&!same[0].plan?same[0]:null);const P=r.plan;const target=P.alert??P.zmax??P.zmin??P.obj??0;
@@ -2423,7 +2424,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},techVerdict,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------
