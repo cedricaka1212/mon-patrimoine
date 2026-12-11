@@ -141,7 +141,7 @@ function mediaKeys(quotes) {
 // (pays ou mot-clé dans le titre, ou média spécialisé). Les noms qui contiennent déjà le pays, ou uniques, passent directement.
 const MEDIA_UNIQUE = new Set(['SONATEL', 'SODECI', 'SUCRIVOIRE', 'PALMCI', 'ORAGROUP', 'ONATEL', 'SITAB', 'SICOR', 'FILTISAC', 'SOLIBRA', 'SETAO', 'UNIWAX', 'SAFCA', 'NEI-CEDA', 'NEI CEDA', 'CORIS BANK', 'NSIA BANQUE', 'SICABLE', 'SOGB', 'AFRICA GLOBAL LOGISTICS', 'ECOBANK TRANSNATIONAL', 'MOOV AFRICA BURKINA', 'LOTERIE NATIONALE DU BENIN', 'SOCIETE MULTINATIONALE DE BITUMES', 'SOCIETE IVOIRIENNE DE BANQUE', "COMPAGNIE IVOIRIENNE D'ELECTRICITE"].map(x => normT(x).trim()));
 const MEDIA_CTX = /\b(BRVM|UEMOA|BCEAO|ABIDJAN|DAKAR|OUAGADOUGOU|BAMAKO|COTONOU|LOME|NIAMEY|COTE D'IVOIRE|IVOIRIEN\w*|SENEGAL\w*|BURKINA\w*|MALI(EN\w*)?|BENIN\w*|TOGO\w*|NIGER(IEN\w*)?|AFRIQUE DE L'OUEST|HEVEA|CAOUTCHOUC|SIFCA|CACAO|ANACARDE)\b/;
-const MEDIA_AFR_SRC = /sika|ecofin|abidjan|fraternit|financial afrik|jeune afrique|richbourse|brvm|lefaso|senego|seneweb|apanews|aip|linfodrome|koaci|connectionivoirienne|lebabi|lesoleil|burkina24|wakatsera|maliweb|banouto|republicoftogo|ivoire|investir au cameroun/i;
+const MEDIA_AFR_SRC = /sika|abidjan|fraternit|richbourse|brvm|lefaso|senego|seneweb|apanews|aip|linfodrome|koaci|connectionivoirienne|lebabi|lesoleil|burkina24|wakatsera|maliweb|banouto|republicoftogo|ivoire|investir au cameroun/i;
 const COUNTRY_TOK = / (CI|SN|BF|ML|NG|BN|TG|COTE D'IVOIRE|SENEGAL|BURKINA|MALI|NIGER|BENIN|TOGO|ABIDJAN)( |$)/;
 const symOfTitle = (t, K, src = '') => { const T = normT(t), ctx = MEDIA_CTX.test(T) || MEDIA_AFR_SRC.test(src || '');
   for (const [s, ks] of Object.entries(K)) for (const k of ks) if (T.includes(' ' + k + ' ') && (ctx || MEDIA_UNIQUE.has(k) || COUNTRY_TOK.test(' ' + k + ' '))) return s;
@@ -170,8 +170,13 @@ async function media(quotes, positions = []) {
       (n ? ok : ko).push(S.name + (n ? ` (${n})` : ' (page lue, aucun article reconnu)'));
     } catch (e) { ko.push(S.name + ' : ' + e.message); }
   }
+  // Flux RSS des médias (WordPress et autres)
+  for (const F of [{ name: 'Financial Afrik', url: 'https://www.financialafrik.com/feed/' }]) {
+    try { const it = rssItems(await fetchText(F.url)); for (const x of it) rows.push({ ...x, src: F.name }); (it.length ? ok : ko).push(F.name + (it.length ? ` (${it.length})` : ' (flux vide)')); }
+    catch (e) { ko.push(F.name + ' : ' + e.message); }
+  }
   // Google Actualités (flux RSS public) : articles récents de toute la presse, dont Sika Finance, Agence Ecofin, Trading Economics
-  const gq = ['BRVM', 'BRVM bourse résultats', 'site:sikafinance.com', 'site:agenceecofin.com BRVM OR UEMOA OR bourse', 'site:tradingeconomics.com "Ivory Coast" OR Senegal OR BRVM',
+  const gq = ['BRVM', 'BRVM bourse résultats', 'site:sikafinance.com', 'site:agenceecofin.com BRVM OR UEMOA OR bourse', 'site:tradingeconomics.com "Ivory Coast" OR Senegal OR BRVM', 'site:financialafrik.com BRVM OR UEMOA OR bourse',
     ...[...mine].map(s => `"${(MEDIA_ALIAS[s] || [])[0] || K[s][0]}" (BRVM OR "Côte d'Ivoire" OR Abidjan OR Sénégal OR Dakar OR UEMOA OR Burkina OR Mali OR Bénin OR Togo OR Niger)`)];
   let gn = 0;
   for (const q of gq) { try { const it = rssItems(await fetchText(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:7d')}&hl=fr&gl=CI&ceid=CI:fr`)); for (const x of it) rows.push({ ...x, src: x.src || 'Presse' }); gn += it.length; } catch (e) { ko.push('Google Actualités : ' + e.message); break; } await new Promise(r => setTimeout(r, 800)); }
