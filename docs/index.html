@@ -634,6 +634,8 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
 <div class="view" id="v-publications"><section class="band"><div class="in">
   <div class="top"><h2>Publications et presse</h2><input id="pubSearch" placeholder="Rechercher (société, sujet…)" style="max-width:300px"></div>
   <p class="st">Bulletins officiels de la cote, avis de la BRVM et rapports des sociétés cotées (états financiers, rapports d'activité). Le robot les récupère chaque jour sur brvm.org.</p>
+  <div class="box" style="margin:10px 0 16px"><div class="top"><h2>Dossiers suivis</h2><button id="dosAdd">Suivre un dossier</button></div>
+  <p class="st">Un sujet précis à suivre (rachat, OPA, augmentation de capital…) : le robot cherche la presse et les avis BRVM correspondants et t'écrit sur Telegram à chaque nouvel article.</p><div id="dosList"></div></div>
   <div class="chips" id="pubChips"></div>
   <div class="box" id="pubList"></div>
 </div></section></div>
@@ -743,6 +745,12 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <label class="full"><span><input type="checkbox" name="cash" style="width:auto;min-height:0" checked> Mettre aussi à jour le solde espèces du compte</span></label>
   <p class="full st">Un versement est de l'argent que tu ajoutes à ton patrimoine (salaire placé, virement vers FGI, Djamo…). Un retrait en sort. Les dividendes et coupons ne sont pas des versements : c'est de la performance.</p>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelFlow">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
+<dialog id="dlgDos"><form class="f" id="fDos"><h2 class="full">Suivre un dossier</h2>
+  <label class="full">Nom du dossier<input name="label" required maxlength="80" placeholder="ex. Rachat de la société X"></label>
+  <label>Titre BRVM concerné (facultatif)<input name="sym" placeholder="ex. SNTS" style="text-transform:uppercase"></label>
+  <label class="full">Mots-clés (au moins un dans le titre de l'article, séparés par des virgules)<input name="words" required placeholder="ex. Société X, Filiale X"></label>
+  <label class="full">Contexte (facultatif : au moins un aussi, séparés par des virgules)<input name="ctx" placeholder="ex. rachat, cession, OPA, BCEAO"></label>
+  <div class="full acts" style="justify-content:flex-end"><button type="button" id="dosCancel">Annuler</button><button class="pri">Suivre</button></div></form></dialog>
 <dialog id="dlgWl"><form class="f" id="fWl"><h2 class="full" id="wlTitle">Titre de ma watchlist</h2>
   <label>Titre (code BRVM)<input name="sym" list="wlSyms" required placeholder="ex. SNTS" style="text-transform:uppercase"></label><label>Poche<input name="poche" placeholder="ex. Long terme, Swing"></label>
   <label class="full">Action prévue<input name="action" placeholder="ex. Accumuler, Acheter sur repli, Vendre"></label>
@@ -1107,13 +1115,32 @@ $('saveUsd').onclick=async()=>{const v=+$('usd').value;if(!v)return;S.cfg=chk(aw
 let PUBS=[],pubKind='all';const KIND={boc:'Bulletin de la cote',avis:'Avis BRVM',rapport:'Rapport société',media:'Presse'};
 const safeUrl=u=>/^https:\/\//.test(u||'')?u:'#';
 const pubRow=x=>`<div class="pub"><span class="st">${x.d?esc(new Date(x.d+'T12:00').toLocaleDateString('fr-FR')):''}</span><span><span class="badge b-${esc(x.kind)}">${esc(KIND[x.kind]||x.kind)}</span>${x.symbol?`<span class="tag">${esc(x.symbol)}</span> `:''}<a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.issuer?`<small class="st" style="display:block">${esc(x.issuer)}</small>`:''}</span></div>`;
-async function loadPubs(){const r=await sb.from('publications').select('*').order('d',{ascending:false,nullsFirst:false}).limit(900);if(r.error){$('pubList').innerHTML='<p class="st">Les publications ne sont pas encore disponibles.</p>';return}PUBS=r.data;renderPubs()}
+async function loadPubs(){const r=await sb.from('publications').select('*').order('d',{ascending:false,nullsFirst:false}).limit(900);if(r.error){$('pubList').innerHTML='<p class="st">Les publications ne sont pas encore disponibles.</p>';return}PUBS=r.data;renderPubs();try{renderDos()}catch(e){}}
 function renderPubs(){const mine=new Set(S.pos.map(p=>(p.symbol||'').toUpperCase()).filter(Boolean));
   $('pubChips').innerHTML=[['all','Tout'],['mine','Mes titres'],['boc','Bulletins de la cote'],['avis','Avis'],['rapport','Rapports des sociétés'],['media','Presse']].map(([k,l])=>`<button data-pk="${k}" aria-pressed="${pubKind===k}">${l}</button>`).join('');
   const q=($('pubSearch').value||'').toLowerCase();
   const list=PUBS.filter(x=>(pubKind==='all'||(pubKind==='mine'?mine.has(x.symbol):x.kind===pubKind))&&(!q||(x.title+' '+(x.issuer||'')+' '+(x.symbol||'')).toLowerCase().includes(q))).slice(0,150);
   $('pubList').innerHTML=list.map(pubRow).join('')||'<p class="st">Aucune publication pour ce filtre.</p>'}
 $('pubSearch').addEventListener('input',renderPubs);
+// ---------- Dossiers suivis (settings.targets.dossiers) ----------
+const normD=t=>' '+String(t||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’`]/g,"'").replace(/[^A-Z0-9' ]/g,' ').replace(/\s+/g,' ')+' ';
+const dosMatch=(d,t)=>{const T=normD(t),has=w=>T.includes(' '+normD(w).trim()+' ');return(d.words||[]).some(has)&&(!(d.ctx||[]).length||d.ctx.some(has))};
+function renderDos(){const box=$('dosList');if(!box)return;const D=(S.cfg.targets||{}).dossiers||[];
+  if(!D.length){box.innerHTML='<p class="st">Aucun dossier suivi.</p>';return}
+  box.innerHTML=D.map((d,i)=>{const L=PUBS.filter(x=>dosMatch(d,x.title)||(d.sym&&x.symbol===d.sym&&x.kind!=='media')).slice(0,6);
+    return `<div style="margin:8px 0 14px"><div class="acts" style="justify-content:space-between"><b>📌 ${esc(d.label)}${d.sym?` <span class="tag">${esc(d.sym)}</span>`:''}</b><button class="ghost" data-dosdel="${i}">Ne plus suivre</button></div>
+    <small class="st">Mots-clés : ${esc(d.words.join(', '))}${d.ctx?.length?' · contexte : '+esc(d.ctx.join(', ')):''}</small>${L.length?L.map(pubRow).join(''):'<p class="st">Pas encore d\'article enregistré : le robot cherche à chaque passage.</p>'}</div>`}).join('')}
+const dosSave=async D=>{const T={...(S.cfg.targets||{})};T.dossiers=D;await saveTargets(T);renderDos()};
+const csvW=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean).slice(0,12);
+$('dosAdd').onclick=()=>{$('fDos').reset();$('dlgDos').showModal()};$('dosCancel').onclick=()=>$('dlgDos').close();
+$('fDos').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,d={label:f.label.value.trim(),sym:f.sym.value.trim().toUpperCase()||null,words:csvW(f.words.value),ctx:csvW(f.ctx.value)};if(!d.label||!d.words.length)return;$('dlgDos').close();
+  await dosSave([...((S.cfg.targets||{}).dossiers||[]),d]);toast('Dossier suivi : '+d.label)});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-dosdel]');if(!b)return;const D=[...((S.cfg.targets||{}).dossiers||[])];if(!confirm('Ne plus suivre « '+D[+b.dataset.dosdel]?.label+' » ?'))return;D.splice(+b.dataset.dosdel,1);await dosSave(D);toast('Dossier retiré')});
+// Lien d'ajout en un geste : #dossier=<JSON encodé en base64>
+async function dosFromHash(){const m=(location.hash||'').match(/^#dossier=([A-Za-z0-9_\-+/=%]+)/);if(!m)return false;let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){}
+  history.replaceState(null,'','#publications');if(!d?.label||!Array.isArray(d.words)||!d.words.length){toast('Lien de dossier illisible');return true}
+  const D=(S.cfg.targets||{}).dossiers||[];if(D.some(x=>x.label===d.label)){toast('Dossier déjà suivi');return true}
+  if(confirm('Suivre le dossier « '+d.label+' » ?\nMots-clés : '+d.words.join(', ')+(d.ctx?.length?'\nContexte : '+d.ctx.join(', '):''))){await dosSave([...D,{label:String(d.label).slice(0,80),sym:d.sym?String(d.sym).toUpperCase().slice(0,8):null,words:csvW(d.words.join(',')),ctx:csvW((d.ctx||[]).join(',')),q:Array.isArray(d.q)?d.q.slice(0,6).map(x=>String(x).slice(0,120)):undefined}]);toast('Dossier suivi ✓')}return true}
 
 // ---------- SGI ----------
 let SGI=[],sgiCountry='all',sgiEdit=null;
@@ -2422,9 +2449,9 @@ $('snowOn').onchange=e=>{lsS('snow',e.target.checked?'1':'0');applySeason()};
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();dosFromHash().then(x=>{if(x)route()}).catch(()=>{});if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

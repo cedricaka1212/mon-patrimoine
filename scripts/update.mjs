@@ -143,6 +143,7 @@ const MEDIA_UNIQUE = new Set(['SONATEL', 'SODECI', 'SUCRIVOIRE', 'PALMCI', 'ORAG
 const MEDIA_CTX = /\b(BRVM|UEMOA|BCEAO|ABIDJAN|DAKAR|OUAGADOUGOU|BAMAKO|COTONOU|LOME|NIAMEY|COTE D'IVOIRE|IVOIRIEN\w*|SENEGAL\w*|BURKINA\w*|MALI(EN\w*)?|BENIN\w*|TOGO\w*|NIGER(IEN\w*)?|AFRIQUE DE L'OUEST|HEVEA|CAOUTCHOUC|SIFCA|CACAO|ANACARDE)\b/;
 const MEDIA_AFR_SRC = /sika|abidjan|fraternit|richbourse|brvm|lefaso|senego|seneweb|apanews|aip|linfodrome|koaci|connectionivoirienne|lebabi|lesoleil|burkina24|wakatsera|maliweb|banouto|republicoftogo|ivoire|investir au cameroun/i;
 const COUNTRY_TOK = / (CI|SN|BF|ML|NG|BN|TG|COTE D'IVOIRE|SENEGAL|BURKINA|MALI|NIGER|BENIN|TOGO|ABIDJAN)( |$)/;
+const dosMatch = (d, t) => { const T = normT(t), has = w => T.includes(' ' + normT(w).trim() + ' '); return (d.words || []).some(has) && (!(d.ctx || []).length || d.ctx.some(has)); };
 const symOfTitle = (t, K, src = '') => { const T = normT(t), ctx = MEDIA_CTX.test(T) || MEDIA_AFR_SRC.test(src || '');
   for (const [s, ks] of Object.entries(K)) for (const k of ks) if (T.includes(' ' + k + ' ') && (ctx || MEDIA_UNIQUE.has(k) || COUNTRY_TOK.test(' ' + k + ' '))) return s;
   return null; };
@@ -178,6 +179,9 @@ async function media(quotes, positions = []) {
   // Google Actualités (flux RSS public) : articles récents de toute la presse, dont Sika Finance, Agence Ecofin, Trading Economics
   const gq = ['BRVM', 'BRVM bourse résultats', 'site:sikafinance.com', 'site:agenceecofin.com BRVM OR UEMOA OR bourse', 'site:tradingeconomics.com "Ivory Coast" OR Senegal OR BRVM', 'site:financialafrik.com BRVM OR UEMOA OR bourse',
     ...[...mine].map(s => `"${(MEDIA_ALIAS[s] || [])[0] || K[s][0]}" (BRVM OR "Côte d'Ivoire" OR Abidjan OR Sénégal OR Dakar OR UEMOA OR Burkina OR Mali OR Bénin OR Togo OR Niger)`)];
+  // Dossiers suivis (settings.targets.dossiers, saisis dans l'app) : requêtes dédiées
+  let dossiers = []; try { for (const st of await rest('settings?select=targets')) for (const d of (st.targets?.dossiers || [])) if (d?.label && d.words?.length) dossiers.push(d); } catch (e) { console.warn('Dossiers : ' + e.message); }
+  for (const d of dossiers) gq.push(...(d.q?.length ? d.q : [d.words.slice(0, 3).join(' OR ')]));
   let gn = 0;
   for (const q of gq) { try { const it = rssItems(await fetchText(`https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:7d')}&hl=fr&gl=CI&ceid=CI:fr`)); for (const x of it) rows.push({ ...x, src: x.src || 'Presse' }); gn += it.length; } catch (e) { ko.push('Google Actualités : ' + e.message); break; } await new Promise(r => setTimeout(r, 800)); }
   if (gn) ok.push(`Google Actualités (${gn})`);
@@ -195,6 +199,8 @@ async function media(quotes, positions = []) {
   if (fresh.length) await upsert('publications', fresh, 'url');
   if (first) { await upsert('meta', [{ k: 'media_init', v: today }], 'k'); console.log(`Veille presse : ${fresh.length} articles enregistrés (premier passage, sans alerte)`); }
   else {
+    for (const d of dossiers) { const dh = fresh.filter(r => dosMatch(d, r.title));
+      if (dh.length) await telegram(`📌 <b>Dossier suivi : ${esc(d.label)}</b>\n` + dh.slice(0, 8).map(r => `• ${esc(r.title.slice(0, 180))} <i>(${esc(r.issuer || '')}, ${r.d.slice(8, 10)}/${r.d.slice(5, 7)})</i>\n${r.url}`).join('\n') + (dh.length > 8 ? `\n… et ${dh.length - 8} autres dans l'app` : '')); }
     const hit = fresh.filter(r => r.symbol && mine.has(r.symbol));
     if (hit.length) await telegram(`📰 <b>Presse : ${hit.length > 1 ? hit.length + ' articles sur tes titres' : 'un article sur ton titre'}</b>\n` + hit.slice(0, 8).map(r => `• <b>${esc(r.symbol)}</b> ${esc(r.title.slice(0, 160))} <i>(${esc(r.issuer || '')})</i>\n${r.url}`).join('\n'));
   }
@@ -243,7 +249,8 @@ async function publications(brvmQuotes, positions = []) {
     const stale = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc' && !recent(r)).length : 0;
     if (stale) console.log(`Publications anciennes ajoutées sans alerte : ${stale}`);
     if (fresh.length) {
-      const mine = new Set([...(positions || []).map(p => (p.symbol || '').toUpperCase()), ...(await rest('alerts?select=symbol&kind=eq.watch').catch(() => [])).map(a => a.symbol)].filter(Boolean));
+      const dosSym = []; try { for (const st of await rest('settings?select=targets')) for (const d of (st.targets?.dossiers || [])) if (d?.sym) dosSym.push(d.sym); } catch (e) {}
+      const mine = new Set([...dosSym, ...(positions || []).map(p => (p.symbol || '').toUpperCase()), ...(await rest('alerts?select=symbol&kind=eq.watch').catch(() => [])).map(a => a.symbol)].filter(Boolean));
       const hit = fresh.filter(r => r.symbol && mine.has(r.symbol)), other = fresh.filter(r => !hit.includes(r));
       const line = r => `• <b>${esc(r.symbol || r.issuer || '')}</b> ${esc(r.title.slice(0, 140))}\n${r.url}`;
       if (hit.length) await telegram(`📢 <b>Nouvelle publication sur ${hit.length > 1 ? 'tes titres' : 'ton titre'}</b>\n` + hit.slice(0, 8).map(line).join('\n'));
