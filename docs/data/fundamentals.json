@@ -1,16 +1,16 @@
 {
  "boc": {
-  "title": "Bulletin Officiel de la Cote du 9 Décembre 2026",
-  "url": "https://www.brvm.org/sites/default/files/boc_20261209_2.pdf",
-  "d": "2026-12-09"
+  "title": "Bulletin Officiel de la Cote du 11 Décembre 2026",
+  "url": "https://www.brvm.org/sites/default/files/boc_20261211_2.pdf",
+  "d": "2026-12-11"
  },
  "stocks": {
   "NTLC": {
    "sector": null,
    "div": 369.6,
    "divDate": "7-sept.-26",
-   "yield": 2.91,
-   "per": 15.21,
+   "yield": 3.08,
+   "per": 14.38,
    "results": {
     "title": "NESTLE CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261125_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_nestle_ci.pdf",
@@ -20,25 +20,25 @@
     "line": "Résultat Net 10 133 732 9 456 407 18 426 899 7,16% 677 325"
    },
    "ta": {
-    "n": 282,
+    "n": 283,
     "close": 12005,
     "ma20": 12317.25,
     "ma50": 13416.4,
-    "ma200": 14142.425,
+    "ma200": 14143.925,
     "ma50p": 13993.4,
-    "rsi": 42.01082459137247,
-    "macd": 77.51434570325722,
-    "macdPrev": 100.08302001107484,
+    "rsi": 42.01082372093696,
+    "macd": 77.51435325982692,
+    "macdPrev": 100.08302817216935,
     "perf1m": -8.672499049068083,
-    "perf1y": 6.711111111111112
+    "perf1y": 7.187499999999991
    }
   },
   "PALC": {
    "sector": null,
    "div": 441.04,
    "divDate": "29-juin-26",
-   "yield": 5.88,
-   "per": 7.48,
+   "yield": 5.81,
+   "per": 7.57,
    "results": {
     "title": "PALM CI : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261027_-_rapport_dactivites_-_3e_trimestre_2026_-_palm_ci.pdf",
@@ -48,15 +48,15 @@
     "line": "RESULTAT NET 15 870 797 17 988 102 15 508 655 -12% -2 117 305"
    },
    "ta": {
-    "n": 284,
+    "n": 283,
     "close": 7590,
     "ma20": 7404,
     "ma50": 7556,
-    "ma200": 8321.825,
+    "ma200": 8321.775,
     "ma50p": 7718.1,
-    "rsi": 54.396870466370835,
-    "macd": 33.38448333998038,
-    "macdPrev": 22.64088586211912,
+    "rsi": 54.396870973575616,
+    "macd": 33.38447906754459,
+    "macdPrev": 22.640881247887748,
     "perf1m": -0.7194244604316502,
     "perf1y": -5.125000000000002
    }
@@ -65,8 +65,8 @@
    "sector": null,
    "div": 430.32,
    "divDate": "28-août-26",
-   "yield": 5.63,
-   "per": 7.83,
+   "yield": 5.82,
+   "per": 7.57,
    "results": {
     "title": "SAPH CI : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261013_-_rapport_dactivites_-_3e_trimestre_2026_-_saph_ci.pdf",
@@ -76,15 +76,15 @@
     "line": null
    },
    "ta": {
-    "n": 284,
+    "n": 282,
     "close": 7400,
     "ma20": 7588,
     "ma50": 7777.7,
-    "ma200": 7774.35,
+    "ma200": 7770.625,
     "ma50p": 7815.8,
-    "rsi": 40.6322957598232,
-    "macd": -0.24936998897939588,
-    "macdPrev": 11.142216105903088,
+    "rsi": 40.63230232253201,
+    "macd": -0.24941279770135338,
+    "macdPrev": 11.142169872489859,
     "perf1m": -7.499999999999996,
     "perf1y": -4.94540783558125
    }
@@ -93,11 +93,11 @@
    "sector": null,
    "div": 704,
    "divDate": "18-sept.-26",
-   "yield": 3.96,
-   "per": 10.61,
+   "yield": 4.01,
+   "per": 10.46,
    "results": {
-    "title": "SMB CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_smb_ci.pdf",
+    "title": "SMB CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_smb_ci.pdf",
     "d": "2026-10-30",
     "period": "1er semestre 2026",
     "growth": null,
@@ -108,21 +108,21 @@
     "close": 17550,
     "ma20": 17426.25,
     "ma50": 16610.3,
-    "ma200": 15205.25,
+    "ma200": 15213.125,
     "ma50p": 16330.8,
-    "rsi": 52.73417285547462,
-    "macd": -18.130117892617818,
-    "macdPrev": -7.406031447791719,
+    "rsi": 52.73417218017679,
+    "macd": -18.130097266285503,
+    "macdPrev": -7.406009171349467,
     "perf1m": -2.500000000000002,
-    "perf1y": 85.71428571428572
+    "perf1y": 86.70212765957446
    }
   },
   "TTLC": {
    "sector": null,
    "div": 139.77,
    "divDate": "31-août-26",
-   "yield": 4.82,
-   "per": 20.09,
+   "yield": 4.86,
+   "per": 19.92,
    "results": {
     "title": "TOTALENERGIES MARKETING SN : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261109_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_totalenergies_marketing_sn.pdf",
@@ -132,17 +132,17 @@
     "line": null
    },
    "ta": {
-    "n": 282,
+    "n": 284,
     "close": 2875,
     "ma20": 2924.25,
     "ma50": 2975.6,
-    "ma200": 2950.35,
+    "ma200": 2951.325,
     "ma50p": 3017.5,
-    "rsi": 45.49707341486168,
-    "macd": -2.946648643540165,
-    "macdPrev": -4.448425612680687,
+    "rsi": 45.4970727110868,
+    "macd": -2.946646315567463,
+    "macdPrev": -4.448423098470059,
     "perf1m": -7.108239095315028,
-    "perf1y": 21.308016877637126
+    "perf1y": 21.822033898305083
    }
   },
   "TTLS": {
@@ -158,9 +158,9 @@
     "ma50": 3608.4,
     "ma200": 3517.525,
     "ma50p": 3656.1,
-    "rsi": 44.898281889610374,
-    "macd": 3.8349488899428863,
-    "macdPrev": 3.9040908727780135,
+    "rsi": 44.898281884239026,
+    "macd": 3.8349488939632224,
+    "macdPrev": 3.9040908771199483,
     "perf1m": -5.405405405405405,
     "perf1y": 40.8450704225352
    }
@@ -169,8 +169,8 @@
    "sector": null,
    "div": 781.44,
    "divDate": "26-mai-26",
-   "yield": 5.7,
-   "per": 11.88,
+   "yield": 5.58,
+   "per": 12.14,
    "results": {
     "title": "ETI TG : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261028_-_rapport_dactivites_-_3e_trimestre_2026_-_eti_tg.pdf",
@@ -180,17 +180,17 @@
     "line": "Résultat net 515 810 291 588 454 463 267 018 ▲ +13 % 61 347"
    },
    "ta": {
-    "n": 283,
+    "n": 282,
     "close": 14000,
     "ma20": 14189.75,
     "ma50": 15333.2,
-    "ma200": 16203.85,
+    "ma200": 16203.35,
     "ma50p": 15960.2,
-    "rsi": 35.198933801901745,
-    "macd": 51.935029324988136,
-    "macdPrev": 20.773229667460214,
+    "rsi": 35.198937052329455,
+    "macd": 51.935040863067,
+    "macdPrev": 20.773242128584457,
     "perf1m": -10.285165011214358,
-    "perf1y": -7.069366080318618
+    "perf1y": -6.666666666666665
    }
   },
   "SGBC": {
@@ -200,45 +200,45 @@
    "yield": 6.15,
    "per": 11.47,
    "ta": {
-    "n": 283,
+    "n": 285,
     "close": 37370,
     "ma20": 37522,
     "ma50": 38418.3,
-    "ma200": 37258.125,
+    "ma200": 37287.85,
     "ma50p": 38734.9,
-    "rsi": 45.63791271661293,
-    "macd": 83.64803452697186,
-    "macdPrev": 67.83731700166328,
+    "rsi": 45.63790741716371,
+    "macd": 83.64808861530298,
+    "macdPrev": 67.83737541706398,
     "perf1m": -3.908459758292615,
-    "perf1y": 28.90651948947913
+    "perf1y": 31.122807017543863
    }
   },
   "SIBC": {
    "sector": null,
    "div": 374,
    "divDate": "31-juil.-26",
-   "yield": 5.02,
-   "per": 13.4,
+   "yield": 4.92,
+   "per": 13.66,
    "ta": {
     "n": 284,
     "close": 7595,
     "ma20": 7777,
     "ma50": 8380.7,
-    "ma200": 8226.15,
+    "ma200": 8227.5,
     "ma50p": 8693.6,
-    "rsi": 38.559015828553754,
-    "macd": 25.23335322956791,
-    "macdPrev": 10.904349645409866,
+    "rsi": 38.55901299445252,
+    "macd": 25.233362900532143,
+    "macdPrev": 10.904360090050659,
     "perf1m": -13.69318181818182,
-    "perf1y": 33.245614035087726
+    "perf1y": 32.432432432432435
    }
   },
   "ONTBF": {
    "sector": null,
    "div": 145.32,
    "divDate": "15-juin-26",
-   "yield": 5.05,
-   "per": 13.47,
+   "yield": 5.02,
+   "per": 13.56,
    "results": {
     "title": "MOOV BF (Ex ONATEL) : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261023_-_rapport_dactivites_-_3e_trimestre_2026_-_onatel_bf.pdf",
@@ -248,25 +248,25 @@
     "line": null
    },
    "ta": {
-    "n": 284,
+    "n": 285,
     "close": 2895,
     "ma20": 2854.5,
     "ma50": 2940,
-    "ma200": 2869.85,
+    "ma200": 2870.05,
     "ma50p": 2951.2,
-    "rsi": 51.16404753355057,
-    "macd": 10.3111218990047,
-    "macdPrev": 9.051013328437211,
+    "rsi": 51.164047138027136,
+    "macd": 10.31112329462017,
+    "macdPrev": 9.051014835702578,
     "perf1m": -0.17241379310344307,
-    "perf1y": 15.799999999999992
+    "perf1y": 16.032064128256508
    }
   },
   "ORAC": {
    "sector": null,
    "div": 704,
    "divDate": "8-juin-26",
-   "yield": 3.52,
-   "per": 17.96,
+   "yield": 3.67,
+   "per": 17.23,
    "results": {
     "title": "ORANGE CI  : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261028_-_rapport_dactivites_-_3e_trimestre_2026_-_orange_ci.pdf",
@@ -280,11 +280,11 @@
     "close": 19195,
     "ma20": 19004,
     "ma50": 20138.8,
-    "ma200": 17763.425,
+    "ma200": 17761.4,
     "ma50p": 20553.1,
-    "rsi": 46.59703528010787,
-    "macd": 171.54615739439868,
-    "macdPrev": 214.66339682064745,
+    "rsi": 46.597035430087466,
+    "macd": 171.5461538042942,
+    "macdPrev": 214.66339294333505,
     "perf1m": -4.025,
     "perf1y": 28.825503355704708
    }
@@ -293,8 +293,8 @@
    "sector": null,
    "div": 174,
    "divDate": "26-mai-26",
-   "yield": 4.36,
-   "per": 9.65,
+   "yield": 4.46,
+   "per": 9.43,
    "results": {
     "title": "SONATEL SN : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261029_-_rapport_dactivites_-_3e_trimestre_2026_-_sonatel_sn.pdf",
@@ -304,17 +304,17 @@
     "line": null
    },
    "ta": {
-    "n": 284,
+    "n": 282,
     "close": 3900,
     "ma20": 3924.5,
     "ma50": 4152.47,
-    "ma200": 3394.9375,
+    "ma200": 3394.435,
     "ma50p": 4223.59,
-    "rsi": 45.779202057104754,
-    "macd": 20.33191434931061,
-    "macdPrev": 25.292341309758186,
+    "rsi": 45.779202455743224,
+    "macd": 20.331912394826645,
+    "macdPrev": 25.292339198915286,
     "perf1m": -7.032181168057205,
-    "perf1y": 55.968806238752244
+    "perf1y": 54.761904761904766
    }
   },
   "SCRC": {
@@ -332,15 +332,15 @@
     "line": "▪ Excédent brut d'exploitation de 7,08 milliards FCFA, en hausse de 77%, et résultat net de − 4,79 milliards"
    },
    "ta": {
-    "n": 284,
+    "n": 283,
     "close": 1360,
     "ma20": 1365.5,
     "ma50": 1855.1,
     "ma200": 2498.8,
     "ma50p": 2165.9,
-    "rsi": 31.122468969633672,
-    "macd": 39.622019323658066,
-    "macdPrev": 40.614661723675454,
+    "rsi": 31.122468973253334,
+    "macd": 39.62201931956872,
+    "macdPrev": 40.61466171925886,
     "perf1m": -15.000000000000002,
     "perf1y": 25.34562211981566
    }
@@ -360,15 +360,15 @@
     "line": null
    },
    "ta": {
-    "n": 273,
+    "n": 272,
     "close": 8400,
     "ma20": 8400,
     "ma50": 8400,
     "ma200": 6271.875,
     "ma50p": 8400,
-    "rsi": 56.32935752728907,
-    "macd": -1.1440976996636048,
-    "macdPrev": -1.2355140725093259,
+    "rsi": 56.329358346838966,
+    "macd": -1.1440977378018635,
+    "macdPrev": -1.2355141136992707,
     "perf1m": 0,
     "perf1y": 139.31623931623932
    }
@@ -377,8 +377,8 @@
    "sector": null,
    "div": 1871.76,
    "divDate": "30-juil.-26",
-   "yield": 4.93,
-   "per": 13.66,
+   "yield": 4.68,
+   "per": 14.38,
    "results": {
     "title": "SOLIBRA CI : Rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_solibra_ci.pdf",
@@ -388,15 +388,15 @@
     "line": null
    },
    "ta": {
-    "n": 286,
+    "n": 283,
     "close": 40000,
     "ma20": 38081.5,
     "ma50": 38574,
-    "ma200": 38396.875,
+    "ma200": 38401.55,
     "ma50p": 38611.2,
-    "rsi": 56.8623634789277,
-    "macd": 274.24637388934366,
-    "macdPrev": 132.75311362404153,
+    "rsi": 56.86236374959416,
+    "macd": 274.2463465929303,
+    "macdPrev": 132.7530841439123,
     "perf1m": -6.857608569100016,
     "perf1y": 38.888888888888886
    }
@@ -406,7 +406,7 @@
    "div": 501.6,
    "divDate": "6-août-26",
    "yield": 6.43,
-   "per": 13.49,
+   "per": 13.48,
    "results": {
     "title": "SOGB CÔTE D'IVOIRE : Rapport d'activités du 1er trimestre 2025",
     "url": "https://www.brvm.org/sites/default/files/202504024_-_rapport_dactivites_-_1er_trimestre_2025_-_sogb_ci.pdf",
@@ -416,15 +416,15 @@
     "line": "Résultat net 6 018 865 928 1 658 721 133 13 110 789 799 4 360 144 795 262.86%"
    },
    "ta": {
-    "n": 286,
+    "n": 282,
     "close": 7795,
     "ma20": 7426,
     "ma50": 7610.5,
-    "ma200": 7969.475,
+    "ma200": 7970.65,
     "ma50p": 7678,
-    "rsi": 61.21606189888128,
-    "macd": 79.14142354725149,
-    "macdPrev": 76.14982012654895,
+    "rsi": 61.216062679137366,
+    "macd": 79.14141952203182,
+    "macdPrev": 76.14981577931088,
     "perf1m": -1.1414077362079889,
     "perf1y": 0
    }
@@ -433,8 +433,8 @@
    "sector": null,
    "div": 1707.2,
    "divDate": "13-août-26",
-   "yield": 8.49,
-   "per": 9.9,
+   "yield": 8.36,
+   "per": 10.05,
    "results": {
     "title": "SITAB CI : Rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sitab_ci.pdf",
@@ -444,15 +444,15 @@
     "line": null
    },
    "ta": {
-    "n": 285,
+    "n": 283,
     "close": 20410,
     "ma20": 20691.75,
     "ma50": 21036.3,
     "ma200": 21827.275,
     "ma50p": 21232.9,
-    "rsi": 45.22827636934332,
-    "macd": -21.9585253310822,
-    "macdPrev": -30.543163560712316,
+    "rsi": 45.228276370120575,
+    "macd": -21.958525326335206,
+    "macdPrev": -30.543163555586204,
     "perf1m": -3.9529411764705924,
     "perf1y": 4.1326530612245005
    }
@@ -476,11 +476,11 @@
     "close": 43000,
     "ma20": 42100.5,
     "ma50": 44994.5,
-    "ma200": 55405.2,
+    "ma200": 55377.75,
     "ma50p": 47048.4,
-    "rsi": 49.348724392979655,
-    "macd": 501.7112499439004,
-    "macdPrev": 457.4205537381156,
+    "rsi": 49.34872566158341,
+    "macd": 501.7111767426579,
+    "macdPrev": 457.42047468077817,
     "perf1m": -9.473684210526311,
     "perf1y": -0.6699006699006693
    }
@@ -489,8 +489,8 @@
    "sector": null,
    "div": 201.52,
    "divDate": "30-sept.-26",
-   "yield": 7.78,
-   "per": 21.23,
+   "yield": 7.83,
+   "per": 21.11,
    "results": {
     "title": "SERVAIR ABIDJAN CI  : Rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261016_-_rapport_dactivites_-_1er_semestre_2026_-_servair_abidjan_ci.pdf",
@@ -504,11 +504,11 @@
     "close": 2575,
     "ma20": 2699,
     "ma50": 3015.5,
-    "ma200": 3284.025,
+    "ma200": 3285.325,
     "ma50p": 3265,
-    "rsi": 38.967495782434455,
-    "macd": 7.41436567500466,
-    "macdPrev": -2.1613736989865515,
+    "rsi": 38.96749527633255,
+    "macd": 7.414367859531751,
+    "macdPrev": -2.1613713396966716,
     "perf1m": -21.851289833080422,
     "perf1y": -14.735099337748348
    }
@@ -517,26 +517,26 @@
    "sector": null,
    "div": 150,
    "divDate": "24-juil.-23",
-   "yield": 8.06,
-   "per": 552.05,
+   "yield": 7.98,
+   "per": 557.98,
    "results": {
-    "title": "BERNABE CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261027_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_bernabe_ci.pdf",
+    "title": "BERNABE CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261027_-_rapport_dactivites_-_3e_trimestre_2026_-_bernabe_ci.pdf",
     "d": "2026-10-27",
-    "period": "1er semestre 2026",
-    "growth": null,
-    "line": null
+    "period": "3e trimestre 2026",
+    "growth": 189,
+    "line": "RESULTAT NET 139 032 544 - 157 025 644 22 318 122 296 058 188 189%"
    },
    "ta": {
     "n": 285,
     "close": 1880,
     "ma20": 1779,
     "ma50": 1815.9,
-    "ma200": 1797.575,
+    "ma200": 1797.45,
     "ma50p": 1837,
-    "rsi": 56.63032211303605,
-    "macd": 18.595586909547432,
-    "macdPrev": 18.74331918863365,
+    "rsi": 56.630322216075555,
+    "macd": 18.595586675486118,
+    "macdPrev": 18.7433189358474,
     "perf1m": 8.985507246376812,
     "perf1y": 31.92982456140352
    }
@@ -545,8 +545,8 @@
    "sector": null,
    "div": 55.44,
    "divDate": "14-août-26",
-   "yield": 4.64,
-   "per": 25.75,
+   "yield": 4.44,
+   "per": 26.94,
    "results": {
     "title": "CFAO MOTORS CI : Rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_cfao_motors_ci.pdf",
@@ -556,35 +556,35 @@
     "line": null
    },
    "ta": {
-    "n": 285,
+    "n": 283,
     "close": 1250,
     "ma20": 1201,
     "ma50": 1310.5,
-    "ma200": 1553,
+    "ma200": 1553.025,
     "ma50p": 1383.2,
-    "rsi": 51.025797903594366,
-    "macd": 18.948628630943524,
-    "macdPrev": 18.69343399510062,
+    "rsi": 51.02579808861968,
+    "macd": 18.94862811687696,
+    "macdPrev": 18.69343343990871,
     "perf1m": -0.7936507936507908,
-    "perf1y": -14.089347079037806
+    "perf1y": -13.793103448275868
    }
   },
   "LNBB": {
    "sector": null,
    "div": 164.17,
    "divDate": "3-août-26",
-   "yield": 4.35,
-   "per": 16.33,
+   "yield": 4.42,
+   "per": 16.07,
    "ta": {
-    "n": 285,
+    "n": 283,
     "close": 3715,
     "ma20": 3807.75,
     "ma50": 3890.6,
-    "ma200": 3979.95,
+    "ma200": 3979.85,
     "ma50p": 3920.1,
-    "rsi": 40.747064551479184,
-    "macd": -4.420653113439499,
-    "macdPrev": -1.4138732700927363,
+    "rsi": 40.74706458562708,
+    "macd": -4.420653277039513,
+    "macdPrev": -1.4138734467804,
     "perf1m": -5.590851334180435,
     "perf1y": -4.743589743589749
    }
@@ -593,8 +593,8 @@
    "sector": null,
    "div": 140.4,
    "divDate": "10-sept.-26",
-   "yield": 8.77,
-   "per": 10.03,
+   "yield": 8.86,
+   "per": 9.93,
    "results": {
     "title": "NEI-CEDA CI : Rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_nei-ceda_ci.pdf",
@@ -604,25 +604,25 @@
     "line": "Résultat net -864 392 420 1 088 044 006 2 036 626 234 -t 952 436 426 -l'179%"
    },
    "ta": {
-    "n": 285,
+    "n": 282,
     "close": 1585,
     "ma20": 1736.75,
     "ma50": 1957.1,
-    "ma200": 2003.45,
+    "ma200": 2003,
     "ma50p": 2105.5,
-    "rsi": 28.174038973929584,
-    "macd": -1.6826968574935393,
-    "macdPrev": -4.207386484045742,
+    "rsi": 28.174040821824306,
+    "macd": -1.682699121448863,
+    "macdPrev": -4.207388929117428,
     "perf1m": -19.94949494949495,
-    "perf1y": 67.72486772486772
+    "perf1y": 76.11111111111111
    }
   },
   "PRSC": {
    "sector": null,
    "div": 183.92,
    "divDate": "23-oct.-26",
-   "yield": 4.84,
-   "per": 16.44,
+   "yield": 5.07,
+   "per": 15.7,
    "results": {
     "title": "TRACTAFRIC MOTORS CI : Rapport d'activités - 1er semestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261029_-_rapport_dactivites_-_1er_semestre_2026_-_tractafric_motors_ci.pdf",
@@ -632,17 +632,17 @@
     "line": null
    },
    "ta": {
-    "n": 284,
+    "n": 281,
     "close": 3630,
     "ma20": 3633.75,
     "ma50": 3820.4,
-    "ma200": 4341.025,
+    "ma200": 4339.75,
     "ma50p": 3901.7,
-    "rsi": 46.66433212257369,
-    "macd": 26.102700655745274,
-    "macdPrev": 38.17524077908791,
+    "rsi": 46.664330102402175,
+    "macd": 26.102732489119248,
+    "macdPrev": 38.17527515909909,
     "perf1m": -1.8918918918918948,
-    "perf1y": -3.070761014686252
+    "perf1y": -4.347826086956519
    }
   },
   "UNXC": {
@@ -660,25 +660,25 @@
     "line": "Résultat net 990 774 127 -546 629 028 1 537 403 155 281,3% -624 111 470"
    },
    "ta": {
-    "n": 284,
+    "n": 282,
     "close": 1805,
     "ma20": 1764.75,
     "ma50": 1966.3,
     "ma200": 2004.775,
     "ma50p": 2074,
-    "rsi": 44.22327970538203,
-    "macd": 21.758889297027217,
-    "macdPrev": 23.255940283167746,
+    "rsi": 44.22327976856323,
+    "macd": 21.75888921343681,
+    "macdPrev": 23.25594019288991,
     "perf1m": -4.4973544973545,
-    "perf1y": 25.347222222222232
+    "perf1y": 25.78397212543555
    }
   },
   "SHEC": {
    "sector": null,
    "div": 85.07,
    "divDate": "25-sept.-26",
-   "yield": 4.3,
-   "per": 20.69,
+   "yield": 4.29,
+   "per": 20.75,
    "results": {
     "title": "VIVO ENERGY CI : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261117_-_rapport_dactivites_-_3e_trimestre_2026_-_vivo_energy_ci.pdf",
@@ -688,15 +688,15 @@
     "line": "Résultat Net 4 745 4 119 626 15%"
    },
    "ta": {
-    "n": 283,
+    "n": 282,
     "close": 1985,
     "ma20": 1906.25,
     "ma50": 2059.9,
     "ma200": 2160.375,
     "ma50p": 2176.4,
-    "rsi": 50.55347185156542,
-    "macd": 29.28066173265099,
-    "macdPrev": 31.00241984846585,
+    "rsi": 50.553471869888824,
+    "macd": 29.280661714655523,
+    "macdPrev": 31.00241982903082,
     "perf1m": -2.2167487684729092,
     "perf1y": 32.33333333333333
    }
@@ -725,18 +725,18 @@
    "sector": null,
    "div": 254.6,
    "divDate": "31-juil.-26",
-   "yield": 3.54,
-   "per": 11.48,
+   "yield": 3.46,
+   "per": 11.72,
    "ta": {
     "n": 284,
     "close": 7350,
     "ma20": 7414.25,
     "ma50": 7972.3,
-    "ma200": 6904.675,
+    "ma200": 6904.7,
     "ma50p": 8274.4,
-    "rsi": 42.46722001852084,
-    "macd": 32.23386851777934,
-    "macdPrev": 27.14977686101372,
+    "rsi": 42.46721968940583,
+    "macd": 32.23387448964178,
+    "macdPrev": 27.149783310623803,
     "perf1m": -7.547169811320753,
     "perf1y": 47.14714714714714
    }
@@ -745,8 +745,8 @@
    "sector": null,
    "div": 1157.2,
    "divDate": "6-juil.-26",
-   "yield": 4,
-   "per": 13.19,
+   "yield": 3.86,
+   "per": 13.69,
    "results": {
     "title": "BICI CI  : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_bicici.pdf",
@@ -756,53 +756,53 @@
     "line": "Résultat Net 27 402 31 435 4 033 14,7%"
    },
    "ta": {
-    "n": 284,
+    "n": 282,
     "close": 29995,
     "ma20": 29938.5,
     "ma50": 31049.2,
-    "ma200": 28501.475,
+    "ma200": 28482.05,
     "ma50p": 31580.1,
-    "rsi": 49.023212821328976,
-    "macd": 32.99854453674834,
-    "macdPrev": -43.8957773755659,
+    "rsi": 49.02321351887641,
+    "macd": 32.99851215852141,
+    "macdPrev": -43.89581234405114,
     "perf1m": -5.393471061346789,
-    "perf1y": 53.85996409335727
+    "perf1y": 53.82051282051281
    }
   },
   "BOAB": {
    "sector": null,
    "div": 585,
    "divDate": "26-mai-26",
-   "yield": 7.06,
-   "per": 16.71,
+   "yield": 6.92,
+   "per": 17.05,
    "results": {
-    "title": "BOA CI : Rapport d'activités - 3e trimestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_ci.pdf",
+    "title": "BOA BN : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_bn.pdf",
     "d": "2026-11-02",
     "period": "3e trimestre 2026",
     "growth": null,
     "line": null
    },
    "ta": {
-    "n": 284,
+    "n": 282,
     "close": 8450,
     "ma20": 8503,
     "ma50": 8972.7,
-    "ma200": 8753.05,
+    "ma200": 8750.9,
     "ma50p": 9156.4,
-    "rsi": 44.970549007873295,
-    "macd": 32.2895859477361,
-    "macdPrev": 22.723096054680752,
+    "rsi": 44.97054950158098,
+    "macd": 32.28958720738197,
+    "macdPrev": 22.723097415095737,
     "perf1m": -11.05263157894737,
-    "perf1y": 43.46349745331071
+    "perf1y": 45.43889845094664
    }
   },
   "BOABF": {
    "sector": null,
    "div": 397,
    "divDate": "23-avr.-26",
-   "yield": 5.03,
-   "per": 18.03,
+   "yield": 5.1,
+   "per": 17.79,
    "results": {
     "title": "BOA BF : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261026_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_bf.pdf",
@@ -812,15 +812,15 @@
     "line": null
    },
    "ta": {
-    "n": 284,
+    "n": 283,
     "close": 7785,
     "ma20": 7559.25,
     "ma50": 7778.3,
-    "ma200": 6686.75,
+    "ma200": 6682.775,
     "ma50p": 7831.2,
-    "rsi": 53.213406184350625,
-    "macd": 67.19317966607326,
-    "macdPrev": 71.66492739014465,
+    "rsi": 53.21340550038279,
+    "macd": 67.19318157495006,
+    "macdPrev": 71.66492945171476,
     "perf1m": -2.6874999999999982,
     "perf1y": 95.11278195488721
    }
@@ -829,8 +829,8 @@
    "sector": null,
    "div": 597.53,
    "divDate": "6-mai-26",
-   "yield": 5.13,
-   "per": 13.11,
+   "yield": 5.12,
+   "per": 13.14,
    "results": {
     "title": "BOA Mali : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261207_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_ml.pdf",
@@ -840,55 +840,55 @@
     "line": null
    },
    "ta": {
-    "n": 285,
+    "n": 283,
     "close": 11675,
     "ma20": 11186,
     "ma50": 11419.7,
-    "ma200": 10242.25,
+    "ma200": 10236.5,
     "ma50p": 11423.3,
-    "rsi": 56.74726521559961,
-    "macd": 95.90451952385247,
-    "macdPrev": 101.79700129976004,
+    "rsi": 56.74726713014578,
+    "macd": 95.90445833099689,
+    "macdPrev": 101.79693521152006,
     "perf1m": -2.6271893244370292,
-    "perf1y": 64.66854724964739
+    "perf1y": 63.286713286713294
    }
   },
   "BOAM": {
    "sector": null,
    "div": 305.04,
    "divDate": "3-juin-26",
-   "yield": 5.36,
-   "per": 14.11,
+   "yield": 5.45,
+   "per": 13.87,
    "ta": {
-    "n": 285,
+    "n": 282,
     "close": 5600,
     "ma20": 5348,
     "ma50": 5638.5,
-    "ma200": 5368.3,
+    "ma200": 5366.95,
     "ma50p": 5747.7,
-    "rsi": 53.49521978364579,
-    "macd": 60.36723395130245,
-    "macdPrev": 64.62967561309956,
+    "rsi": 53.495219726548264,
+    "macd": 60.36722903249499,
+    "macdPrev": 64.62967030078877,
     "perf1m": -1.8404907975460127,
-    "perf1y": 28.14645308924486
+    "perf1y": 28.735632183908045
    }
   },
   "BOAN": {
    "sector": null,
    "div": 209.25,
    "divDate": "3-juin-25",
-   "yield": 4.66,
-   "per": 228.45,
+   "yield": 4.67,
+   "per": 227.68,
    "ta": {
-    "n": 284,
+    "n": 282,
     "close": 4480,
     "ma20": 4404,
     "ma50": 4706.4,
     "ma200": 4233.825,
     "ma50p": 4836.1,
-    "rsi": 46.53664806730345,
-    "macd": 31.615488151928673,
-    "macdPrev": 31.019071700959927,
+    "rsi": 46.53664807346152,
+    "macd": 31.6154881420417,
+    "macdPrev": 31.019071690281052,
     "perf1m": -9.94974874371859,
     "perf1y": 72.30769230769232
    }
@@ -897,20 +897,20 @@
    "sector": null,
    "div": 450,
    "divDate": "1-juin-26",
-   "yield": 5.69,
-   "per": 13,
+   "yield": 5.63,
+   "per": 13.13,
    "ta": {
-    "n": 284,
+    "n": 280,
     "close": 7990,
     "ma20": 7790.75,
     "ma50": 8042.6,
-    "ma200": 7560.575,
+    "ma200": 7557.825,
     "ma50p": 8073.8,
-    "rsi": 53.32107265097576,
-    "macd": 51.07151484284962,
-    "macdPrev": 50.272734987593736,
+    "rsi": 53.321072003869055,
+    "macd": 51.071515078318555,
+    "macdPrev": 50.2727352418994,
     "perf1m": -2.5609756097561,
-    "perf1y": 50.75471698113208
+    "perf1y": 48.100092678405936
    }
   },
   "CBIBF": {
@@ -928,15 +928,15 @@
     "line": null
    },
    "ta": {
-    "n": 283,
+    "n": 282,
     "close": 29000,
     "ma20": 28010.25,
     "ma50": 30055.3,
     "ma200": 24414.975,
     "ma50p": 30535.2,
-    "rsi": 50.00933226895638,
-    "macd": 351.4437557411644,
-    "macdPrev": 387.1898815287534,
+    "rsi": 50.00933223861769,
+    "macd": 351.44375721038955,
+    "macdPrev": 387.1898831155157,
     "perf1m": -9.375,
     "perf1y": 169.1415313225058
    }
@@ -954,9 +954,9 @@
     "ma50": 58.7,
     "ma200": 49.74,
     "ma50p": 62.34,
-    "rsi": 28.758103707195005,
-    "macd": 0.2809382815797248,
-    "macdPrev": 0.22963975373137968,
+    "rsi": 28.75810401190398,
+    "macd": 0.2809382824047115,
+    "macdPrev": 0.22963975462236608,
     "perf1m": -15.254237288135597,
     "perf1y": 117.39130434782608
    }
@@ -965,28 +965,28 @@
    "sector": null,
    "div": 675.98,
    "divDate": "4-août-26",
-   "yield": 4.05,
-   "per": 10.14,
+   "yield": 4.07,
+   "per": 10.09,
    "ta": {
-    "n": 282,
+    "n": 285,
     "close": 16600,
     "ma20": 15996,
     "ma50": 18066.5,
-    "ma200": 18589.825,
+    "ma200": 18589.5,
     "ma50p": 19245.5,
-    "rsi": 47.18046167737099,
-    "macd": 274.92825191601787,
-    "macdPrev": 302.88734389952026,
+    "rsi": 47.18046230604,
+    "macd": 274.9282122136824,
+    "macdPrev": 302.8873010210375,
     "perf1m": -2.92397660818714,
-    "perf1y": 39.086719731881026
+    "perf1y": 44.34782608695653
    }
   },
   "ORGT": {
    "sector": null,
    "div": 59.52,
    "divDate": "17-juil.-20",
-   "yield": 2.14,
-   "per": 8.92,
+   "yield": 2.16,
+   "per": 8.85,
    "results": {
     "title": "ORAGROUP TG : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261112_-_rapport_dactivites_-_3e_trimestre_2026_-_oragroup_tg.pdf",
@@ -996,17 +996,17 @@
     "line": null
    },
    "ta": {
-    "n": 283,
+    "n": 284,
     "close": 2760,
     "ma20": 2518,
     "ma50": 2654.7,
-    "ma200": 2977.375,
+    "ma200": 2980.025,
     "ma50p": 2734.8,
-    "rsi": 62.646777732720324,
-    "macd": 57.613543899982155,
-    "macdPrev": 60.04511654349359,
+    "rsi": 62.64679726782119,
+    "macd": 57.613489502439435,
+    "macdPrev": 60.04505779417181,
     "perf1m": 7.8125,
-    "perf1y": 7.392996108949412
+    "perf1y": 10.40000000000001
    }
   },
   "SAFC": {
@@ -1014,7 +1014,7 @@
    "div": 23.04,
    "divDate": "29-juil.-11",
    "yield": null,
-   "per": 54.18,
+   "per": 52.58,
    "results": {
     "title": "SAFCA CI : Rapport d'activités - 3e trimestre 2026",
     "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_3e_trimestre_2026_-_safca_ci.pdf",
@@ -1024,17 +1024,17 @@
     "line": "3 Résultat Net 1 206 306 +900 +294,0 %"
    },
    "ta": {
-    "n": 285,
+    "n": 284,
     "close": 3105,
     "ma20": 3265,
     "ma50": 3637,
-    "ma200": 4287.773319709355,
+    "ma200": 4293.413101725704,
     "ma50p": 3855.3,
-    "rsi": 37.69198032326615,
-    "macd": 16.16222876108523,
-    "macdPrev": 28.705821957866306,
+    "rsi": 37.691966635007105,
+    "macd": 16.16218785572198,
+    "macdPrev": 28.705777780105052,
     "perf1m": -15.739484396200808,
-    "perf1y": 32.352223805246695
+    "perf1y": 31.55969551898774
    }
   },
   "CABC": {
@@ -1052,25 +1052,25 @@
     "line": null
    },
    "ta": {
-    "n": 283,
+    "n": 281,
     "close": 2500,
     "ma20": 2601.25,
     "ma50": 2816.9,
     "ma200": 3455.125,
     "ma50p": 2974.3,
-    "rsi": 39.76057320063383,
-    "macd": 4.380563901765711,
-    "macdPrev": 2.8399361196293142,
+    "rsi": 39.76057354500345,
+    "macd": 4.380562968792432,
+    "macdPrev": 2.8399351120181393,
     "perf1m": -14.236706689536883,
-    "perf1y": 6.609808102345416
+    "perf1y": 6.382978723404253
    }
   },
   "FTSC": {
    "sector": null,
    "div": 1726.56,
    "divDate": "30-sept.-25",
-   "yield": 109.97,
-   "per": 47.52,
+   "yield": 109.28,
+   "per": 47.82,
    "results": {
     "title": "FILTISAC CI : Rapport d'activités - 3e trimestre 2026 - (Annule et remplace le précédent)",
     "url": "https://www.brvm.org/sites/default/files/20261105_-_rapport_dactivites_-_3e_trimestre_2026_-_filtisac_ci_annule_et_remplace_le_precedent.pdf",
@@ -1080,15 +1080,15 @@
     "line": "Résultat net - 354 - 251 -41% - 103"
    },
    "ta": {
-    "n": 283,
+    "n": 282,
     "close": 1580,
     "ma20": 1507.75,
     "ma50": 1670.7,
-    "ma200": 2048.875,
+    "ma200": 2049.125,
     "ma50p": 1775.5,
-    "rsi": 52.203555085429684,
-    "macd": 30.64790437542088,
-    "macdPrev": 28.525262994307013,
+    "rsi": 52.20354999379664,
+    "macd": 30.64791032194171,
+    "macdPrev": 28.52526941655195,
     "perf1m": -7.058823529411762,
     "perf1y": -30.85339168490153
    }
@@ -1097,20 +1097,20 @@
    "sector": null,
    "div": 92,
    "divDate": "27-oct.-26",
-   "yield": 3.77,
-   "per": 169.21,
+   "yield": 3.79,
+   "per": 168.17,
    "ta": {
-    "n": 283,
+    "n": 284,
     "close": 2425,
     "ma20": 2573.5,
     "ma50": 2797,
     "ma200": 2428.7,
     "ma50p": 2883.8,
-    "rsi": 39.68878146910897,
-    "macd": -8.687306954885955,
-    "macdPrev": -11.908401758322313,
+    "rsi": 39.68878142835332,
+    "macd": -8.687306859330391,
+    "macdPrev": -11.908401655122333,
     "perf1m": -13.392857142857139,
-    "perf1y": 67.24137931034481
+    "perf1y": 62.75167785234898
    }
   },
   "SEMC": {
@@ -1120,15 +1120,15 @@
    "yield": 0.94,
    "per": null,
    "ta": {
-    "n": 284,
+    "n": 282,
     "close": 1495,
     "ma20": 1495,
     "ma50": 1495,
-    "ma200": 1630.15,
+    "ma200": 1628.5,
     "ma50p": 1495,
-    "rsi": 46.354276955712265,
-    "macd": 0.12264086262841578,
-    "macdPrev": 0.13214022489367178,
+    "rsi": 46.35454980755774,
+    "macd": 0.12263397210935345,
+    "macdPrev": 0.1321327831330925,
     "perf1m": 0,
     "perf1y": 113.57142857142857
    }
@@ -1138,17 +1138,17 @@
    "div": 63,
    "divDate": "29-sept.-17",
    "yield": null,
-   "per": 73.07,
+   "per": 75.51,
    "ta": {
-    "n": 285,
+    "n": 283,
     "close": 1550,
     "ma20": 1485.5,
     "ma50": 1657.7,
     "ma200": 2341.675,
     "ma50p": 1781.7,
-    "rsi": 50.84613899630231,
-    "macd": 30.02292458789954,
-    "macdPrev": 26.189929519194393,
+    "rsi": 50.846138993010705,
+    "macd": 30.02292459096644,
+    "macdPrev": 26.189929522506645,
     "perf1m": -8.823529411764708,
     "perf1y": 8.013937282229966
    }
@@ -1157,26 +1157,26 @@
    "sector": null,
    "div": 66.15,
    "divDate": "18-juil.-22",
-   "yield": 3.08,
+   "yield": 3.02,
    "per": null,
    "results": {
-    "title": "SETAO CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_setao_ci.pdf",
+    "title": "SETAO CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_setao_ci.pdf",
     "d": "2026-10-30",
     "period": "1er semestre 2026",
-    "growth": -227,
-    "line": "Résultat net -1 821 139 763 -556 761 512 -1 264 378 251 -227 % -96 559 607"
+    "growth": null,
+    "line": null
    },
    "ta": {
-    "n": 285,
+    "n": 284,
     "close": 2190,
     "ma20": 2203.5,
     "ma50": 2060.3,
     "ma200": 2597.175,
     "ma50p": 2057.5,
-    "rsi": 51.95106407223793,
-    "macd": -16.837337240597456,
-    "macdPrev": -18.394825510365045,
+    "rsi": 51.95106407266066,
+    "macd": -16.837337242564708,
+    "macdPrev": -18.394825512489412,
     "perf1m": 5.542168674698789,
     "perf1y": 103.72093023255813
    }
@@ -1185,8 +1185,8 @@
    "sector": null,
    "div": 205.92,
    "divDate": "28-juil.-26",
-   "yield": 4.48,
-   "per": 19.62,
+   "yield": 4.58,
+   "per": 19.2,
    "results": {
     "title": "CIE CI : Etats financiers de synthèse exercice 2022",
     "url": "https://www.brvm.org/sites/default/files/etats_financiers_de_synthese_cie.pdf",
@@ -1200,33 +1200,33 @@
     "close": 4500,
     "ma20": 4411,
     "ma50": 5056.7,
-    "ma200": 4770.25,
+    "ma200": 4770.625,
     "ma50p": 5442.2,
-    "rsi": 44.769463340358215,
-    "macd": 75.92169226871556,
-    "macdPrev": 83.99515837535273,
+    "rsi": 44.769463081157866,
+    "macd": 75.92169389073356,
+    "macdPrev": 83.9951601271319,
     "perf1m": -9.999999999999998,
-    "perf1y": 82.18623481781377
+    "perf1y": 80
    }
   },
   "SDCC": {
    "sector": null,
    "div": 462,
    "divDate": "16-sept.-26",
-   "yield": 4.42,
-   "per": 15.99,
+   "yield": 4.46,
+   "per": 15.85,
    "ta": {
-    "n": 286,
+    "n": 285,
     "close": 10360,
     "ma20": 10784.25,
     "ma50": 11837.1,
     "ma200": 10759.9,
     "ma50p": 12221.5,
-    "rsi": 41.12675907232271,
-    "macd": 68.45945784939272,
-    "macdPrev": 78.64781610823434,
+    "rsi": 41.126759066889385,
+    "macd": 68.45945790957586,
+    "macdPrev": 78.64781617323325,
     "perf1m": -17.12,
-    "perf1y": 71.38130686517783
+    "perf1y": 69.83606557377048
    }
   }
  }
