@@ -1137,6 +1137,11 @@ $('fDos').addEventListener('submit',async e=>{e.preventDefault();const f=e.targe
   await dosSave([...((S.cfg.targets||{}).dossiers||[]),d]);toast('Dossier suivi : '+d.label)});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-dosdel]');if(!b)return;const D=[...((S.cfg.targets||{}).dossiers||[])];if(!confirm('Ne plus suivre « '+D[+b.dataset.dosdel]?.label+' » ?'))return;D.splice(+b.dataset.dosdel,1);await dosSave(D);toast('Dossier retiré')});
 // Lien d'ajout en un geste : #dossier=<JSON encodé en base64>
+// Lien d'alerte de prix en un geste : #alerte=TTLS:below:3495 (ou above)
+async function alFromHash(){const m=(location.hash||'').match(/^#alerte=([A-Z0-9]{2,8}):(below|above):(\d+(?:\.\d+)?)$/i);if(!m)return false;history.replaceState(null,'','#alertes');
+  const sym=m[1].toUpperCase(),dir=m[2].toLowerCase(),t=+m[3];if(S.al.some(a=>a.symbol===sym&&a.dir===dir&&+a.target===t&&!a.kind&&!a.triggered_at)){toast('Cette alerte existe déjà');return true}
+  if(!confirm(`Créer l'alerte : ${sym}${Q[sym]?.name?' ('+Q[sym].name+')':''} ${dir==='below'?'passe sous':'dépasse'} ${nf.format(t)} F ?`))return true;
+  const r=await sb.from('alerts').insert({symbol:sym,dir,target:t}).select().single();if(r.error){toast('Erreur : '+r.error.message);return true}S.al.push(r.data);renderAlerts();toast('Alerte créée ✓ : Telegram te préviendra');return true}
 async function dosFromHash(){const m=(location.hash||'').match(/^#dossier=([A-Za-z0-9_\-+/=%]+)/);if(!m)return false;let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){}
   history.replaceState(null,'','#publications');if(!d?.label||!Array.isArray(d.words)||!d.words.length){toast('Lien de dossier illisible');return true}
   const D=(S.cfg.targets||{}).dossiers||[];if(D.some(x=>x.label===d.label)){toast('Dossier déjà suivi');return true}
@@ -2449,7 +2454,7 @@ $('snowOn').onchange=e=>{lsS('snow',e.target.checked?'1':'0');applySeason()};
 $('theme').onclick=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
-sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();dosFromHash().then(x=>{if(x)route()}).catch(()=>{});if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
+sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();dosFromHash().then(x=>{if(x)route()}).catch(()=>{});alFromHash().then(x=>{if(x)route()}).catch(()=>{});if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
 if(navigator.webdriver)window.__T={get S(){return S},dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
