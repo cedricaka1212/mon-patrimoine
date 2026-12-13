@@ -190,13 +190,14 @@ async function media(quotes, positions = []) {
   const uniq = [];
   for (const r of rows) { const key = normT(r.title).slice(0, 80); if (seenT.has(key) || (r.d && r.d < lim)) continue; seenT.add(key);
     uniq.push({ url: r.url.slice(0, 900), kind: 'media', title: r.title.slice(0, 300), d: r.d && r.d <= today ? r.d : today, issuer: r.src, symbol: symOfTitle(r.title, K, r.src) }); }
-  const known = new Set((await rest(`publications?select=url&kind=eq.media&d=gte.${lim}&limit=5000`).catch(() => [])).map(x => x.url));
+  const known = await knownUrls('&kind=eq.media'), sent = await sentUrls();
   // Corrige les rattachements déjà enregistrés si la règle a changé (ex. faux « SAPH »)
   try { const fix = (await rest(`publications?select=url,kind,title,d,issuer,symbol&kind=eq.media&symbol=not.is.null&d=gte.${new Date(now.getTime() - 30 * 864e5).toISOString().slice(0, 10)}&limit=2000`)).filter(r => symOfTitle(r.title, K, r.issuer) !== r.symbol).map(r => ({ ...r, symbol: symOfTitle(r.title, K, r.issuer) }));
     if (fix.length) { await upsert('publications', fix, 'url'); console.log(`Veille presse : ${fix.length} rattachement(s) corrigé(s)`); } } catch (e) { console.warn('Correction des rattachements : ' + e.message); }
   const first = !(await getMeta('media_init'));
-  const fresh = uniq.filter(r => !known.has(r.url));
+  const fresh = uniq.filter(r => !known.has(r.url) && !sent.has(r.url));
   if (fresh.length) await upsert('publications', fresh, 'url');
+  if (!first && fresh.length) await markSent(fresh.map(r => r.url));
   if (first) { await upsert('meta', [{ k: 'media_init', v: today }], 'k'); console.log(`Veille presse : ${fresh.length} articles enregistrés (premier passage, sans alerte)`); }
   else {
     for (const d of dossiers) { const dh = fresh.filter(r => dosMatch(d, r.title));
@@ -212,6 +213,39 @@ async function media(quotes, positions = []) {
     if (rel.length && await telegram(`🗞️ <b>La presse BRVM du jour</b> (${rel.length} article${rel.length > 1 ? 's' : ''})\n` + rel.slice(0, 10).map(r => `• ${r.symbol ? '<b>' + esc(r.symbol) + '</b>' + (mine.has(r.symbol) ? ' ★' : '') + ' ' : ''}<a href="${esc(r.url)}">${esc(r.title.slice(0, 140))}</a> <i>(${esc(r.issuer || '')})</i>`).join('\n') + `\n\nTout est dans l'app, onglet Publications, filtre « Presse ».`)) await upsert('meta', [{ k: 'media_digest', v: today }], 'k');
   }
   await upsert('meta', [{ k: 'media_last', v: now.toISOString() }], 'k');
+}
+// Toutes les URL déjà en base (PostgREST plafonne chaque réponse vers 1 000 lignes : on pagine)
+async function knownUrls(filter = '') {
+  const out = new Set();
+  for (let off = 0; off < 100000; off += 1000) {
+    const page = await rest(`publications?select=url${filter}&order=url&limit=1000&offset=${off}`);
+    for (const x of page) out.add(x.url);
+    if (page.length < 1000) break;
+  }
+  return out;
+}
+// URL déjà envoyées sur Telegram (mémoire durable entre deux passages du robot)
+async function sentUrls() { try { return new Set(JSON.parse((await getMeta('pub_sent')) || '[]')); } catch (e) { return new Set(); } }
+async function markSent(urls) {
+  if (!urls.length) return; const set = await sentUrls(); const all = [...set, ...urls.filter(u => !set.has(u))].slice(-800);
+  await upsert('meta', [{ k: 'pub_sent', v: JSON.stringify(all) }], 'k').catch(e => console.warn('pub_sent : ' + e.message));
+}
+// Date d'une publication : tableau du site, sinon 8 premiers chiffres du nom de fichier (AAAAMMJJ…)
+function pubDate(r) {
+  if (r.d) return r.d;
+  const f = decodeURIComponent(String(r.url || '').split('/').pop());
+  const m = f.match(/^((?:19|20)\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+}
+// Récente = datée de moins de 30 jours ; sans date, l'intitulé doit citer l'année en cours
+// (ou l'année passée pour un rapport annuel / exercice, publié jusqu'à fin juin).
+function isRecentPub(r) {
+  const lim = new Date(now.getTime() - 30 * 864e5).toISOString().slice(0, 10), yNow = now.getUTCFullYear();
+  const d = pubDate(r), ys = (String(r.title || '').match(/\b(?:19|20)\d{2}\b/g) || []).map(Number);
+  if (d) { if (d < lim || d > today) return false; if (ys.length && Math.max(...ys) < yNow - 1) return false;
+    if (ys.length && Math.max(...ys) === yNow - 1 && /trimestre|semestre|\bT[1-4]\b|\bS[12]\b/i.test(r.title) && now.getUTCMonth() > 3) return false; return true; }
+  if (!ys.length) return false;
+  const y = Math.max(...ys); if (y >= yNow) return true;
+  return y === yNow - 1 && now.getUTCMonth() < 6 && /annuel|exercice|états financiers|etats financiers|4e trimestre|4ème trimestre|quatrième trimestre/i.test(r.title);
 }
 async function publications(brvmQuotes, positions = []) {
   const rows = [];
@@ -240,13 +274,11 @@ async function publications(brvmQuotes, positions = []) {
   const uniq = Object.values(Object.fromEntries(rows.map(r => [r.url, { issuer: null, symbol: null, ...r }])));
   // Nouvelles publications : alerte Telegram pour mes titres et ma liste de surveillance
   try {
-    const known = new Set((await rest('publications?select=url&limit=20000')).map(x => x.url));
+    const known = await knownUrls(), sent = await sentUrls();
     // Seules les publications vraiment récentes sont signalées : une ancienne qui réapparaît dans une liste du site
-    // (ex. rapport du 1er trimestre 2023) est enregistrée sans alerte.
-    const lim = new Date(now.getTime() - 10 * 864e5).toISOString().slice(0, 10), yNow = now.getUTCFullYear();
-    const recent = r => r.d ? r.d >= lim && r.d <= today : !((r.title.match(/\b(?:19|20)\d{2}\b/g) || []).some(y => +y < yNow - 1) && !(r.title.match(/\b(?:19|20)\d{2}\b/g) || []).some(y => +y >= yNow - 1));
-    const fresh = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc' && recent(r)) : [];
-    const stale = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc' && !recent(r)).length : 0;
+    // (ex. rapport du 1er trimestre 2025) est enregistrée sans alerte, et une URL n'est jamais envoyée deux fois.
+    const fresh = known.size > 50 ? uniq.filter(r => !known.has(r.url) && !sent.has(r.url) && r.kind !== 'boc' && isRecentPub(r)) : [];
+    const stale = known.size > 50 ? uniq.filter(r => !known.has(r.url) && r.kind !== 'boc' && !isRecentPub(r)).length : 0;
     if (stale) console.log(`Publications anciennes ajoutées sans alerte : ${stale}`);
     if (fresh.length) {
       const dosSym = []; try { for (const st of await rest('settings?select=targets')) for (const d of (st.targets?.dossiers || [])) if (d?.sym) dosSym.push(d.sym); } catch (e) {}
@@ -254,6 +286,7 @@ async function publications(brvmQuotes, positions = []) {
       const hit = fresh.filter(r => r.symbol && mine.has(r.symbol)), other = fresh.filter(r => !hit.includes(r));
       const line = r => `• <b>${esc(r.symbol || r.issuer || '')}</b> ${esc(r.title.slice(0, 140))}\n${r.url}`;
       if (hit.length) await telegram(`📢 <b>Nouvelle publication sur ${hit.length > 1 ? 'tes titres' : 'ton titre'}</b>\n` + hit.slice(0, 8).map(line).join('\n'));
+      await markSent(fresh.map(r => r.url));
       if (other.length) await telegram(`🗞️ <b>${other.length} nouvelle${other.length > 1 ? 's' : ''} publication${other.length > 1 ? 's' : ''} BRVM</b>\n` + other.slice(0, 10).map(line).join('\n') + (other.length > 10 ? `\n… et ${other.length - 10} autres dans l'onglet Publications` : ''));
     }
   } catch (e) { console.warn('Alerte publications : ' + e.message); }
