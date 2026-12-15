@@ -96,10 +96,10 @@
    "yield": 3.99,
    "per": 10.52,
    "results": {
-    "title": "SMB CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_smb_ci.pdf",
+    "title": "SMB CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_smb_ci.pdf",
     "d": "2026-10-30",
-    "period": "1er semestre 2026",
+    "period": "3e trimestre 2026",
     "growth": null,
     "line": null
    },
@@ -436,10 +436,10 @@
    "yield": 8.49,
    "per": 9.9,
    "results": {
-    "title": "SITAB CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sitab_ci.pdf",
+    "title": "SITAB CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_sitab_ci.pdf",
     "d": "2026-10-30",
-    "period": "1er semestre 2026",
+    "period": "3e trimestre 2026",
     "growth": null,
     "line": null
    },
@@ -492,10 +492,10 @@
    "yield": 7.46,
    "per": 22.14,
    "results": {
-    "title": "SERVAIR ABIDJAN CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261016_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_servair_abidjan_ci.pdf",
+    "title": "SERVAIR ABIDJAN CI - Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261016_-_rapport_dactivites_-_3e_trimestre_2026_-_servair_abidjan_ci.pdf",
     "d": "2026-10-16",
-    "period": "1er semestre 2026",
+    "period": "3e trimestre 2026",
     "growth": null,
     "line": null
    },
@@ -520,12 +520,12 @@
    "yield": 8.43,
    "per": 528.3,
    "results": {
-    "title": "BERNABE CI : Rapport d'activités - 3e trimestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261027_-_rapport_dactivites_-_3e_trimestre_2026_-_bernabe_ci.pdf",
+    "title": "BERNABE CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261027_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_bernabe_ci.pdf",
     "d": "2026-10-27",
-    "period": "3e trimestre 2026",
-    "growth": 189,
-    "line": "RESULTAT NET 139 032 544 - 157 025 644 22 318 122 296 058 188 189%"
+    "period": "1er semestre 2026",
+    "growth": null,
+    "line": null
    },
    "ta": {
     "n": 285,
@@ -596,8 +596,8 @@
    "yield": 8.86,
    "per": 9.93,
    "results": {
-    "title": "NEI-CEDA CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_nei-ceda_ci.pdf",
+    "title": "NEI-CEDA CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_nei-ceda_ci.pdf",
     "d": "2026-10-30",
     "period": "1er semestre 2026",
     "growth": 179,
@@ -1044,8 +1044,8 @@
    "yield": 6.08,
    "per": 10.28,
    "results": {
-    "title": "SICABLE CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sicable_ci.pdf",
+    "title": "SICABLE CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_sicable_ci.pdf",
     "d": "2026-10-30",
     "period": "1er semestre 2026",
     "growth": null,
@@ -1160,12 +1160,12 @@
    "yield": 3.03,
    "per": null,
    "results": {
-    "title": "SETAO CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_setao_ci.pdf",
+    "title": "SETAO CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_setao_ci.pdf",
     "d": "2026-10-30",
-    "period": "1er semestre 2026",
-    "growth": -227,
-    "line": "Résultat net -1 821 139 763 -556 761 512 -1 264 378 251 -227 % -96 559 607"
+    "period": "3e trimestre 2026",
+    "growth": -27,
+    "line": "Résultat net -346 386 813 -477 134 031 130 747 218 -27% -96 559 607"
    },
    "ta": {
     "n": 285,
