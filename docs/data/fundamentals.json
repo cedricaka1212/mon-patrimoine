@@ -96,8 +96,8 @@
    "yield": 3.99,
    "per": 10.52,
    "results": {
-    "title": "SMB CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_smb_ci.pdf",
+    "title": "SMB CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_smb_ci.pdf",
     "d": "2026-10-30",
     "period": "1er semestre 2026",
     "growth": null,
@@ -436,10 +436,10 @@
    "yield": 8.49,
    "per": 9.9,
    "results": {
-    "title": "SITAB CI : Rapport d'activités - 3e trimestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_sitab_ci.pdf",
+    "title": "SITAB CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_sitab_ci.pdf",
     "d": "2026-10-30",
-    "period": "3e trimestre 2026",
+    "period": "1er semestre 2026",
     "growth": null,
     "line": null
    },
@@ -464,12 +464,12 @@
    "yield": null,
    "per": 616.69,
    "results": {
-    "title": "UNILEVER CI : Attestation des Commissaires Aux Comptes et Rapport d’activités au 1er semestre 2019",
-    "url": "https://www.brvm.org/sites/default/files/attestation_unilever_ci_-_30_juin_2019.pdf",
+    "title": "UNILEVER CI : Rapport d'activité annuel 2019",
+    "url": "https://www.brvm.org/sites/default/files/rapport_dactivite_31122019_unilever_ci_non_audite.version_finale.pdf",
     "d": null,
-    "period": "1er semestre 2019",
-    "growth": -38,
-    "line": "Résultat Net - 4,877 - 3,528 -1,349 -38% -4,077"
+    "period": null,
+    "growth": 231,
+    "line": "Résultat Net -13 476 458 -4 077 214 -9 399 244 231%"
    },
    "ta": {
     "n": 266,
@@ -520,12 +520,12 @@
    "yield": 8.43,
    "per": 528.3,
    "results": {
-    "title": "BERNABE CI : Rapport d'activités - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261027_-_rapport_dactivites_-_1er_semestre_2026_-_bernabe_ci.pdf",
+    "title": "BERNABE CI : Attestation des Commissaires Aux Comptes sur le rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261027_-_attestation_des_commissaires_aux_comptes_sur_le_rapport_dactivites_-_1er_semestre_2026_-_bernabe_ci.pdf",
     "d": "2026-10-27",
     "period": "1er semestre 2026",
-    "growth": 101,
-    "line": "RESULTAT NET 1 857 862 - 139 568 719 22 318 122 141 426 581 101%"
+    "growth": null,
+    "line": null
    },
    "ta": {
     "n": 285,
@@ -624,8 +624,8 @@
    "yield": 5.04,
    "per": 15.79,
    "results": {
-    "title": "TRACTAFRIC MOTORS CI : Etats financiers - 1er semestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261029_-_etats_financiers_-_1er_semestre_2026_-_tractafric_motors_ci.pdf",
+    "title": "TRACTAFRIC MOTORS CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261029_-_rapport_dactivites_-_1er_semestre_2026_-_tractafric_motors_ci.pdf",
     "d": "2026-10-29",
     "period": "1er semestre 2026",
     "growth": null,
@@ -776,8 +776,8 @@
    "yield": 6.88,
    "per": 17.15,
    "results": {
-    "title": "BOA BN : Rapport d'activités - 3e trimestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_bn.pdf",
+    "title": "BOA CI : Rapport d'activités - 3e trimestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261102_-_rapport_dactivites_-_3e_trimestre_2026_-_boa_ci.pdf",
     "d": "2026-11-02",
     "period": "3e trimestre 2026",
     "growth": null,
@@ -1160,12 +1160,12 @@
    "yield": 3.03,
    "per": null,
    "results": {
-    "title": "SETAO CI : Rapport d'activités - 3e trimestre 2026",
-    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_3e_trimestre_2026_-_setao_ci.pdf",
+    "title": "SETAO CI : Rapport d'activités - 1er semestre 2026",
+    "url": "https://www.brvm.org/sites/default/files/20261030_-_rapport_dactivites_-_1er_semestre_2026_-_setao_ci.pdf",
     "d": "2026-10-30",
-    "period": "3e trimestre 2026",
-    "growth": -27,
-    "line": "Résultat net -346 386 813 -477 134 031 130 747 218 -27% -96 559 607"
+    "period": "1er semestre 2026",
+    "growth": -227,
+    "line": "Résultat net -1 821 139 763 -556 761 512 -1 264 378 251 -227 % -96 559 607"
    },
    "ta": {
     "n": 285,
