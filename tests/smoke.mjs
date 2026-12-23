@@ -31,6 +31,15 @@ try {
   const r2 = await E(async () => { const rv = S.pos.find(isRecv); rv.symbol = 'RECV:2000-01-03'; window.__DB.positions.find(x => x.id === rv.id).symbol = rv.symbol; const c0 = +cashPos('FGI').qty; await settleRecv(); return { d: +cashPos('FGI').qty - c0, left: S.pos.some(isRecv) }; });
   ok(r2.d === 12000 && !r2.left, 'à J+2, le montant passe en cash libre une seule fois');
   ok(await E(() => { const p = { symbol: 'RECV:2099-01-01', cls: 'eng' }; return sectorOf(p).startsWith('À recevoir'); }), 'vente en règlement affichée « À recevoir », pas en cash bloqué');
+  // Avis de souscription (IPO) : lu, titre ivoirien ≠ burkinabè, payé avec le cash bloqué
+  const ps = await E(() => parseSousc("AVIS DE SOUSCRIPTION\nlors de la souscription du 15/12/2026.\nAchat 10 ZEBRA BANK INTERNATIONAL CÔTE D’IVOIRE 7 000 70 000\nFINANCE GESTION INTERMEDIATION"));
+  ok(ps.length === 1 && ps[0].qty === 10 && ps[0].price === 7000 && ps[0].fees === 0 && ps[0].d === '2026-12-15' && ps[0].symbol === 'ZBICI' && ps[0].account === 'FGI', 'avis de souscription lu (10 × 7 000, sans frais, code provisoire ZBICI)');
+  ok(await E(() => __T.symCtry('ABCBF') === 'BF' && __T.symCtry('SNTS') === 'CI' && __T.ipoSym('ZEBRA BANK BURKINA FASO') === 'ZBBF'), 'pays d\'un titre reconnu (une filiale ivoirienne ≠ burkinabè)');
+  const sb1 = await E(async () => { document.getElementById('txCash').checked = true; const e = { id: 'eng-ipo-test', name: 'IPO Zebra Bank CI', symbol: null, cls: 'eng', qty: 70000, pru: 1, px: 1, cur: 'XOF', div: 0, account: 'FGI' }; window.__DB.positions.push({ ...e }); S.pos.push(e);
+    const c0 = +cashPos('FGI').qty; await applyTx({ ...parseSousc("AVIS DE SOUSCRIPTION\nsouscription du 15/12/2026\nAchat 10 ZEBRA BANK INTERNATIONAL CÔTE D’IVOIRE 7 000 70 000\nFINANCE GESTION")[0] });
+    const e2 = S.pos.find(x => x.id === e.id), p = S.pos.find(x => x.symbol === 'ZBICI'); const res = { dc: +cashPos('FGI').qty - c0, eng: e2 ? +e2.qty * +e2.px : 0, q: p && +p.qty, v: p && +p.qty * +p.px };
+    S.pos = S.pos.filter(x => x !== p); window.__DB.positions = window.__DB.positions.filter(x => x.symbol !== 'ZBICI'); return res; });
+  ok(sb1.dc === 0 && sb1.eng === 0 && sb1.q === 10 && sb1.v === 70000, 'souscription payée par le cash bloqué (pas de double débit), titre valorisé au prix d\'offre');
   const rv = await E(async () => { const f = document.getElementById('fCash'); document.getElementById('cashBtn').click(); f.op.value = 'recv'; f.op.dispatchEvent(new Event('change')); f.acc.value = 'FGI'; f.amt.value = '5000'; f.d.value = '2099-01-05';
     const c0 = +cashPos('FGI').qty; f.requestSubmit(); await new Promise(r => setTimeout(r, 400)); const r = S.pos.find(p => p.symbol === 'RECV:2099-01-05'); return { ok: !!r && +r.qty === 5000, same: +cashPos('FGI').qty === c0 }; });
   ok(rv.ok && rv.same, 'saisie manuelle d\'une vente « à recevoir » avec sa date de valeur');
