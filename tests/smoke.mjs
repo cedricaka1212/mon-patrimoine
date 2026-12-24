@@ -34,12 +34,20 @@ try {
   // Avis de souscription (IPO) : lu, titre ivoirien ≠ burkinabè, payé avec le cash bloqué
   const ps = await E(() => parseSousc("AVIS DE SOUSCRIPTION\nlors de la souscription du 15/12/2026.\nAchat 10 ZEBRA BANK INTERNATIONAL CÔTE D’IVOIRE 7 000 70 000\nFINANCE GESTION INTERMEDIATION"));
   ok(ps.length === 1 && ps[0].qty === 10 && ps[0].price === 7000 && ps[0].fees === 0 && ps[0].d === '2026-12-15' && ps[0].symbol === 'ZBICI' && ps[0].account === 'FGI', 'avis de souscription lu (10 × 7 000, sans frais, code provisoire ZBICI)');
-  ok(await E(() => __T.symCtry('ABCBF') === 'BF' && __T.symCtry('SNTS') === 'CI' && __T.ipoSym('ZEBRA BANK BURKINA FASO') === 'ZBBF'), 'pays d\'un titre reconnu (une filiale ivoirienne ≠ burkinabè)');
+  ok(await E(() => __T.symCtry('ABCBF') === 'BF' && __T.symCtry('SNTS') === null && __T.ipoSym('ZEBRA BANK BURKINA FASO') === 'ZBBF'), 'pays d\'un titre reconnu (une filiale ivoirienne ≠ burkinabè)');
   const sb1 = await E(async () => { document.getElementById('txCash').checked = true; const e = { id: 'eng-ipo-test', name: 'IPO Zebra Bank CI', symbol: null, cls: 'eng', qty: 70000, pru: 1, px: 1, cur: 'XOF', div: 0, account: 'FGI' }; window.__DB.positions.push({ ...e }); S.pos.push(e);
     const c0 = +cashPos('FGI').qty; await applyTx({ ...parseSousc("AVIS DE SOUSCRIPTION\nsouscription du 15/12/2026\nAchat 10 ZEBRA BANK INTERNATIONAL CÔTE D’IVOIRE 7 000 70 000\nFINANCE GESTION")[0] });
     const e2 = S.pos.find(x => x.id === e.id), p = S.pos.find(x => x.symbol === 'ZBICI'); const res = { dc: +cashPos('FGI').qty - c0, eng: e2 ? +e2.qty * +e2.px : 0, q: p && +p.qty, v: p && +p.qty * +p.px };
     S.pos = S.pos.filter(x => x !== p); window.__DB.positions = window.__DB.positions.filter(x => x.symbol !== 'ZBICI'); return res; });
   ok(sb1.dc === 0 && sb1.eng === 0 && sb1.q === 10 && sb1.v === 70000, 'souscription payée par le cash bloqué (pas de double débit), titre valorisé au prix d\'offre');
+  // PDF « Situation de portefeuille » FGI (données fictives)
+  const sit = await E(() => __T.parseSitFgi("SITUATION DE PORTEFEUILLE AU 20/12/2026\nEspèces 50 000 10,00\nActions 400 000 80,00\nOPCVM 50 000 10,00\nActions Quantité CMP Cours +/-Value\nAlpha Test 10 1 000 1 100 1 000 10,00 2,00 11 000\nZEBRA BANK INTERNATIONAL CÔTE 20 7 000 7 000 0 0,00 5,00 140 000\nD’IVOIRE\nTotal Actions 1 000 80,00 151 000"));
+  ok(sit && sit.cash === 50000 && sit.opcvm === 50000 && sit.lines.length === 2 && sit.lines[0].cmp === 1000 && sit.lines[0].px === 1100 && sit.lines[1].name.endsWith('D’IVOIRE') && sit.lines[1].cmp === 7000, 'situation de portefeuille FGI lue (espèces, CMP, nom sur deux lignes)');
+  const sp = await E(() => { const e = { id: 'eng-sit-test', name: 'IPO test', symbol: null, cls: 'eng', qty: 140000, pru: 1, px: 1, cur: 'XOF', div: 0, account: 'FGI' }; S.pos.push(e);
+    __T.showPf({ cash: 50000, blk: null, pend: null, sit: true, opcvm: 50000, lines: [{ name: 'ZEBRA BANK INTERNATIONAL CÔTE D’IVOIRE', qty: 20, disp: 20, cmp: 7000, px: 7000, val: 140000 }] }, 'FGI');
+    const b = __T.PF.rows.findIndex(r => r.k === 'blk'), fcpTouched = __T.PF.rows.some(r => r.k === 'gone' && r.p.cls === 'fcp'); const chk = b >= 0 && document.querySelector(`[data-pfx="${b}"]`).checked;
+    document.getElementById('dlgPf').close(); S.pos = S.pos.filter(x => x !== e); return { chk, fcpTouched, sym: __T.PF.rows[0].sym }; });
+  ok(sp.chk && !sp.fcpTouched && sp.sym === 'ZBICI', 'situation : titre de souscription ajouté, cash bloqué retiré d\'office, fonds non touchés');
   const rv = await E(async () => { const f = document.getElementById('fCash'); document.getElementById('cashBtn').click(); f.op.value = 'recv'; f.op.dispatchEvent(new Event('change')); f.acc.value = 'FGI'; f.amt.value = '5000'; f.d.value = '2099-01-05';
     const c0 = +cashPos('FGI').qty; f.requestSubmit(); await new Promise(r => setTimeout(r, 400)); const r = S.pos.find(p => p.symbol === 'RECV:2099-01-05'); return { ok: !!r && +r.qty === 5000, same: +cashPos('FGI').qty === c0 }; });
   ok(rv.ok && rv.same, 'saisie manuelle d\'une vente « à recevoir » avec sa date de valeur');

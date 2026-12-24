@@ -783,6 +783,7 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
   <div class="full acts" style="justify-content:flex-end"><button type="button" class="ghost" id="planDel">Arrêter le plan</button><button type="button" id="cancelPlan">Annuler</button><button class="pri">Enregistrer</button></div></form></dialog>
 <dialog id="dlgPaste"><form class="f" id="fPaste"><h2 class="full">Coller une liste ou une page FGI</h2>
   <p class="full st"><b>Page « Portefeuille » de FGI</b> : sur fgi-bourseenligne.com, appuie longuement sur la page, « Tout sélectionner », « Copier », puis colle ici. L'app met à jour d'un coup tes titres, tes PRU, ton solde et ton montant à recevoir.<br>Marche aussi avec la page « Mouvements financiers », ou une liste : <b>28/03/2025 Versement 99 000</b></p>
+  <div class="full acts"><button type="button" id="sitPick">📄 Ou choisir le PDF « Situation de portefeuille » FGI</button><input type="file" id="sitFile" accept="application/pdf,.pdf" hidden></div>
   <label class="full">Liste<textarea id="pasteTxt" rows="8" style="width:100%;font:inherit" required></textarea></label>
   <label class="full">Compte<input id="pasteAcc" list="accList" placeholder="ex. Daba Finance"></label>
   <div class="full acts" style="justify-content:flex-end"><button type="button" id="cancelPaste">Annuler</button><button class="pri">Vérifier</button></div></form></dialog>
@@ -1233,8 +1234,8 @@ function ipoSym(name){const c=ctryOf(name);if(!c)return null;const base=name.spl
   const w=base.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z ]/g,' ').split(/\s+/).filter(x=>x.length>1&&!['SA','DE','DU','LA','ET','DES','LE'].includes(x));
   return w.length?w.map(x=>x[0]).join('').slice(0,4)+c:null}
 // titre coté du même pays si on le reconnaît, sinon code provisoire
-const subSym=name=>{const m=matchSym(name),c=ctryOf(name);return m&&(!c||symCtry(m)===c)?m:ipoSym(name)};
-const symCtry=sym=>{const t=String(sym||'').toUpperCase();for(const c of ['BF','SN','BN','ML','NG','TG'])if(t.endsWith(c)&&t.length>3)return c;return 'CI'};
+const subSym=name=>{const m=matchSym(name),c=ctryOf(name);const sc=symCtry(m);return m&&(!c||!sc||sc===c)?m:ipoSym(name)};
+const symCtry=sym=>{const t=String(sym||'').toUpperCase();for(const c of ['BF','SN','BN','ML','NG','TG'])if(t.endsWith(c)&&t.length>3)return c;return null};// pas de suffixe : pays inconnu (on ne contredit pas)
 function parseSousc(text){const out=[];const dm=text.match(/souscription du\s*(\d{2})\/(\d{2})\/(\d{4})/i)||text.match(/le\s*(\d{2})\/(\d{2})\/(\d{4})/i);const d=dm?`${dm[3]}-${dm[2]}-${dm[1]}`:null;
   for(const raw of text.split(/\n/)){const l=raw.replace(/\s+/g,' ').trim();const m=l.match(/^(Achat|Souscription)\s+([\d ]+?)\s+([A-Za-zÀ-ÿ'’.&()\- ]+?)\s+(\d[\d ]*)$/i);if(!m)continue;
     const qty=+m[2].replace(/ /g,''),name=m[3].trim(),toks=m[4].split(' ');let f=null;
@@ -1262,6 +1263,7 @@ async function pdfText(file){const lib=await loadPdfjs();const doc=await lib.get
   return out}
 $('avisFile').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;toast('Lecture de l\'avis…');let rows=[];
   let raw='';try{for(const f of files){const t=await pdfText(f);raw+=t;rows.push(...parseAvis(t))}}catch(err){toast('Impossible de lire ce PDF');return}
+  if(!rows.length&&await routeSit(raw))return;
   if(!rows.length){openTx([{kind:'buy',d:today(),qty:'',price:'',fees:0}],'Avis non reconnu : saisis l\'opération à la main');
     $('txMsg').textContent=raw.replace(/\s/g,'').length<20?'Ce PDF ne contient pas de texte lisible (c\'est une image scannée). Saisis l\'opération ci-dessous.':'Je n\'ai pas reconnu le tableau. Saisis l\'opération ci-dessous, ou envoie-moi le PDF pour que j\'ajoute ce format.';return}
   const done=new Set(TX.map(t=>t.note));rows=rows.map(r=>({...r,symbol:r.symbol&&(Q[r.symbol]||r.sub)?r.symbol:matchSym(r.name),dup:done.has('Ordre '+r.order)||done.has(r.order)}));
@@ -2084,6 +2086,7 @@ $('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.tar
   if(/\.xlsx?$/i.test(f.name)||/sheet|excel/i.test(f.type)){try{rows=await parseXlsx(f)}catch(err){toast('Impossible de lire ce fichier Excel');return}
     if(!rows.length){toast('Aucun versement trouvé dans ce fichier. Envoie-le moi pour que j\'ajoute ce format.');return}acc=matchAcc('BOA Capital Securities')}
   else{let text='';try{text=await pdfText(f)}catch(err){toast('Impossible de lire ce PDF');return}
+  if(await routeSit(text))return;
   rows=parseReleve(text);if(!rows.length){toast(/RELEVE DE PORTEFEUILLE/i.test(text)?'Aucun versement trouvé dans ce relevé':'Ce PDF ne ressemble pas à un relevé FGI. Envoie-le moi pour que j\'ajoute ce format.');return}
   acc=matchAcc('FGI');try{REL_CHK=parseFgiPortfolio(text)}catch(err){REL_CHK=null}}await showRel(rows,acc)});
 async function showRel(rows,acc){REL_ACC=acc;const fk=new Set(S.flows.map(x=>x.kind+'|'+x.d+'|'+Math.round(+x.amount)));
@@ -2109,7 +2112,29 @@ function parsePfFgi(text){const t=text.replace(/\u00a0|\u202f/g,' ').replace(/\r
     const qty=fld(b,'(?:Qt[ée]|Quantit[ée])(?! ?(?:disp|nanti))');if(qty==null)continue;const disp=fld(b,'Qt[ée] ?disp\\.?');
     L.push({name:nm[1].trim(),qty,disp:disp??qty,cmp:fld(b,'(?:CMP|PRU|Co[uû]t moyen)'),px:fld(b,'(?:Cours de cl[ôo]ture|Cours|VL)'),val:fld(b,'Valorisation')})}
   return L.length||cash!=null?{cash,blk,pend,lines:L}:null}
-function pfSym(name){const c=ctryOf(name),okC=x=>x&&(!c||symCtry(x)===c);const w=[...words(name)];for(const x of w)if(PF_ALIAS[x]&&Q[PF_ALIAS[x]]&&okC(PF_ALIAS[x]))return PF_ALIAS[x];const m=matchSym(name);return okC(m)?m:(c&&ipoSym(name))||m}
+function pfSym(name){const c=ctryOf(name),okC=x=>{if(!x)return false;const sc=symCtry(x);return !c||!sc||sc===c};const w=[...words(name)];for(const x of w)if(PF_ALIAS[x]&&Q[PF_ALIAS[x]]&&okC(PF_ALIAS[x]))return PF_ALIAS[x];const m=matchSym(name);return okC(m)?m:(c&&ipoSym(name))||m}
+// PDF « Situation de portefeuille » de FGI : espèces + lignes « Nom Quantité CMP Cours +/-Value … Valorisation »
+// (les OPCVM n'y figurent qu'en total : les fonds de l'app ne sont pas touchés)
+function parseSitFgi(text){const t=text.replace(/\u00a0|\u202f/g,' ');const out={cash:null,blk:null,pend:null,lines:[],sit:true,date:null,opcvm:null};
+  const dm=t.match(/SITUATION DE PORTEFEUILLE AU\s*(\d{2})\/(\d{2})\/(\d{4})/i);if(dm)out.date=`${dm[3]}-${dm[2]}-${dm[1]}`;
+  const cm=t.match(/Esp[èe]ces\s+(-?\d{1,3}(?: \d{3})*)\s+\d{1,3},\d{2}/i);if(cm)out.cash=+cm[1].replace(/ /g,'');
+  const om=t.match(/OPCVM\s+(\d{1,3}(?: \d{3})*)\s+\d{1,3},\d{2}/i);if(om)out.opcvm=+om[1].replace(/ /g,'');
+  let last=null;
+  for(const raw of t.split('\n')){const l=raw.replace(/\s+/g,' ').trim();if(!l)continue;
+    if(/^(Total|Esp[èe]ces|Situation|Actions|OPCVM|Obligations|Quantit|\(%\)|Imprim|Compte|FGI|Dakar|\d+\/\d+$)/i.test(l)){last=null;continue}
+    const tk=l.split(' ');let k=0;while(k<tk.length&&!/^-?\d/.test(tk[k]))k++;
+    if(k===tk.length){if(last&&l.length<40)last.name+=' '+l;last=null;continue}if(!k){last=null;continue}
+    const name=tk.slice(0,k).join(' '),nums=tk.slice(k);let hit=null;
+    for(let a=1;a<=2&&!hit;a++){const qty=numGroups(nums.slice(0,a));if(qty==null||qty<=0)continue;
+      for(let b=1;b<=4&&!hit;b++){const valo=numGroups(nums.slice(nums.length-b));if(valo==null||valo<=0)continue;
+        for(let s=a+1;s<nums.length-b&&!hit;s++){const cmp=numGroups(nums.slice(a,s));if(cmp==null)continue;
+          for(let c=1;c<=3&&s+c<=nums.length-b;c++){const px=numGroups(nums.slice(s,s+c));if(px&&Math.abs(qty*px-valo)<=Math.max(3,valo*0.003)){hit={name,qty,disp:qty,cmp,px,val:valo};break}}}}}
+    last=hit;if(hit)out.lines.push(hit)}
+  return out.lines.length||out.cash!=null?out:null}
+async function routeSit(text){if(!/SITUATION DE PORTEFEUILLE/i.test(text))return false;const d=parseSitFgi(text);if(!d){toast('Je n\'ai pas reconnu cette situation de portefeuille. Envoie-la moi pour que j\'adapte la lecture.');return true}showPf(d,matchAcc('FGI'));return true}
+$('sitPick').onclick=()=>$('sitFile').click();
+$('sitFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('dlgPaste').close();toast('Lecture de la situation…');let text='';try{text=await pdfText(f)}catch(err){toast('Impossible de lire ce PDF');return}
+  if(!(await routeSit(text)))toast('Ce PDF n\'est pas une « Situation de portefeuille » FGI. Envoie-le moi pour que j\'ajoute ce format.')});
 let PF=null;
 function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].includes(p.cls)),used=new Set(),rows=[];
   for(const l of d.lines){const fcp=/\bFCP\b|OPCVM|SICAV/i.test(l.name),sym=fcp?null:pfSym(l.name);
@@ -2120,15 +2145,17 @@ function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].inc
   const cp=cashPos(acc),ca=cp?+cp.qty:0;if(d.cash!=null)rows.push({k:'cash',v:d.cash,a:ca,ch:Math.abs(ca-d.cash)>1});
   const rc=S.pos.filter(p=>isRecv(p)&&accOf(p)===acc).reduce((a,p)=>a+val(p),0);if(d.pend!=null)rows.push({k:'recv',v:d.pend,a:rc,ch:Math.abs(rc-d.pend)>1});
   const bk=blkOf(acc);if(d.blk!=null&&Math.abs(bk-d.blk)>1)rows.push({k:'blk',v:d.blk,a:bk,ch:false});
+  // Situation FGI : un titre de souscription qui arrive en portefeuille libère le cash bloqué correspondant (sinon compté deux fois)
+  else if(d.sit&&bk>0&&rows.some(r=>r.k==='pos'&&r.sym&&!Q[r.sym]&&(!r.p||r.ch)))rows.push({k:'blk',v:0,a:bk,ch:true,auto:true});
   PF={rows,acc};const nch=rows.filter(r=>r.ch).length;
-  $('pfMsg').innerHTML=`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`;
-  const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&!['blk','gone'].includes(r.k)?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
+  $('pfMsg').innerHTML=(d.sit?`Situation FGI${d.date?' du '+fdate(d.date):''}. `:'')+`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`+(d.sit&&d.opcvm?` <small>Tes fonds (OPCVM, ${F(d.opcvm)} au total chez FGI) ne sont pas détaillés dans ce PDF : ils restent comme dans l'app.</small>`:'')+(rows.some(r=>r.auto)?' <small>Ta souscription est maintenant en titres : le cash bloqué correspondant est retiré.</small>':'');
+  const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&(r.auto||!['blk','gone'].includes(r.k))?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
   $('pfRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Ligne</th><th class="num">Dans l'app</th><th class="num">Chez FGI</th></tr></thead><tbody>${rows.map((r,i)=>
     r.k==='pos'?row(r,i,esc(r.p?r.p.name:r.l.name)+(r.p?'':' <small>(nouvelle ligne)</small>'),r.p?`${nf2.format(+r.p.qty)} · PRU ${nf.format(Math.round(+r.p.pru))}${r.fcp?' · VL '+nf.format(Math.round(+(r.p.px??0))):''}`:'—',`${nf2.format(r.l.qty)}${r.l.disp!==r.l.qty?` <small>(${nf2.format(r.l.disp)} dispo.)</small>`:''} · PRU ${nf.format(r.l.cmp)}${r.fcp?' · VL '+nf.format(r.l.px):''}`)
     :r.k==='gone'?row(r,i,esc(r.p.name)+' <small>pas trouvé dans le texte collé : coche seulement si tu l\'as vendu</small>',nf2.format(+r.p.qty),'0')
     :r.k==='cash'?row(r,i,'Espèces (solde)',F(r.a),F(r.v))
     :r.k==='recv'?row(r,i,'À recevoir (ventes en règlement)',F(r.a),F(r.v))
-    :row(r,i,'Cash bloqué'+(r.v===0?' <small>(coche pour le retirer de l\'app si ta souscription ou ton ordre est terminé)</small>':' <small>(à vérifier toi-même)</small>'),F(r.a),F(r.v))).join('')}</tbody></table>`;
+    :row(r,i,'Cash bloqué'+(r.auto?' <small>(souscription devenue des titres)</small>':r.v===0?' <small>(coche pour le retirer de l\'app si ta souscription ou ton ordre est terminé)</small>':' <small>(à vérifier toi-même)</small>'),F(r.a),F(r.v))).join('')}</tbody></table>`;
   $('dlgPf').showModal()}
 $('cancelPf').onclick=()=>$('dlgPf').close();
 $('fPf').addEventListener('submit',async e=>{e.preventDefault();if(!PF)return;const pick=[...document.querySelectorAll('[data-pfx]')].filter(c=>c.checked).map(c=>PF.rows[+c.dataset.pfx]);$('dlgPf').close();const acc=PF.acc;let n=0;
@@ -2481,7 +2508,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();dosFromHash().then(x=>{if(x)route()}).catch(()=>{});alFromHash().then(x=>{if(x)route()}).catch(()=>{});if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},symCtry,ipoSym,dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},parseSitFgi,showPf,get PF(){return PF},symCtry,ipoSym,dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------
