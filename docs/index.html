@@ -496,6 +496,10 @@ dialog.ln h3{font-size:14px;margin:16px 0 8px;color:var(--mut);text-transform:up
     <p class="st">Les titres avec un code BRVM (ex. SNTS) ou crypto (ex. BTC) sont mis à jour automatiquement après chaque séance. Les autres actifs (immobilier, épargne…) gardent le cours que vous saisissez.</p>
   </div>
 </div></section>
+<section class="band" style="padding-top:0"><div class="in"><div class="box" id="chkBox">
+  <div class="top"><h2>Contrôle par compte</h2><span class="acts"><button id="chkHist" title="Efface les points de la courbe à partir d'une date, s'ils ont été enregistrés avec des chiffres faux">Corriger la courbe</button></span></div>
+  <p class="st">Le total de chaque compte, à comparer avec ta SGI. Les lignes qui ressemblent à un doublon ou à un reste oublié sont signalées : tu peux les retirer d'un geste.</p>
+  <div id="chkList"></div></div></div></section>
 <section class="band" style="padding-top:0"><div class="in"><div class="box">
   <div class="top"><h2>Positions</h2><span class="acts"><button class="pri" id="pfQuick2">📋 Coller ma page FGI</button><button id="expCsv" title="Télécharger mes positions et liquidités (CSV, lisible dans Excel)">Exporter CSV</button><button id="expJson" title="Sauvegarde complète : positions, opérations, historique, alertes (JSON)">Exporter JSON</button><button id="cashBtn">Compte espèces</button><button id="impAvis">Importer un avis d'opéré</button><button id="addTx">Saisir une opération</button><button class="pri" id="addPos">Ajouter une position</button></span><input type="file" id="avisFile" accept="application/pdf" multiple hidden></div>
   <div class="chips" id="chips"></div><div id="posWrap"></div>
@@ -1678,7 +1682,26 @@ $('fCash').addEventListener('submit',async e=>{e.preventDefault();const f=e.targ
 const ACC_PRESET=['FGI','BOA Capital Securities','Daba Finance','Djamo','Wave','Orange Money','MTN MoMo'];
 const accOf=p=>p.account||(isCash(p)||['act','obl'].includes(p.cls)?'FGI':p.cls==='fcp'?'FCP (sans compte)':'Sans compte');
 function accounts(){const m={};for(const p of S.pos){const a=accOf(p);(m[a]||={name:a,v:0,cash:0,n:0,names:[]});m[a].v+=val(p);if(isCash(p))m[a].cash+=val(p);else{m[a].n++;m[a].names.push(p.name)}}return Object.values(m).sort((a,b)=>b.v-a.v)}
-function renderAcc(){const A=accounts(),t=totals().v||1;
+// ---------- Contrôle par compte : total de chaque compte et lignes suspectes (doublons, restes) ----------
+function chkIssues(){const out=[],P=S.pos.filter(p=>+p.qty!==0||isCash(p));const by={};for(const p of P)(by[accOf(p)]=by[accOf(p)]||[]).push(p);
+  const nw=p=>[...nameWords(p.name)].filter(w=>!['OPPORTUNITE','OPPORTUNITES','CROISSANCE','EQUILIBRE','PLACEMENT','ACTIONS'].includes(w));
+  for(const [acc,L] of Object.entries(by)){
+    const cash=L.filter(isCash);if(cash.length>1)for(const p of cash.slice(1))out.push({p,acc,why:`deuxième compte espèces « ${acc} » : l'argent est compté deux fois`});
+    const seen={};for(const p of L.filter(p=>!isCash(p)&&p.symbol&&!isRecv(p))){const k=(p.symbol||'').toUpperCase();if(seen[k])out.push({p,acc,why:`${k} apparaît deux fois dans ce compte`});else seen[k]=p}
+    for(const p of L.filter(isRecv)){const due=p.symbol.slice(5);if(due<today())out.push({p,acc,why:`vente « à recevoir » dont la date (${fdate(due)}) est passée : l'argent devrait déjà être dans tes espèces`})}
+    for(const p of L.filter(p=>p.cls==='eng'&&!isRecv(p)))out.push({p,acc,why:'cash bloqué (souscription ou ordre) : à retirer si c\'est terminé',soft:true})}
+  const F_=S.pos.filter(p=>p.cls==='fcp'&&+p.qty>0);for(let i=0;i<F_.length;i++)for(let j=i+1;j<F_.length;j++){const a=nw(F_[i]),b=new Set(nw(F_[j]));if(a.some(w=>b.has(w)))out.push({p:F_[j],acc:accOf(F_[j]),why:`ressemble au fonds « ${F_[i].name} » : doublon possible`})}
+  for(const p of S.pos.filter(p=>accOf(p)==='Sans compte'||accOf(p)==='FCP (sans compte)'))if(+p.qty>0&&!out.some(x=>x.p===p))out.push({p,acc:accOf(p),why:'ligne sans compte : rattache-la au bon compte (Modifier)',soft:true});
+  return out}
+function renderChk(){const el=$('chkList');if(!el)return;const by={};for(const p of S.pos){const a=accOf(p);by[a]=(by[a]||0)+val(p)}const I=chkIssues();
+  el.innerHTML=Object.entries(by).filter(([,v])=>Math.abs(v)>=1).sort((a,b)=>b[1]-a[1]).map(([a,v])=>`<div class="row"><span><b>${esc(a)}</b>${I.some(x=>x.acc===a&&!x.soft)?' <small class="dn">à vérifier</small>':''}</span><span class="num">${F(v)}</span></div>`).join('')
+   +(I.length?`<h3 style="margin-top:12px">${I.filter(x=>!x.soft).length?I.filter(x=>!x.soft).length+' ligne(s) en trop possible(s)':'À vérifier'}</h3>`+I.map((x,i)=>`<div class="row"><span>${esc(x.p.name||x.p.symbol||'')} <small class="st" style="display:block">${esc(x.acc)} · ${esc(x.why)}</small></span><span class="num">${F(val(x.p))} <button type="button" class="ghost" data-chkdel="${esc(x.p.id)}">Retirer</button></span></div>`).join(''):'<p class="up" style="margin-top:8px">Aucune ligne en double ✓</p>')}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-chkdel]');if(!b)return;const p=S.pos.find(x=>String(x.id)===b.dataset.chkdel);if(!p)return;
+  if(!confirm(`Retirer « ${p.name||p.symbol} » (${F(val(p))}) de l'app ?`))return;chk(await sb.from('positions').delete().eq('id',p.id));S.pos=S.pos.filter(x=>x.id!==p.id);await snapshot();render();toast('Ligne retirée')});
+$('chkHist').onclick=async()=>{const d0=prompt('Effacer les points de la courbe à partir de quelle date ? (jj/mm/aaaa) Le point d\'aujourd\'hui sera recalculé avec tes chiffres actuels.',(()=>{const x=new Date(Date.now()-864e5);return x.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'})})());if(!d0)return;
+  const m=d0.match(/(\d{2})\/(\d{2})\/(\d{4})/);if(!m){toast('Date non reconnue');return}const d=`${m[3]}-${m[2]}-${m[1]}`;if(d>today()){toast('Date dans le futur');return}
+  const r=await sb.from('snapshots').delete().gte('d',d).lt('d',today());if(r.error){toast('Erreur : '+r.error.message);return}S.snap=S.snap.filter(x=>!(x.d>=d&&x.d<today()));await snapshot();render();toast('Courbe corrigée à partir du '+d0)};
+function renderAcc(){try{renderChk()}catch(e){console.warn(e)}const A=accounts(),t=totals().v||1;
   $('accList').innerHTML=[...new Set([...ACC_PRESET,...A.map(a=>a.name)])].map(a=>`<option value="${esc(a)}">`).join('');
   $('accList2').innerHTML=A.length?A.map((a,i)=>{const c=['#C9A24A','#6E8FBF','#3FA88C','#E3C98F','#A8794A','#9DB8DC'][i%6];return `<div class="row"><span><span class="sw" style="background:${c}"></span><b>${esc(a.name)}</b> <span class="st">${a.n?a.n+' placement'+(a.n>1?'s':''):''}${a.n&&a.cash?' · ':''}${a.cash?'espèces '+short(a.cash):''}</span></span><span class="num"><b>${F(a.v)}</b> · ${nf.format(a.v/t*100)}&nbsp;% <button class="ghost" data-setbal="${esc(a.name)}" style="padding:2px 8px">Solde</button></span><div class="bar"><i style="width:${a.v/t*100}%;background:${c}"></i></div>${a.names.length?`<small class="st" style="display:block;margin-top:2px">${esc(a.names.join(' · '))}</small>`:''}</div>`}).join(''):'<p class="st">Ajoute tes comptes : FGI, Daba Finance, Djamo…</p>';
   const sa=S.cfg.safety_account||'Djamo',me=+S.cfg.monthly_expenses||0,gm=+S.cfg.goal_months||6;const have=(A.find(a=>a.name===sa)||{v:0}).v;
@@ -2194,6 +2217,11 @@ $('fPf').addEventListener('submit',async e=>{e.preventDefault();if(!PF)return;co
 $('pfQuick').onclick=$('pfQuick2').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='FGI';$('dlgPaste').showModal();setTimeout(()=>$('pasteTxt').focus(),50)};
 $('relPaste').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='';$('dlgPaste').showModal()};$('cancelPaste').onclick=()=>$('dlgPaste').close();
 $('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];REL_SUB=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
+  // texte copié d'un relevé de portefeuille FGI : même chemin que le PDF (journal seulement, puis titres et solde, « À recevoir » à 0)
+  if(/D[ÉE]TAIL DU PORTEFEUILLE/i.test(t)){REL_CUST=[];REL_SUB=[];const rc=parseFgiPortfolio(t);
+    if(!rc.lines.length){toast('Je n\'arrive pas à lire les titres de ce texte. Utilise plutôt « Importer un relevé FGI » avec le PDF.');return}
+    REL_CHK=rc;REL_PF={cash:rc.cash,pend:0,blk:null,lines:rc.lines,rel:true,date:rc.date,sold:rc.sold||[]};const rows=parseMvt(t);REL_ACC=acc;
+    if(!rows.length){const d=REL_PF;REL_PF=null;showPf(d,acc);return}await showRel(rows,acc);return}
   const pf=/Cours de cl[ôo]ture|Qt[ée] disp|Solde esp[èe]ce/i.test(t)?parsePfFgi($('pasteTxt').value):null;if(pf){showPf(pf,acc);return}
   const rows=parseMvt(t);if(!rows.length){toast('Aucune ligne reconnue. Format : 28/03/2025 Versement 99 000');return}await showRel(rows,acc)});
 $('cancelRel').onclick=()=>{$('dlgRel').close();if(REL_PF){const d=REL_PF;REL_PF=null;showPf(d,REL_ACC)}};
@@ -2530,7 +2558,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();dosFromHash().then(x=>{if(x)route()}).catch(()=>{});alFromHash().then(x=>{if(x)route()}).catch(()=>{});if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},parseFgiPortfolio,parseMvt,parseSitFgi,showPf,get PF(){return PF},symCtry,ipoSym,dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},chkIssues,renderChk,parseFgiPortfolio,parseMvt,parseSitFgi,showPf,get PF(){return PF},symCtry,ipoSym,dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------

@@ -66,6 +66,11 @@ try {
   const rv2 = await E(() => { __T.showPf({ cash: 85440, pend: 0, blk: null, rel: true, sold: [], lines: [{ name: 'Société test', qty: 120, disp: 100, cmp: 1050, px: 1200, val: 144000 }] }, 'FGI');
     const r = __T.PF.rows.find(x => x.k === 'pos'), rc = __T.PF.rows.find(x => x.k === 'recv'); document.getElementById('dlgPf').close(); return { q: r.l.qty, recv: rc ? rc.v : null }; });
   ok(rv2.q === 120 && rv2.recv === 0, 'relevé FGI : quantité totale gardée, « À recevoir » remis à 0');
+  // Contrôle par compte : deuxième compte espèces et vente « à recevoir » périmée signalés
+  const ck = await E(() => { const a = { id: 'dup-cash', name: 'Espèces en double', symbol: 'CASH', cls: 'liq', qty: 1000, pru: 1, px: 1, cur: 'XOF', div: 0, account: 'FGI' }, b = { id: 'old-recv', name: 'Vente à recevoir', symbol: 'RECV:2000-01-04', cls: 'eng', qty: 500, pru: 1, px: 1, cur: 'XOF', div: 0, account: 'FGI' };
+    S.pos.push(a, b); const I = chkIssues(); renderChk(); const btn = !!document.querySelector('[data-chkdel="dup-cash"]'); S.pos = S.pos.filter(x => x !== a && x !== b); renderChk();
+    return { cash: I.some(x => x.p === a), recv: I.some(x => x.p === b), btn }; });
+  ok(ck.cash && ck.recv && ck.btn, 'contrôle par compte : doublon d\'espèces et « à recevoir » périmé signalés, bouton Retirer');
   const rv = await E(async () => { const f = document.getElementById('fCash'); document.getElementById('cashBtn').click(); f.op.value = 'recv'; f.op.dispatchEvent(new Event('change')); f.acc.value = 'FGI'; f.amt.value = '5000'; f.d.value = '2099-01-05';
     const c0 = +cashPos('FGI').qty; f.requestSubmit(); await new Promise(r => setTimeout(r, 400)); const r = S.pos.find(p => p.symbol === 'RECV:2099-01-05'); return { ok: !!r && +r.qty === 5000, same: +cashPos('FGI').qty === c0 }; });
   ok(rv.ok && rv.same, 'saisie manuelle d\'une vente « à recevoir » avec sa date de valeur');
