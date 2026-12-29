@@ -48,6 +48,17 @@ try {
     const b = __T.PF.rows.findIndex(r => r.k === 'blk'), fcpTouched = __T.PF.rows.some(r => r.k === 'gone' && r.p.cls === 'fcp'); const chk = b >= 0 && document.querySelector(`[data-pfx="${b}"]`).checked;
     document.getElementById('dlgPf').close(); S.pos = S.pos.filter(x => x !== e); return { chk, fcpTouched, sym: __T.PF.rows[0].sym }; });
   ok(sp.chk && !sp.fcpTouched && sp.sym === 'ZBICI', 'situation : titre de souscription ajouté, cash bloqué retiré d\'office, fonds non touchés');
+  // Page FGI collée pendant le règlement d'une vente : pas de double comptage avec « À recevoir »
+  const pg = await E(() => { __T.showPf({ cash: 500000, blk: null, pend: 12000, lines: [{ name: 'Société test', qty: 100, disp: 90, cmp: 1000, px: 1200, val: 120000 }] }, 'FGI');
+    const r = __T.PF.rows.find(x => x.k === 'pos'); document.getElementById('dlgPf').close(); return { q: r.l.qty, sold: r.l.sold, sym: r.sym }; });
+  ok(pg.q === 90 && pg.sold === 10, 'page FGI : titres vendus en règlement retirés (quantité disponible)');
+  const gn = await E(() => { __T.showPf({ cash: 500000, blk: null, pend: 130000, lines: [] }, 'FGI'); const b = __T.PF.rows.findIndex(x => x.k === 'gone' && x.p.symbol === 'AAAC');
+    const c = b >= 0 && document.querySelector(`[data-pfx="${b}"]`).checked; document.getElementById('dlgPf').close(); return c; });
+  ok(gn, 'page FGI : titre vendu absent de la page coché d\'office');
+  const jo = await E(async () => { const p = S.pos.find(x => x.symbol === 'AAAC'), q0 = +p.qty, c0 = +cashPos('FGI').qty, n0 = (window.__DB.transactions||[]).length;
+    await applyTx({ kind: 'sell', jo: true, d: today(), symbol: 'AAAC', qty: 500, price: 1200, fees: 0, account: 'FGI', order: 'T1' }); const p1 = S.pos.find(x => x.symbol === 'AAAC');
+    return { same: +p1.qty === q0 && +cashPos('FGI').qty === c0, tx: (window.__DB.transactions||[]).length === n0 + 1 }; });
+  ok(jo.same && jo.tx, 'avis après la page FGI : ventes au journal seulement, quantités et espèces intactes');
   const rv = await E(async () => { const f = document.getElementById('fCash'); document.getElementById('cashBtn').click(); f.op.value = 'recv'; f.op.dispatchEvent(new Event('change')); f.acc.value = 'FGI'; f.amt.value = '5000'; f.d.value = '2099-01-05';
     const c0 = +cashPos('FGI').qty; f.requestSubmit(); await new Promise(r => setTimeout(r, 400)); const r = S.pos.find(p => p.symbol === 'RECV:2099-01-05'); return { ok: !!r && +r.qty === 5000, same: +cashPos('FGI').qty === c0 }; });
   ok(rv.ok && rv.same, 'saisie manuelle d\'une vente « à recevoir » avec sa date de valeur');
