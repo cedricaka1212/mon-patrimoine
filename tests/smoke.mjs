@@ -75,15 +75,17 @@ try {
   const mj = await E(async () => { const x = [{ id: 'm-dup', name: 'Espèces bis', symbol: 'CASH', cls: 'liq', qty: 40000, pru: 1, px: 1, cur: 'XOF', div: 0, account: 'FGI' },
       { id: 'm-recv', name: 'Vente à recevoir', symbol: 'RECV:2099-01-02', cls: 'eng', qty: 30000, pru: 1, px: 1, cur: 'XOF', div: 0, account: null },
       { id: 'm-sold', name: 'Vendu test', symbol: 'ZZZC', cls: 'act', qty: 10, pru: 1000, px: 1000, cur: 'XOF', div: 0, account: 'FGI' },
+      { id: 'm-fcp', name: 'FCP Zèbre', symbol: null, cls: 'fcp', qty: 2, pru: 1000, px: 1000, cur: 'XOF', div: 0, account: null },
       { id: 'm-boa', name: 'Autre compte', symbol: 'ZZZC', cls: 'act', qty: 5, pru: 1000, px: 1000, cur: 'XOF', div: 0, account: 'BOA Capital Securities' }];
     for (const p of x) { S.pos.push(p); window.__DB.positions.push({ ...p }); }
-    const enc = btoa(unescape(encodeURIComponent(JSON.stringify({ acc: 'FGI', cash: 300000, sold: ['ZZZC'], lines: [{ name: 'Société test', qty: 80, cmp: 1000, px: 1200 }, { name: 'État test 6,00 % 2025-2030', qty: 10, cmp: 10000, px: 100 }] }))));
+    const enc = btoa(unescape(encodeURIComponent(JSON.stringify({ acc: 'FGI', cash: 300000, sold: ['ZZZC'], setacc: [{ match: 'z[eè]bre', account: 'NSIA' }], tx: [{ kind: 'sell', d: today(), sym: 'ZZZC', qty: 10, price: 1100, fees: 10, order: 'T9' }], lines: [{ name: 'Société test', qty: 80, cmp: 1000, px: 1200 }, { name: 'État test 6,00 % 2025-2030', qty: 10, cmp: 10000, px: 100 }] }))));
     location.hash = '#maj=' + enc; await majFromHash(); const before = totals().v, after = before + pfDelta();
     document.getElementById('fPf').requestSubmit(); await new Promise(r => setTimeout(r, 1500));
-    const res = { after, now: totals().v, txt: (document.getElementById('pfTot') || {}).textContent || '', boa: S.pos.some(p => p.id === 'm-boa' && +p.qty === 5), dup: S.pos.some(p => p.id === 'm-dup'), recv: S.pos.some(p => p.id === 'm-recv'),
+    const t1 = window.__DB.transactions.length; location.hash = '#maj=' + enc; await majFromHash(); const again = __T.PF.rows.some(r => r.k === 'tx'); document.getElementById('dlgPf').close();
+    const res = { fcp: (S.pos.find(p => p.id === 'm-fcp') || {}).account, tx: window.__DB.transactions.some(x => x.note === 'Ordre T9'), again, after, now: totals().v, txt: (document.getElementById('pfTot') || {}).textContent || '', boa: S.pos.some(p => p.id === 'm-boa' && +p.qty === 5), dup: S.pos.some(p => p.id === 'm-dup'), recv: S.pos.some(p => p.id === 'm-recv'),
       sold: +(S.pos.find(p => p.id === 'm-sold') || { qty: 0 }).qty, aaac: +S.pos.find(p => p.symbol === 'AAAC' && (p.account || 'FGI') === 'FGI').qty, cash: +cashPos('FGI').qty };
     S.pos = S.pos.filter(p => p.id !== 'm-boa'); return res; });
-  ok(mj.boa && !mj.dup && !mj.recv && mj.sold === 0 && mj.aaac === 80 && mj.cash === 300000 && Math.abs(mj.after - mj.now) < 50 && /après la mise à jour/.test(mj.txt), 'lien #maj : compte FGI remis à l\'état donné (doublons et « à recevoir » retirés), autre compte intact, total après exact');
+  ok(mj.fcp === 'NSIA' && mj.tx && !mj.again && mj.boa && !mj.dup && !mj.recv && mj.sold === 0 && mj.aaac === 80 && mj.cash === 300000 && Math.abs(mj.after - mj.now) < 50 && /après la mise à jour/.test(mj.txt), 'lien #maj : compte FGI remis à l\'état donné (doublons et « à recevoir » retirés), autre compte intact, total après exact, fonds rattaché, opérations au journal une seule fois');
   const rv = await E(async () => { const f = document.getElementById('fCash'); document.getElementById('cashBtn').click(); f.op.value = 'recv'; f.op.dispatchEvent(new Event('change')); f.acc.value = 'FGI'; f.amt.value = '5000'; f.d.value = '2099-01-05';
     const c0 = +cashPos('FGI').qty; f.requestSubmit(); await new Promise(r => setTimeout(r, 400)); const r = S.pos.find(p => p.symbol === 'RECV:2099-01-05'); return { ok: !!r && +r.qty === 5000, same: +cashPos('FGI').qty === c0 }; });
   ok(rv.ok && rv.same, 'saisie manuelle d\'une vente « à recevoir » avec sa date de valeur');
