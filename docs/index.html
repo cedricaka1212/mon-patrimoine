@@ -1151,7 +1151,7 @@ async function alFromHash(){const m=(location.hash||'').match(/^#alerte=([A-Z0-9
 // Les chiffres restent dans le lien (jamais dans le dépôt). Ouvre la fenêtre des écarts avec le total avant / après.
 async function majFromHash(){const m=(location.hash||'').match(/^#maj=([A-Za-z0-9_\-+/=%]+)/);if(!m)return false;let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){}
   history.replaceState(null,'','#portefeuille');if(!d||!Array.isArray(d.lines)){toast('Lien de mise à jour illisible');return true}
-  showPf({cash:d.cash??null,pend:0,blk:null,lines:d.lines.map(l=>({disp:l.qty,...l})),rel:true,link:true,date:d.date||null,sold:d.sold||[],hist:d.hist||null,tx:d.tx||[],setacc:d.setacc||[]},matchAcc(d.acc||'FGI'));return true}
+  showPf({cash:d.cash??null,pend:0,blk:null,lines:d.lines.map(l=>({disp:l.qty,...l})),rel:true,link:true,date:d.date||null,sold:d.sold||[],hist:d.hist||null,tx:d.tx||[],setacc:d.setacc||[],add:d.add||[]},matchAcc(d.acc||'FGI'));return true}
 // opérations du lien déjà au journal ? (même n° d'ordre, ou même sens, titre et quantité à 3 jours près)
 function txKnown(t){const near=(a,b)=>Math.abs(new Date(a)-new Date(b))<=3*864e5;return TX.some(x=>(t.order&&(x.note||'')==='Ordre '+t.order)||(x.kind===t.kind&&(x.symbol||'').toUpperCase()===t.sym&&+x.qty===+t.qty&&near(x.d,t.d)))}
 async function dosFromHash(){const m=(location.hash||'').match(/^#dossier=([A-Za-z0-9_\-+/=%]+)/);if(!m)return false;let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){}
@@ -1698,6 +1698,7 @@ function chkIssues(){const out=[],P=S.pos.filter(p=>+p.qty!==0||isCash(p));const
     for(const p of L.filter(isRecv)){const due=p.symbol.slice(5);if(due<today())out.push({p,acc,why:`vente « à recevoir » dont la date (${fdate(due)}) est passée : l'argent devrait déjà être dans tes espèces`})}
     for(const p of L.filter(p=>p.cls==='eng'&&!isRecv(p)))out.push({p,acc,why:'cash bloqué (souscription ou ordre) : à retirer si c\'est terminé',soft:true})}
   const F_=S.pos.filter(p=>p.cls==='fcp'&&+p.qty>0);for(let i=0;i<F_.length;i++)for(let j=i+1;j<F_.length;j++){const a=nw(F_[i]),b=new Set(nw(F_[j]));if(a.some(w=>b.has(w)))out.push({p:F_[j],acc:accOf(F_[j]),why:`ressemble au fonds « ${F_[i].name} » : doublon possible`})}
+  if(new Set(S.pos.filter(p=>p.account&&!isCash(p)&&['act','obl'].includes(p.cls)).map(p=>p.account)).size+1>1)for(const p of S.pos.filter(p=>!p.account&&['act','obl'].includes(p.cls)&&+p.qty>0))out.push({p,acc:accOf(p),why:'compte non précisé (classé chez FGI par défaut) : indique le bon compte (Modifier)',soft:true});
   for(const p of S.pos.filter(p=>accOf(p)==='Sans compte'||accOf(p)==='FCP (sans compte)'))if(+p.qty>0&&!out.some(x=>x.p===p))out.push({p,acc:accOf(p),why:'ligne sans compte : rattache-la au bon compte (Modifier)',soft:true});
   return out}
 function renderChk(){const el=$('chkList');if(!el)return;const by={};for(const p of S.pos){const a=accOf(p);by[a]=(by[a]||0)+val(p)}const I=chkIssues();
@@ -2201,13 +2202,15 @@ function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].inc
   else if((d.sit||d.rel)&&bk>0&&rows.some(r=>r.k==='pos'&&r.sym&&!Q[r.sym]&&(d.rel||!r.p||r.ch)))rows.push({k:'blk',v:0,a:bk,ch:true,auto:true});
   for(const x of d.setacc||[]){const re=new RegExp(x.match,'i');for(const p of S.pos.filter(p=>!isCash(p)&&re.test(p.name||'')&&p.account!==x.account))rows.push({k:'setacc',p,to:x.account,ch:true})}
   {const T=(d.tx||[]).filter(t=>!txKnown(t));if(T.length)rows.push({k:'tx',T,ch:true})}
+  for(const a of d.add||[]){const ac=matchAcc(a.account);const ex=S.pos.find(p=>(p.symbol||'').toUpperCase()===a.sym&&p.account===ac);rows.push({k:'add',a:{...a,account:ac},p:ex||null,ch:!ex||Math.abs(+ex.qty-a.qty)>1e-6})}
   PF={rows,acc,link:!!d.link,hist:d.hist||null};const nch=rows.filter(r=>r.ch).length;
   $('pfMsg').innerHTML=(d.sit?`Situation FGI${d.date?' du '+fdate(d.date):''}. `:d.rel?`Relevé FGI${d.date?' au '+fdate(d.date):''} : son solde compte déjà les ventes pas encore réglées, donc « À recevoir » repasse à 0. `:'')+`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`+(d.sit&&d.opcvm?` <small>Tes fonds (OPCVM, ${F(d.opcvm)} au total chez FGI) ne sont pas détaillés dans ce PDF : ils restent comme dans l'app.</small>`:'')+(rows.some(r=>r.auto)?' <small>Ta souscription est maintenant en titres : le cash bloqué correspondant est retiré.</small>':'');
   const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&(r.auto||!['blk','gone'].includes(r.k))?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
   $('pfRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Ligne</th><th class="num">Dans l'app</th><th class="num">Chez FGI</th></tr></thead><tbody>${rows.map((r,i)=>
-    r.k==='pos'?row(r,i,esc(r.p?r.p.name:r.l.name)+(r.p?'':' <small>(nouvelle ligne)</small>'),r.p?`${nf2.format(+r.p.qty)} · PRU ${nf.format(Math.round(+r.p.pru))}${r.fcp?' · VL '+nf.format(Math.round(+(r.p.px??0))):''}`:'—',`${nf2.format(r.l.qty)}${r.l.disp!==r.l.qty?` <small>(${nf2.format(r.l.disp)} dispo.)</small>`:''}${r.l.sold?` <small>(+ ${nf2.format(r.l.sold)} vendus, en règlement)</small>`:''} · PRU ${nf.format(r.l.cmp)}${r.fcp?' · VL '+nf.format(r.l.px):''}`)
+    r.k==='pos'?row(r,i,esc(r.p?r.p.name:r.l.name)+(r.p?(!r.p.account&&!r.fcp&&S.pos.some(x=>x.account&&x.account!==acc&&!isCash(x))?' <small class="dn">(ligne sans compte : vérifie qu\'elle est bien chez '+esc(acc)+', sinon décoche)</small>':''):' <small>(nouvelle ligne)</small>'),r.p?`${nf2.format(+r.p.qty)} · PRU ${nf.format(Math.round(+r.p.pru))}${r.fcp?' · VL '+nf.format(Math.round(+(r.p.px??0))):''}`:'—',`${nf2.format(r.l.qty)}${r.l.disp!==r.l.qty?` <small>(${nf2.format(r.l.disp)} dispo.)</small>`:''}${r.l.sold?` <small>(+ ${nf2.format(r.l.sold)} vendus, en règlement)</small>`:''} · PRU ${nf.format(r.l.cmp)}${r.fcp?' · VL '+nf.format(r.l.px):''}`)
     :r.k==='gone'?row(r,i,esc(r.p.name)+(r.auto?' <small>absent de la page FGI : vendu, l\'argent est dans « À recevoir » (décoche si ce n\'est pas le cas)</small>':' <small>pas trouvé dans le texte collé : coche seulement si tu l\'as vendu</small>'),nf2.format(+r.p.qty),'0')
     :r.k==='cash'?row(r,i,'Espèces (solde)',F(r.a),F(r.v))
+    :r.k==='add'?row(r,i,esc(r.a.name||r.a.sym)+` <small>(compte ${esc(r.a.account)} : ligne rétablie)</small>`,r.p?nf2.format(+r.p.qty):'—',`${nf2.format(r.a.qty)} · PRU ${nf.format(Math.round(r.a.pru))}`)
     :r.k==='setacc'?row(r,i,esc(r.p.name)+' <small>(rattaché au bon compte)</small>',esc(accOf(r.p)),esc(r.to))
     :r.k==='tx'?row(r,i,`${r.T.length} opération(s) au journal <small>(${esc(r.T.map(t=>(t.kind==='buy'?'achat ':'vente ')+t.qty+' '+t.sym).join(', '))} : historique et plus-values, sans recompter les quantités)</small>`,'—','+'+r.T.length)
     :r.k==='dupcash'?row(r,i,esc(r.p.name||'Espèces')+' <small>(deuxième compte espèces : compté en double, retiré)</small>',F(val(r.p)),'0')
@@ -2219,18 +2222,21 @@ function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].inc
 // variation du patrimoine si on applique les lignes cochées
 function pfDelta(){if(!PF)return 0;let dl=0;const px=(r)=>{if(r.p){if(r.fcp||!r.sym)return r.l.px;if(Q[r.sym]&&(r.p.symbol||'').toUpperCase()!==r.sym)return +Q[r.sym].close;return +r.p.qty?val(r.p)/+r.p.qty:(pxOf(r.p).auto?+pxOf(r.p).px:r.l.px)}return r.sym&&Q[r.sym]?+Q[r.sym].close:r.l.px};
   for(const c of document.querySelectorAll('[data-pfx]')){if(!c.checked)continue;const r=PF.rows[+c.dataset.pfx];
-    if(r.k==='pos')dl+=r.l.qty*px(r)-(r.p?val(r.p):0);else if(r.k==='gone'||r.k==='dupcash')dl-=val(r.p);else if(r.k==='cash'||r.k==='recv')dl+=r.v-r.a;else if(r.k==='blk'&&r.v===0)dl-=r.a}
+    if(r.k==='pos')dl+=r.l.qty*px(r)-(r.p?val(r.p):0);else if(r.k==='gone'||r.k==='dupcash')dl-=val(r.p);else if(r.k==='cash'||r.k==='recv')dl+=r.v-r.a;else if(r.k==='blk'&&r.v===0)dl-=r.a;else if(r.k==='add'){const q=Q[r.a.sym];const px=q?+q.close:r.a.pru;dl+=r.a.qty*px-(r.p?val(r.p):0)}}
   return dl}
 $('cancelPf').onclick=()=>$('dlgPf').close();
 $('fPf').addEventListener('submit',async e=>{e.preventDefault();if(!PF)return;const pick=[...document.querySelectorAll('[data-pfx]')].filter(c=>c.checked).map(c=>PF.rows[+c.dataset.pfx]);$('dlgPf').close();const acc=PF.acc;let n=0;
   try{for(const r of pick){
     if(r.k==='pos'){const upd={qty:r.l.qty};if(r.l.cmp!=null)upd.pru=r.l.cmp;if(r.fcp||!r.sym)upd.px=r.l.px;
       if(r.p&&r.sym&&Q[r.sym]&&(r.p.symbol||'').toUpperCase()!==r.sym){upd.symbol=r.sym;upd.px=null}
+      if(r.p&&!r.p.account&&!r.fcp)upd.account=acc;
       if(r.p){const row=chk(await sb.from('positions').update(upd).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
       else{const q=r.sym?Q[r.sym]:null;const row=chk(await sb.from('positions').insert({name:q?.name||r.l.name,symbol:r.sym||null,cls:r.fcp?'fcp':bondLike(r.sym,r.l.name)?'obl':'act',cur:'XOF',div:0,account:acc,...upd}).select().single());S.pos.push(row)}n++}
     else if(r.k==='gone'){const row=chk(await sb.from('positions').update({qty:0}).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);n++}
     else if(r.k==='cash'){await cashAdd(0,r.v,acc);n++}
     else if(r.k==='blk'&&r.v===0){for(const p of S.pos.filter(p=>p.cls==='eng'&&!isRecv(p)&&(p.account?p.account===acc:/^FGI/i.test(acc)))){await sb.from('positions').delete().eq('id',p.id);S.pos=S.pos.filter(x=>x.id!==p.id)}n++}
+    else if(r.k==='add'){const q=Q[r.a.sym];const v={qty:r.a.qty,pru:r.a.pru};if(r.p){const row=chk(await sb.from('positions').update(v).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x)}
+      else{const row=chk(await sb.from('positions').insert({name:q?.name||r.a.name||r.a.sym,symbol:r.a.sym,cls:'act',cur:'XOF',div:0,account:r.a.account,...v}).select().single());S.pos.push(row)}n++}
     else if(r.k==='setacc'){const row=chk(await sb.from('positions').update({account:r.to}).eq('id',r.p.id).select().single());S.pos=S.pos.map(x=>x.id===row.id?row:x);n++}
     else if(r.k==='tx'){for(const t of r.T.sort((a,b)=>a.d<b.d?-1:1))await applyTx({kind:t.kind,d:t.d,symbol:t.sym,qty:t.qty,price:t.price,fees:t.fees||0,order:t.order||null,account:acc,jo:true});try{renderTx()}catch(e){}n++}
     else if(r.k==='dupcash'){chk(await sb.from('positions').delete().eq('id',r.p.id));S.pos=S.pos.filter(x=>x.id!==r.p.id);n++}
