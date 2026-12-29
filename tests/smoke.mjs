@@ -49,9 +49,9 @@ try {
     document.getElementById('dlgPf').close(); S.pos = S.pos.filter(x => x !== e); return { chk, fcpTouched, sym: __T.PF.rows[0].sym }; });
   ok(sp.chk && !sp.fcpTouched && sp.sym === 'ZBICI', 'situation : titre de souscription ajouté, cash bloqué retiré d\'office, fonds non touchés');
   // Page FGI collée pendant le règlement d'une vente : pas de double comptage avec « À recevoir »
-  const pg = await E(() => { __T.showPf({ cash: 500000, blk: null, pend: 12000, lines: [{ name: 'Société test', qty: 100, disp: 90, cmp: 1000, px: 1200, val: 120000 }] }, 'FGI');
+  const pgx = await E(() => { __T.showPf({ cash: 500000, blk: null, pend: 12000, lines: [{ name: 'Société test', qty: 100, disp: 90, cmp: 1000, px: 1200, val: 120000 }] }, 'FGI');
     const r = __T.PF.rows.find(x => x.k === 'pos'); document.getElementById('dlgPf').close(); return { q: r.l.qty, sold: r.l.sold, sym: r.sym }; });
-  ok(pg.q === 90 && pg.sold === 10, 'page FGI : titres vendus en règlement retirés (quantité disponible)');
+  ok(pgx.q === 90 && pgx.sold === 10, 'page FGI : titres vendus en règlement retirés (quantité disponible)');
   const gn = await E(() => { __T.showPf({ cash: 500000, blk: null, pend: 130000, lines: [] }, 'FGI'); const b = __T.PF.rows.findIndex(x => x.k === 'gone' && x.p.symbol === 'AAAC');
     const c = b >= 0 && document.querySelector(`[data-pfx="${b}"]`).checked; document.getElementById('dlgPf').close(); return c; });
   ok(gn, 'page FGI : titre vendu absent de la page coché d\'office');
@@ -59,6 +59,13 @@ try {
     await applyTx({ kind: 'sell', jo: true, d: today(), symbol: 'AAAC', qty: 500, price: 1200, fees: 0, account: 'FGI', order: 'T1' }); const p1 = S.pos.find(x => x.symbol === 'AAAC');
     return { same: +p1.qty === q0 && +cashPos('FGI').qty === c0, tx: (window.__DB.transactions||[]).length === n0 + 1 }; });
   ok(jo.same && jo.tx, 'avis après la page FGI : ventes au journal seulement, quantités et espèces intactes');
+  // Relevé FGI (données fictives) : portefeuille avec quantité disponible, solde qui compte déjà les ventes en règlement
+  const RT = "RELEVE DE PORTEFEUILLE\nII - DÉTAIL DU PORTEFEUILLE TITRE AU 20/12/2026\nActions Quantité Quantité Disponible CMP Cours +/-Value (%) Pondération Valorisation\nSociété test 120 100 1 050 1 200 18 000 14,29 10,00 144 000\nZEBRA BANK INTERNATIONAL CÔTE 20 20 7 000 7 000 0 0,00 5,00 140 000\nD'IVOIRE\nTotal Actions 18 000 284 000\nOPCVM Quantité\nFCP TEST 10,50 10,50 1 000,00 1 100,00 1 050,00 10,00 1,00 11 550\nIII - DÉTAIL DES MOUVEMENTS FINANCIERS DU 19/12/2026 au 20/12/2026\nSOLDE AU 18/12/2026 XOF 100 000\n19/12/2026 Achat de 20 AAAC 24 360\n20/12/2026 Vente de 5 BBBC 9 800\nSOLDE AU 20/12/2026 XOF 85 440";
+  const rp = await pg.evaluate(t => { const r = window.__T.parseFgiPortfolio(t), m = window.__T.parseMvt(t); return { r, m: m.map(x => x.t + x.qty + x.symbol) }; }, RT);
+  ok(rp.r.cash === 85440 && rp.r.lines.length === 3 && rp.r.lines[0].qty === 120 && rp.r.lines[0].disp === 100 && rp.r.lines[0].cmp === 1050 && rp.r.lines[1].name.endsWith("D'IVOIRE") && Math.abs(rp.r.lines[2].qty - 10.5) < 1e-9 && rp.r.sold.includes('BBBC') && rp.m.join() === 'buy20AAAC,sell5BBBC', 'relevé FGI : portefeuille (quantité, disponible, CMP, FCP) et achats/ventes lus');
+  const rv2 = await E(() => { __T.showPf({ cash: 85440, pend: 0, blk: null, rel: true, sold: [], lines: [{ name: 'Société test', qty: 120, disp: 100, cmp: 1050, px: 1200, val: 144000 }] }, 'FGI');
+    const r = __T.PF.rows.find(x => x.k === 'pos'), rc = __T.PF.rows.find(x => x.k === 'recv'); document.getElementById('dlgPf').close(); return { q: r.l.qty, recv: rc ? rc.v : null }; });
+  ok(rv2.q === 120 && rv2.recv === 0, 'relevé FGI : quantité totale gardée, « À recevoir » remis à 0');
   const rv = await E(async () => { const f = document.getElementById('fCash'); document.getElementById('cashBtn').click(); f.op.value = 'recv'; f.op.dispatchEvent(new Event('change')); f.acc.value = 'FGI'; f.amt.value = '5000'; f.d.value = '2099-01-05';
     const c0 = +cashPos('FGI').qty; f.requestSubmit(); await new Promise(r => setTimeout(r, 400)); const r = S.pos.find(p => p.symbol === 'RECV:2099-01-05'); return { ok: !!r && +r.qty === 5000, same: +cashPos('FGI').qty === c0 }; });
   ok(rv.ok && rv.same, 'saisie manuelle d\'une vente « à recevoir » avec sa date de valeur');

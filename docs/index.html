@@ -1267,6 +1267,7 @@ $('avisFile').addEventListener('change',async e=>{const files=[...e.target.files
   if(!rows.length){openTx([{kind:'buy',d:today(),qty:'',price:'',fees:0}],'Avis non reconnu : saisis l\'opération à la main');
     $('txMsg').textContent=raw.replace(/\s/g,'').length<20?'Ce PDF ne contient pas de texte lisible (c\'est une image scannée). Saisis l\'opération ci-dessous.':'Je n\'ai pas reconnu le tableau. Saisis l\'opération ci-dessous, ou envoie-moi le PDF pour que j\'ajoute ce format.';return}
   const done=new Set(TX.map(t=>t.note));rows=rows.map(r=>({...r,symbol:r.symbol&&(Q[r.symbol]||r.sub)?r.symbol:matchSym(r.name),dup:done.has('Ordre '+r.order)||done.has(r.order)}));
+  {const near=(a,b)=>Math.abs(new Date(a)-new Date(b))<=3*864e5;rows=rows.map(r=>r.dup?r:{...r,dup:TX.some(t=>t.kind===r.kind&&(t.symbol||'').toUpperCase()===(r.symbol||'')&&+t.qty===r.qty&&near(t.d,r.d)&&/^Mouvement /.test(t.note||''))})}
   const dups=rows.filter(r=>r.dup).length;rows=rows.filter(r=>!r.dup);
   if(!rows.length){toast('Ces opérations sont déjà enregistrées');return}
   openTx(rows,rows.some(r=>r.sub)?`Avis de souscription : ${rows.length} ligne(s)`:`Avis d'opéré : ${rows.length} opération(s) trouvée(s)`);
@@ -2062,17 +2063,24 @@ async function parseXlsx(f){const X=await loadXlsx();const wb=X.read(await f.arr
       else if(cr)out.push({t:'dep',d,amount:cr,lib,intl});else if(db)out.push({t:'wd',d,amount:db,lib,intl})}}
   return out}
 // ---------- Vérification avec le relevé SGI : titres et espèces du relevé comparés à l'app ----------
-let REL_CHK=null;
+let REL_CHK=null,REL_PF=null;
 function numGroups(t){if(!t.length)return null;if(!/^-?\d{1,3}(,\d+)?$/.test(t[0]))return null;for(let i=1;i<t.length;i++)if(!/^\d{3}(,\d+)?$/.test(t[i]))return null;for(let i=0;i<t.length-1;i++)if(t[i].includes(','))return null;return +t.join('').replace(',','.')}
 function parseFgiPortfolio(text){const i=text.search(/D[ÉE]TAIL DU PORTEFEUILLE/i),j=text.search(/D[ÉE]TAIL DES MOUVEMENTS/i);const out={lines:[],cash:null,date:null};
   const sm=[...text.matchAll(/SOLDE AU (\d{2})\/(\d{2})\/(\d{4}) XOF (-?[\d ]+\d)/g)].pop();if(sm){out.cash=+sm[4].replace(/ /g,'');out.date=`${sm[3]}-${sm[2]}-${sm[1]}`}
   if(i<0)return out;const part=text.slice(i,j>i?j:undefined);
-  for(const raw of part.split('\n')){const l=raw.replace(/\s+/g,' ').trim();if(/^(Total|Actions|OPCVM|Obligations|Quantit)/i.test(l))continue;const tk=l.split(' ');let k=0;while(k<tk.length&&!/^-?\d/.test(tk[k]))k++;if(!k||k>=tk.length)continue;
+  let last=null;
+  for(const raw of part.split('\n')){const l=raw.replace(/\s+/g,' ').trim();if(!l)continue;if(/^(Total (Actions|OPCVM|Obligations|g[ée]n[ée]ral)|TOTAL\b|Actions|OPCVM|Obligations|Quantit|Disponible|D[ÉE]TAIL|\(%\)|FGI|Dakar|Compte|AKA|Date d|[IVX]+\s*-)/.test(l)){last=null;continue}
+    const tk=l.split(' ');let k=0;while(k<tk.length&&!/^-?\d/.test(tk[k]))k++;
+    if(k===tk.length){if(last&&l.length<40)last.name+=' '+l;last=null;continue}if(!k){last=null;continue}
     const name=tk.slice(0,k).join(' '),nums=tk.slice(k);let hit=null;
     for(let a=1;a<=2&&!hit;a++){const qty=numGroups(nums.slice(0,a));if(qty==null||qty<=0)continue;
       for(let b=1;b<=4&&!hit;b++){const valo=numGroups(nums.slice(nums.length-b));if(valo==null||valo<=0)continue;
-        for(let s=a;s<nums.length-b&&!hit;s++)for(let c=1;c<=3&&s+c<=nums.length-b;c++){const px=numGroups(nums.slice(s,s+c));if(px&&Math.abs(qty*px-valo)<=Math.max(3,valo*0.003)){hit={name,qty,px,valo};break}}}}
-    if(hit)out.lines.push(hit)}
+        for(const dd of [1,2,0]){if(hit)break;const disp=dd?numGroups(nums.slice(a,a+dd)):qty;if(disp==null||disp>qty+1e-9)continue;
+          for(let s=a+dd+1;s<nums.length-b&&!hit;s++){const cmp=numGroups(nums.slice(a+dd,s));if(!(cmp>0))continue;
+            for(let c=1;c<=3&&s+c<=nums.length-b;c++){const px=numGroups(nums.slice(s,s+c));if(px&&Math.abs(qty*px-valo)<=Math.max(3,valo*0.003)){hit={name,qty,disp,cmp,px,valo,val:valo};break}}}}}}
+    last=hit;if(hit)out.lines.push(hit)}
+  // titres vendus pendant la période (« Vente de 10 ABCD ») : leur absence du portefeuille est normale
+  out.sold=[...new Set([...text.matchAll(/Vente de [\d ]+? ([A-Z][A-Z0-9.\-]*)\b/g)].map(m=>m[1]))];
   return out}
 const nameWords=s=>new Set(String(s||'').toUpperCase().normalize('NFD').replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2&&!['FCP','COTE','IVOIRE','SENEGAL','BANK','BANQUE','SA'].includes(w)));
 function relCheckHtml(acc){if(!REL_CHK)return '';const mine=S.pos.filter(p=>!isCash(p)&&accOf(p)===acc&&+p.qty>0),used=new Set();const rows=[];
@@ -2087,13 +2095,17 @@ function relCheckHtml(acc){if(!REL_CHK)return '';const mine=S.pos.filter(p=>!isC
    ${REL_CHK.cash!=null?(()=>{const bk=blkOf(acc);const ok=Math.abs(REL_CHK.cash-ca)<=1||(bk&&Math.abs(REL_CHK.cash-ca-bk)<=1);return `<div class="row"><span>Espèces ${esc(acc)}<small class="st" style="display:block">relevé ${F(REL_CHK.cash)} · app ${F(ca)}${bk?` + ${F(bk)} bloqués`:''}</small></span><span>${ok?'<span class="up">✓</span>':bk?`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash-bk}">Mettre ${F(REL_CHK.cash-bk)} (relevé moins le bloqué)</button> <button type="button" class="ghost" id="relFixCash2" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`:`<button type="button" class="pri" id="relFixCash" data-v="${REL_CHK.cash}">Mettre ${F(REL_CHK.cash)}</button>`}</span></div>`})():''}
    ${rows.some(x=>Math.abs(x.r-x.a)>1e-6)?'<p class="st">Pour une quantité différente, ouvre le titre dans Portefeuille puis « Modifier ». Un ordre en cours de dénouement peut expliquer un petit écart.</p>':''}</div>`}
 document.addEventListener('click',async e=>{if(!['relFixCash','relFixCash2'].includes(e.target.id)||!REL_CHK)return;const acc=relDraft[0]?.acc||matchAcc('FGI');e.target.parentNode.querySelectorAll('button').forEach(b=>b!==e.target&&b.remove());await cashAdd(0,+e.target.dataset.v,acc);await snapshot();render();e.target.replaceWith(Object.assign(document.createElement('span'),{className:'up',textContent:'✓ corrigé'}));toast('Solde '+acc+' mis à jour')});
-$('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let rows=[],acc;REL_CHK=null;REL_CUST=[];REL_SUB=[];
+$('relFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;toast('Lecture du relevé…');let rows=[],acc;REL_CHK=null;REL_PF=null;REL_CUST=[];REL_SUB=[];
   if(/\.xlsx?$/i.test(f.name)||/sheet|excel/i.test(f.type)){try{rows=await parseXlsx(f)}catch(err){toast('Impossible de lire ce fichier Excel');return}
     if(!rows.length){toast('Aucun versement trouvé dans ce fichier. Envoie-le moi pour que j\'ajoute ce format.');return}acc=matchAcc('BOA Capital Securities')}
   else{let text='';try{text=await pdfText(f)}catch(err){toast('Impossible de lire ce PDF');return}
   if(await routeSit(text))return;
-  rows=parseReleve(text);if(!rows.length){toast(/RELEVE DE PORTEFEUILLE/i.test(text)?'Aucun versement trouvé dans ce relevé':'Ce PDF ne ressemble pas à un relevé FGI. Envoie-le moi pour que j\'ajoute ce format.');return}
-  acc=matchAcc('FGI');try{REL_CHK=parseFgiPortfolio(text)}catch(err){REL_CHK=null}}await showRel(rows,acc)});
+  acc=matchAcc('FGI');try{REL_CHK=parseFgiPortfolio(text)}catch(err){REL_CHK=null}
+  // Relevé FGI avec le détail du portefeuille : le solde du relevé compte déjà les ventes non réglées → « À recevoir » à 0
+  REL_PF=REL_CHK&&REL_CHK.lines.length?{cash:REL_CHK.cash,pend:0,blk:null,lines:REL_CHK.lines,rel:true,date:REL_CHK.date,sold:REL_CHK.sold||[]}:null;
+  rows=REL_PF?parseMvt(text):parseReleve(text);
+  if(!rows.length){if(REL_PF){const d=REL_PF;REL_PF=null;showPf(d,acc);return}toast(/RELEVE DE PORTEFEUILLE/i.test(text)?'Aucun versement trouvé dans ce relevé':'Ce PDF ne ressemble pas à un relevé FGI. Envoie-le moi pour que j\'ajoute ce format.');return}}
+  await showRel(rows,acc)});
 async function showRel(rows,acc){REL_ACC=acc;const fk=new Set(S.flows.map(x=>x.kind+'|'+x.d+'|'+Math.round(+x.amount)));
   let dv=[];{const r=await sb.from('transactions').select('d,amount').eq('kind','div');dv=r.error?[]:r.data}const dk=new Set(dv.map(x=>x.d+'|'+Math.round(+x.amount)));
   const near=(a,b)=>Math.abs(new Date(a)-new Date(b))<=3*864e5,tdup=r=>TX.some(x=>x.kind===r.t&&(x.symbol||'').toUpperCase()===r.symbol&&+x.qty===r.qty&&near(x.d,r.d));
@@ -2103,7 +2115,8 @@ async function showRel(rows,acc){REL_ACC=acc;const fk=new Set(S.flows.map(x=>x.k
   $('relMsg').innerHTML=`${n('dep').length} versements (${F(sum('dep'))}), ${n('wd').length} retraits (${F(sum('wd'))}), ${n('div').length} dividendes (${F(sum('div'))}). ${n('buy').length+n('sell').length?` ${n('buy').length} achat(s) et ${n('sell').length} vente(s) : le cours est estimé à partir du montant net et de tes frais (${nf2.format(feeOf(acc)*100)} %). Une opération déjà présente dans ton journal est décochée.`:' Les achats et ventes ne sont pas repris ici.'}`+(nd?` <b>${nd}</b> ligne(s) déjà enregistrée(s) sont décochées.`:'')+(rows.some(r=>r.intl)?' Les virements entre tes propres comptes (ex. Djamo → BOA) sont décochés : ce n\'est pas de l\'argent neuf. Coche-les seulement si tu ne suis pas le compte d\'origine dans l\'app.':'');
   const KR={dep:'Versement',wd:'Retrait',div:'Dividende',buy:'Achat',sell:'Vente'};
   $('relRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Date</th><th>Type</th><th>Libellé</th><th class="num">Montant</th></tr></thead><tbody>`+rows.map((r,i)=>`<tr><td><input type="checkbox" data-rel="${i}" style="width:auto;min-height:0"${r.dup||r.intl?'':' checked'}></td><td>${esc(new Date(r.d+'T12:00').toLocaleDateString('fr-FR'))}</td><td class="${['wd','buy'].includes(r.t)?'dn':'up'}">${r.intl?'Transfert interne':KR[r.t]}</td><td><small>${esc(['buy','sell'].includes(r.t)?r.qty+' '+r.symbol+(r.pending?' · en attente, réglée le '+fdate(r.vd||addBiz(r.d,2)):''):r.t==='div'?r.name:r.lib.replace(/\s*:\s*\S+$/,''))}</small></td><td class="num">${F(r.amount)}</td></tr>`).join('')+'</tbody></table>';
-  $('relRows').insertAdjacentHTML('beforebegin','');{const old=document.querySelector('#fRel .relchk');if(old)old.remove();const h=relCheckHtml(acc);if(h)$('relRows').insertAdjacentHTML('beforebegin',h)}
+  if(REL_PF)$('relMsg').innerHTML+=' <b>Ensuite, l\'app mettra tes titres, tes PRU et ton solde à jour avec le portefeuille du relevé.</b> Les achats et ventes vont au journal (historique, plus-values) sans changer deux fois les quantités.';
+  $('relRows').insertAdjacentHTML('beforebegin','');{const old=document.querySelector('#fRel .relchk');if(old)old.remove();const h=REL_PF?'':relCheckHtml(acc);if(h)$('relRows').insertAdjacentHTML('beforebegin',h)}
   $('dlgRel').showModal()}
 // Coller une liste (ex. relevés Daba en captures d'écran) : « 28/03/2025 Versement 99 000 »
 // ---------- Page « Portefeuille » de la bourse en ligne FGI : mise à jour en un geste ----------
@@ -2126,7 +2139,7 @@ function parseSitFgi(text){const t=text.replace(/\u00a0|\u202f/g,' ');const out=
   const om=t.match(/OPCVM\s+(\d{1,3}(?: \d{3})*)\s+\d{1,3},\d{2}/i);if(om)out.opcvm=+om[1].replace(/ /g,'');
   let last=null;
   for(const raw of t.split('\n')){const l=raw.replace(/\s+/g,' ').trim();if(!l)continue;
-    if(/^(Total|Esp[èe]ces|Situation|Actions|OPCVM|Obligations|Quantit|\(%\)|Imprim|Compte|FGI|Dakar|\d+\/\d+$)/i.test(l)){last=null;continue}
+    if(/^(Total (Actions|OPCVM|Obligations|g[ée]n[ée]ral)|TOTAL\b|Total$|Esp[èe]ces|Situation|Actions|OPCVM|Obligations|Quantit|\(%\)|Imprim|Compte|FGI|Dakar|\d+\/\d+$|[IVX]+\s*-)/.test(l)){last=null;continue}
     const tk=l.split(' ');let k=0;while(k<tk.length&&!/^-?\d/.test(tk[k]))k++;
     if(k===tk.length){if(last&&l.length<40)last.name+=' '+l;last=null;continue}if(!k){last=null;continue}
     const name=tk.slice(0,k).join(' '),nums=tk.slice(k);let hit=null;
@@ -2149,14 +2162,14 @@ function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].inc
     if(p)used.add(p.id);const ch=!p||Math.abs(+p.qty-l.qty)>1e-6||Math.abs(+p.pru-l.cmp)>=1||(fcp&&Math.abs(+(p.px??0)-l.px)>=1);rows.push({k:'pos',l,p,sym,fcp,ch})}
   // titre absent de la page : vendu récemment (journal) ou couvert par le crédit en attente → coché d'office (sinon compté deux fois avec « À recevoir »)
   const soldRecently=p=>TX.some(t=>t.kind==='sell'&&(t.symbol||'').toUpperCase()===(p.symbol||'').toUpperCase()&&(new Date()-new Date(t.d))<=7*864e5);
-  for(const p of mine)if(!used.has(p.id)&&accOf(p)===acc&&+p.qty>0&&['act','obl'].includes(p.cls))rows.push({k:'gone',p,ch:true,auto:soldRecently(p)||(d.pend>0&&val(p)<=d.pend*1.1)});
+  for(const p of mine)if(!used.has(p.id)&&accOf(p)===acc&&+p.qty>0&&['act','obl'].includes(p.cls))rows.push({k:'gone',p,ch:true,auto:soldRecently(p)||(d.sold||[]).includes((p.symbol||'').toUpperCase())||(d.pend>0&&val(p)<=d.pend*1.1)});
   const cp=cashPos(acc),ca=cp?+cp.qty:0;if(d.cash!=null)rows.push({k:'cash',v:d.cash,a:ca,ch:Math.abs(ca-d.cash)>1});
   const rc=S.pos.filter(p=>isRecv(p)&&accOf(p)===acc).reduce((a,p)=>a+val(p),0);if(d.pend!=null)rows.push({k:'recv',v:d.pend,a:rc,ch:Math.abs(rc-d.pend)>1});
   const bk=blkOf(acc);if(d.blk!=null&&Math.abs(bk-d.blk)>1)rows.push({k:'blk',v:d.blk,a:bk,ch:false});
   // Situation FGI : un titre de souscription qui arrive en portefeuille libère le cash bloqué correspondant (sinon compté deux fois)
-  else if(d.sit&&bk>0&&rows.some(r=>r.k==='pos'&&r.sym&&!Q[r.sym]&&(!r.p||r.ch)))rows.push({k:'blk',v:0,a:bk,ch:true,auto:true});
+  else if((d.sit||d.rel)&&bk>0&&rows.some(r=>r.k==='pos'&&r.sym&&!Q[r.sym]&&(d.rel||!r.p||r.ch)))rows.push({k:'blk',v:0,a:bk,ch:true,auto:true});
   PF={rows,acc};const nch=rows.filter(r=>r.ch).length;
-  $('pfMsg').innerHTML=(d.sit?`Situation FGI${d.date?' du '+fdate(d.date):''}. `:'')+`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`+(d.sit&&d.opcvm?` <small>Tes fonds (OPCVM, ${F(d.opcvm)} au total chez FGI) ne sont pas détaillés dans ce PDF : ils restent comme dans l'app.</small>`:'')+(rows.some(r=>r.auto)?' <small>Ta souscription est maintenant en titres : le cash bloqué correspondant est retiré.</small>':'');
+  $('pfMsg').innerHTML=(d.sit?`Situation FGI${d.date?' du '+fdate(d.date):''}. `:d.rel?`Relevé FGI${d.date?' au '+fdate(d.date):''} : son solde compte déjà les ventes pas encore réglées, donc « À recevoir » repasse à 0. `:'')+`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`+(d.sit&&d.opcvm?` <small>Tes fonds (OPCVM, ${F(d.opcvm)} au total chez FGI) ne sont pas détaillés dans ce PDF : ils restent comme dans l'app.</small>`:'')+(rows.some(r=>r.auto)?' <small>Ta souscription est maintenant en titres : le cash bloqué correspondant est retiré.</small>':'');
   const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&(r.auto||!['blk','gone'].includes(r.k))?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
   $('pfRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Ligne</th><th class="num">Dans l'app</th><th class="num">Chez FGI</th></tr></thead><tbody>${rows.map((r,i)=>
     r.k==='pos'?row(r,i,esc(r.p?r.p.name:r.l.name)+(r.p?'':' <small>(nouvelle ligne)</small>'),r.p?`${nf2.format(+r.p.qty)} · PRU ${nf.format(Math.round(+r.p.pru))}${r.fcp?' · VL '+nf.format(Math.round(+(r.p.px??0))):''}`:'—',`${nf2.format(r.l.qty)}${r.l.disp!==r.l.qty?` <small>(${nf2.format(r.l.disp)} dispo.)</small>`:''}${r.l.sold?` <small>(+ ${nf2.format(r.l.sold)} vendus, en règlement)</small>`:''} · PRU ${nf.format(r.l.cmp)}${r.fcp?' · VL '+nf.format(r.l.px):''}`)
@@ -2183,18 +2196,19 @@ $('relPaste').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='';$('dlgP
 $('fPaste').addEventListener('submit',async e=>{e.preventDefault();REL_CHK=null;REL_CUST=[];REL_SUB=[];const t=$('pasteTxt').value.replace(/(\d),(\d{1,2})\b/g,'$1').replace(/\u00a0|\u202f/g,' '),acc=matchAcc($('pasteAcc').value.trim()||'FGI');$('dlgPaste').close();
   const pf=/Cours de cl[ôo]ture|Qt[ée] disp|Solde esp[èe]ce/i.test(t)?parsePfFgi($('pasteTxt').value):null;if(pf){showPf(pf,acc);return}
   const rows=parseMvt(t);if(!rows.length){toast('Aucune ligne reconnue. Format : 28/03/2025 Versement 99 000');return}await showRel(rows,acc)});
-$('cancelRel').onclick=()=>$('dlgRel').close();
+$('cancelRel').onclick=()=>{$('dlgRel').close();if(REL_PF){const d=REL_PF;REL_PF=null;showPf(d,REL_ACC)}};
 $('fRel').addEventListener('submit',async e=>{e.preventDefault();await custRecon(REL_ACC).catch(err=>console.warn(err));await subRecon(REL_ACC).catch(err=>console.warn(err));const pick=[...document.querySelectorAll('[data-rel]')].filter(c=>c.checked).map(c=>relDraft[+c.dataset.rel]);$('dlgRel').close();
   const tr=pick.filter(r=>['buy','sell'].includes(r.t)).sort((a,b)=>a.d<b.d?-1:1);let nt_=0;
   if(tr.length){const fee=feeOf(REL_ACC);const rows=tr.map(r=>{const price=Math.round(r.amount/(r.qty*(r.t==='buy'?1+fee:1-fee))*100)/100;return{kind:r.t,d:r.d,symbol:Q[r.symbol]?r.symbol:(matchSym(r.symbol)||r.symbol),qty:r.qty,price,fees:Math.max(0,Math.round(Math.abs(r.amount-r.qty*price))),amount:null,account:REL_ACC,vd:r.vd,order:'Mouvement '+r.d+' '+r.symbol+' '+r.qty}});
-    const bad=sellOverflow(rows);if(bad){toast(bad);return}const keep=$('txCash').checked;$('txCash').checked=$('relCash').checked;
-    try{for(const r of rows){await applyTx(r);nt_++}}catch(err){console.warn(err)}$('txCash').checked=keep;await snapshot();render()}
+    const jo=!!REL_PF;if(!jo){const bad=sellOverflow(rows);if(bad){toast(bad);return}}const keep=$('txCash').checked;$('txCash').checked=$('relCash').checked;
+    try{for(const r of rows){await applyTx(jo?{...r,jo:true}:r);nt_++}}catch(err){console.warn(err)}$('txCash').checked=keep;await snapshot();render()}
   const fl=pick.filter(r=>['dep','wd'].includes(r.t)),dv=$('relDiv').checked?pick.filter(r=>r.t==='div'):[];let nf_=0,nd_=0;
   if(fl.length){const r=await sb.from('flows').insert(fl.map(x=>({kind:x.t,amount:x.amount,d:x.d,account:x.acc,note:'Relevé '+x.acc}))).select();
     if(r.error){toast(/flows/.test(r.error.message)?'Exécute d\'abord le fichier SQL v9':'Erreur : '+r.error.message);return}S.flows.push(...r.data);S.flows.sort((a,b)=>a.d<b.d?-1:1);nf_=r.data.length;if(!$('relCashRow').hidden&&$('relCash').checked){for(const x of fl)await cashAdd(x.t==='dep'?x.amount:-x.amount,null,x.acc);await snapshot();render()}}
   if(dv.length){const r=await sb.from('transactions').insert(dv.map(x=>({kind:'div',d:x.d,symbol:matchSym(x.name)||null,name:x.name,qty:0,price:0,fees:0,amount:x.amount,note:'Relevé FGI'}))).select();
     if(r.error)toast('Dividendes non enregistrés : '+r.error.message);else{TX.push(...r.data);TX.sort((a,b)=>a.d<b.d?1:-1);nd_=r.data.length}}
-  toast(`${nf_} versement(s)/retrait(s), ${nd_} dividende(s)${nt_?` et ${nt_} achat(s)/vente(s)`:''} enregistrés`);renderPerf();renderFlows();renderTx();try{renderIncome()}catch(err){}renderHome()});
+  toast(`${nf_} versement(s)/retrait(s), ${nd_} dividende(s)${nt_?` et ${nt_} achat(s)/vente(s)`:''} enregistrés`);renderPerf();renderFlows();renderTx();try{renderIncome()}catch(err){}renderHome();
+  if(REL_PF){const d=REL_PF;REL_PF=null;setTimeout(()=>showPf(d,REL_ACC),400)}});
 // ---------- Simulateur obligations / bons du Trésor ----------
 const addM=(d,m)=>{const x=new Date(d+'T12:00');const day=x.getDate();x.setDate(1);x.setMonth(x.getMonth()+m);x.setDate(Math.min(day,new Date(x.getFullYear(),x.getMonth()+1,0).getDate()));return x.toISOString().slice(0,10)};
 function renderSim(){const f=$('fSim');if(!f)return;if(!f.d.value)f.d.value=today();const bat=f.t.value==='bat';
@@ -2516,7 +2530,7 @@ $('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
 let started=false,uid=null;
 sb.auth.onAuthStateChange((_ev,session)=>{$('login').hidden=!!session;$('app').hidden=!session||!$('lock').hidden;if(session&&!started&&getPin())lockApp();if(session)uid=session.user.id;if(session&&!started){started=true;route();loadAll().then(()=>Promise.all([loadSessDates(),loadPubs(),loadSgi(),loadTx(),loadIdx(),loadDivs(),loadFund(),loadEm(),loadGoals(),loadSig()])).then(()=>{renderHome();renderIncome();syncValAl();dosFromHash().then(x=>{if(x)route()}).catch(()=>{});alFromHash().then(x=>{if(x)route()}).catch(()=>{});if((location.hash||'')==='#analyse')taEnter()}).catch(()=>{})}});
 // Accès pour les tests automatiques (tests/smoke.mjs) : lecture des fonctions internes, aucune donnée exposée en plus
-if(navigator.webdriver)window.__T={get S(){return S},parseSitFgi,showPf,get PF(){return PF},symCtry,ipoSym,dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
+if(navigator.webdriver)window.__T={get S(){return S},parseFgiPortfolio,parseMvt,parseSitFgi,showPf,get PF(){return PF},symCtry,ipoSym,dosMatch,renderDos,techVerdict,loadIdx,renderTaVerdict,qBars,TV,get TA(){return TA},wlSave,parseWatchCsv,watchStatus,renderWl,loadFund,renderYld,yldDiv,get SIGD(){return SIGD},loadSig,renderVol,planSplit,planMonth,custAccrued,holidays,parsePfFgi,pfSym,custBill,custYear,custVat,subCfg,subBill,subStats,subRecon,setRelSub:x=>{REL_SUB=x},custFor,custStats,perKey,perNext,custBase,setRelCust:x=>{REL_CUST=x},getRelCust:()=>REL_CUST,custRecon,setDivs:d=>{DIVS=d},addBiz,bondLike,isRecv,blkOf,cashPos,IRVM,irvmCountry,feeOf,FEE,sellOverflow,applyTx,settleRecv,bondInfo,objCalc,totals,today};
 }
 
 // ---------- Application installable (PWA) ----------
