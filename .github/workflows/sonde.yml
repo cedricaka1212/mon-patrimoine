@@ -1,0 +1,12 @@
+name: Sonde heure des cours (temporaire)
+on: { push: { branches: [sonde-heure-cours] } }
+permissions: { contents: read }
+jobs:
+  s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node sonde/s.mjs
