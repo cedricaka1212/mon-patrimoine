@@ -2,7 +2,7 @@ name: Tests automatiques
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'scripts/**', 'tests/**', '.github/workflows/tests.yml']
+    paths: ['docs/**', 'scripts/**', 'tests/**', 'config/**', '.github/workflows/tests.yml']
   pull_request:
   workflow_dispatch:
 jobs:
@@ -17,6 +17,8 @@ jobs:
         run: |
           for f in scripts/*.mjs; do node --check "$f"; done
           node --check docs/widget/patrimoine-widget.js || true
+      - name: Alertes de cours
+        run: node tests/alertes.mjs
       - name: Navigateur de test
         run: |
           npm i --no-save --no-package-lock playwright@1.49.1

@@ -34,3 +34,7 @@ Les positions qui ont un code BRVM (SNTS, SGBC, ORAC…) ou crypto (BTC, ETH, SO
 - Reprise d'archives : lancer « Mise à jour des cours et alertes » à la main avec `signaux_reprise` = 400 ; test du message : `test_signaux`
 
 Aucune donnée de portefeuille n'est lue ni écrite par ce calcul.
+
+## Alertes de cours
+
+`config/alertes-cours.json` contient tous les seuils, les rappels par date et la date de fin. Il se modifie directement sur GitHub, sans toucher au code. `scripts/alertes.mjs` compare ces seuils aux cours de brvm.org (toutes les 20 minutes environ en séance, puis après chaque passage du robot) et envoie un message Telegram. Il ne passe jamais d'ordre. Ce fichier est public : pas de quantité, de montant ni de prix de revient. Tests : `node tests/alertes.mjs`.

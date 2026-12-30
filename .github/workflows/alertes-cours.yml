@@ -1,0 +1,28 @@
+name: Alertes de cours BRVM
+on:
+  schedule:
+    - cron: '5,25,45 9-15 * * 1-5'   # pendant la séance (heure d'Abidjan et de Dakar = GMT)
+  workflow_run:                      # après chaque passage du robot : clôture, bulletin officiel, rappels
+    workflows: ['Mise à jour des cours et alertes']
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alertes-cours
+  cancel-in-progress: false
+jobs:
+  alertes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/alertes.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://wfhtqopflcpwuxyqtent.supabase.co' }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

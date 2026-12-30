@@ -1,0 +1,72 @@
+{
+  "aide": [
+    "Seuils des alertes de cours envoyées sur Telegram. Modifie les nombres ici, pas dans le code.",
+    "quand : cours = dernier cours reçu en séance ; cloture = cours de clôture officiel, une fois la séance fermée.",
+    "si : <= ou < (le cours descend), >= ou > (le cours monte).",
+    "volume_x : le volume du jour doit aussi atteindre ce nombre de fois le volume médian des 20 séances précédentes.",
+    "nom + pays : pour un titre pas encore coté, le robot cherche son code tout seul sur brvm.org.",
+    "Fichier public : ne jamais y écrire de quantité, de montant ni de prix de revient."
+  ],
+  "valable_jusqu_au": "2027-01-31",
+  "rearmement_pct": 1,
+  "seances_mediane": 20,
+  "ouverture": "09:00",
+  "cloture": "15:30",
+  "jours_fermes": ["2027-01-01"],
+  "titres": {
+    "TTLS": { "priorite": "haute", "alertes": [
+      { "quand": "cours",   "si": "<=", "seuil": 3400, "action": "Zone d'achat 1" },
+      { "quand": "cours",   "si": "<=", "seuil": 3305, "action": "Zone d'achat 2" },
+      { "quand": "cours",   "si": "<=", "seuil": 3280, "action": "Prudence, sortie proche" },
+      { "quand": "cloture", "si": "<",  "seuil": 3250, "action": "SORTIE" },
+      { "quand": "cloture", "si": ">",  "seuil": 3500, "volume_x": 2, "action": "Confirmation" },
+      { "quand": "cours",   "si": ">=", "seuil": 3900, "action": "Vendre la moitié" }
+    ] },
+    "BOAS": { "priorite": "haute", "alertes": [
+      { "quand": "cours",   "si": "<=", "seuil": 7600, "action": "Zone d'achat" },
+      { "quand": "cours",   "si": ">",  "seuil": 7700, "action": "Trop cher, ne pas acheter" },
+      { "quand": "cours",   "si": "<=", "seuil": 7300, "action": "Prudence, sortie proche" },
+      { "quand": "cloture", "si": "<",  "seuil": 7250, "action": "SORTIE" },
+      { "quand": "cloture", "si": ">",  "seuil": 7700, "volume_x": 2, "action": "Confirmation" },
+      { "quand": "cours",   "si": ">=", "seuil": 8750, "action": "Vendre la moitié" },
+      { "quand": "cours",   "si": ">=", "seuil": 9000, "action": "Objectif atteint" }
+    ] },
+    "BBGC": { "alertes": [ { "quand": "cours", "si": "<=", "seuil": 7200, "action": "Regarder le carnet" } ] },
+    "BOAM": { "alertes": [
+      { "quand": "cours",   "si": ">=", "seuil": 6300, "action": "Vendre la moitié" },
+      { "quand": "cloture", "si": "<",  "seuil": 5150, "action": "SORTIE" }
+    ] },
+    "CABC": { "alertes": [
+      { "quand": "cours", "si": "<=", "seuil": 2300 },
+      { "quand": "cours", "si": ">=", "seuil": 2500 }
+    ] },
+    "CIEC": { "alertes": [ { "quand": "cours", "si": "<=", "seuil": 3950 } ] },
+    "Coris Bénin": { "nom": "CORIS", "pays": ["BENIN"], "alertes": [
+      { "quand": "cours",   "si": ">=", "seuil": 5405, "action": "+15 %" },
+      { "quand": "cloture", "si": "<",  "seuil": 4325, "action": "SORTIE" }
+    ] },
+    "Coris CI": { "nom": "CORIS", "pays": ["COTE D'IVOIRE", "CI"], "alertes": [
+      { "quand": "cours",   "si": ">=", "seuil": 8880, "action": "+15 %" },
+      { "quand": "cloture", "si": "<",  "seuil": 7100, "action": "SORTIE" }
+    ] },
+    "ETIT": { "alertes": [ { "quand": "cours", "si": "<=", "seuil": 48 } ] },
+    "NSBC": { "alertes": [
+      { "quand": "cours", "si": ">=", "seuil": 16800, "action": "Préparer la vente" },
+      { "quand": "cours", "si": "<=", "seuil": 15000, "action": "Regarder le carnet" }
+    ] },
+    "PALC": { "alertes": [ { "quand": "cours", "si": "<=", "seuil": 7200 } ] },
+    "SDSC": { "alertes": [ { "quand": "cours", "si": "<=", "seuil": 2200 } ] },
+    "SHEC": { "alertes": [ { "quand": "cours", "si": "<=", "seuil": 1850 } ] },
+    "SNTS": { "alertes": [ { "quand": "cours", "si": "<=", "seuil": 3870, "action": "Zone d'achat long terme" } ] },
+    "SPHC": { "alertes": [
+      { "quand": "cours", "si": "<=", "seuil": 7100, "action": "Approche" },
+      { "quand": "cours", "si": "<=", "seuil": 6900, "action": "Zone d'achat" }
+    ] }
+  },
+  "rappels": [
+    { "date": "2027-01-04", "texte": "Reprise de la bourse, regarder TTLS et BOAS" },
+    { "date": "2027-01-15", "texte": "Première cotation des Coris, date à confirmer" },
+    { "date": "2027-01-20", "texte": "Point BOAS" },
+    { "date": "2027-01-31", "texte": "Revoir tous les seuils" }
+  ]
+}
