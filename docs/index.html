@@ -1289,7 +1289,10 @@ $('fTx').addEventListener('submit',async e=>{e.preventDefault();const trs=[...$(
   const rows=trs.map(tr=>{const g=n=>tr.querySelector(`[name=${n}]`).value;const src=txDraft[+tr.dataset.i]||{};return{kind:g('kind'),d:g('d'),symbol:g('symbol'),qty:+g('qty')||0,price:+g('price')||0,fees:+g('fees')||0,amount:g('amount')===''?null:+g('amount'),name:src.name,order:src.order,account:src.account,sub:src.sub,reason:g('reason').trim()||null}});
   if(rows.some(r=>!r.symbol)){$('txMsg').textContent='Choisis le titre de chaque ligne.';return}
   if(rows.some(r=>r.kind!=='div'&&(!r.qty||!r.price))){$('txMsg').textContent='Indique la quantité et le cours de chaque achat ou vente.';return}
-  rows.sort((a,b)=>a.d<b.d?-1:1);let jo=false;{const bad=sellOverflow(rows);if(bad){
+  rows.sort((a,b)=>a.d<b.d?-1:1);let jo=false;
+  {const sy=(S.cfg.targets||{}).sync||{};const lim=r=>sy[matchAcc(r.account)||'FGI']||sy[accOf({account:matchAcc(r.account),cls:'act'})];
+   if(txDraft.some(r=>r.order)&&rows.every(r=>lim(r)&&r.d<=lim(r))&&confirm(`Ton compte a déjà été mis à jour avec ta SGI au ${fdate(lim(rows[0]))} : ces opérations y sont déjà comptées.\n\nLes ajouter au journal seulement (historique et plus-values), sans toucher aux quantités ni aux espèces ?`))jo=true}
+  if(!jo){const bad=sellOverflow(rows);if(bad){
     if(!txDraft.some(r=>r.order)||!confirm(bad+'\n\nSi tu as déjà mis l\'app à jour avec ta page FGI, ces titres en sont déjà sortis. Enregistrer ces opérations dans le journal seulement (plus-values et historique), sans toucher aux quantités ni aux espèces ?')){$('txMsg').textContent=bad;return}jo=true}}
   $('dlgTx').close();
   try{for(const r of rows)await applyTx(jo?{...r,jo:true}:r);toast(rows.length+' opération(s) enregistrée(s)'+(jo?' dans le journal. Recolle ta page FGI après le dénouement pour les quantités et le solde.':''))}catch(err){}
@@ -2203,7 +2206,7 @@ function showPf(d,acc){const mine=S.pos.filter(p=>!isCash(p)&&!['eng','liq'].inc
   for(const x of d.setacc||[]){const re=new RegExp(x.match,'i');for(const p of S.pos.filter(p=>!isCash(p)&&re.test(p.name||'')&&p.account!==x.account))rows.push({k:'setacc',p,to:x.account,ch:true})}
   {const T=(d.tx||[]).filter(t=>!txKnown(t));if(T.length)rows.push({k:'tx',T,ch:true})}
   for(const a of d.add||[]){const ac=matchAcc(a.account);const ex=S.pos.find(p=>(p.symbol||'').toUpperCase()===a.sym&&p.account===ac);rows.push({k:'add',a:{...a,account:ac},p:ex||null,ch:!ex||Math.abs(+ex.qty-a.qty)>1e-6})}
-  PF={rows,acc,link:!!d.link,hist:d.hist||null};const nch=rows.filter(r=>r.ch).length;
+  PF={rows,acc,link:!!d.link,hist:d.hist||null,date:(d.sit||d.rel||d.link)?(d.date||today()):null};const nch=rows.filter(r=>r.ch).length;
   $('pfMsg').innerHTML=(d.sit?`Situation FGI${d.date?' du '+fdate(d.date):''}. `:d.rel?`Relevé FGI${d.date?' au '+fdate(d.date):''} : son solde compte déjà les ventes pas encore réglées, donc « À recevoir » repasse à 0. `:'')+`Compte <b>${esc(acc)}</b> : ${d.lines.length} ligne(s) lue(s). ${nch?`<b>${nch} écart(s)</b> à corriger, déjà cochés.`:'<span class="up">Tout correspond ✓</span>'}`+(d.sit&&d.opcvm?` <small>Tes fonds (OPCVM, ${F(d.opcvm)} au total chez FGI) ne sont pas détaillés dans ce PDF : ils restent comme dans l'app.</small>`:'')+(rows.some(r=>r.auto)?' <small>Ta souscription est maintenant en titres : le cash bloqué correspondant est retiré.</small>':'');
   const row=(r,i,lab,app,fgi)=>`<tr><td><input type="checkbox" data-pfx="${i}" style="width:auto;min-height:0"${r.ch&&(r.auto||!['blk','gone'].includes(r.k))?' checked':''}></td><td><b>${lab}</b></td><td class="num">${app}</td><td class="num ${r.ch?'dn':'up'}">${fgi}</td></tr>`;
   $('pfRows').innerHTML=`<table class="stack"><thead><tr><th></th><th>Ligne</th><th class="num">Dans l'app</th><th class="num">Chez FGI</th></tr></thead><tbody>${rows.map((r,i)=>
@@ -2243,6 +2246,8 @@ $('fPf').addEventListener('submit',async e=>{e.preventDefault();if(!PF)return;co
     else if(r.k==='recv'){const old=S.pos.filter(p=>isRecv(p)&&(accOf(p)===acc||(PF.link&&!p.account)));const due=old.map(p=>p.symbol.slice(5)).sort()[0];for(const p of old){await sb.from('positions').delete().eq('id',p.id);S.pos=S.pos.filter(x=>x.id!==p.id)}
       if(r.v>0){const d=due&&due>today()?due:addBiz(today(),2);const row=chk(await sb.from('positions').insert({name:`Vente à recevoir le ${fdate(d)}`,symbol:'RECV:'+d,cls:'eng',qty:r.v,pru:1,px:1,cur:'XOF',div:0,account:acc}).select().single());S.pos.push(row)}n++}}
   }catch(err){console.warn(err)}
+  // date jusqu'à laquelle le compte est aligné sur la SGI : un avis plus ancien importé ensuite ira au journal seulement
+  if(PF.date&&n){try{const T=S.cfg.targets||(S.cfg.targets={});T.sync={...(T.sync||{}),[acc]:PF.date};await saveTargets(T)}catch(e){console.warn(e)}}
   if(PF.hist&&n){const r=await sb.from('snapshots').delete().gte('d',PF.hist).lt('d',today());if(!r.error)S.snap=S.snap.filter(x=>!(x.d>=PF.hist&&x.d<today()))}
   await snapshot();render();toast(n?n+' ligne(s) mise(s) à jour avec FGI':'Rien à changer')});
 $('pfQuick').onclick=$('pfQuick2').onclick=()=>{$('pasteTxt').value='';$('pasteAcc').value='FGI';$('dlgPaste').showModal();setTimeout(()=>$('pasteTxt').focus(),50)};
