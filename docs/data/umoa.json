@@ -1,6 +1,17 @@
 {
  "auctions": [
   {
+   "url": "https://www.bceao.int/fr/appels-offres/avis-dappel-doffres-relatif-lemission-simultanee-de-bons-et-obligations-du-tresor-539",
+   "country": "Bénin",
+   "d": "2027-01-05",
+   "amount": null,
+   "oat": true,
+   "bat": false,
+   "maturities": [],
+   "source": "BCEAO",
+   "notified": false
+  },
+  {
    "url": "https://www.bceao.int/fr/appels-offres/avis-dappel-doffres-relatif-lemission-simultanee-de-bons-et-obligations-du-tresor-538",
    "country": "Bénin",
    "d": "2026-12-24",
@@ -56,5 +67,5 @@
    "notified": true
   }
  ],
- "updated": "2026-12-31"
+ "updated": "2027-01-01"
 }
